@@ -3,7 +3,7 @@ using System;
 
 public class OfflineEventsHandler : MonoBehaviour
 {
-    // ID univoco per evitare conflitti con Viaggi (100) o Regali (200)
+    // ID univoco per evitare conflitti con Viaggi (100) o Droni (4000)
     private const int OFFLINE_FULL_ID = 300;
 
     private void Start()
@@ -38,7 +38,7 @@ public class OfflineEventsHandler : MonoBehaviour
         // Controlli di sicurezza
         if (GameManager.Instance == null || LocalNotificationController.Instance == null) return;
 
-        // 1. Otteniamo la capacità massima in secondi (es. 2 ore = 7200s)
+        // 1. Otteniamo la capacità massima in secondi (es. 8 ore base = 28800s)
         // Questa variabile esiste già nel tuo GameManager ed è aggiornata dalle ricerche.
         double maxDurationSeconds = GameManager.Instance.MaxOfflineSeconds;
 
@@ -51,13 +51,13 @@ public class OfflineEventsHandler : MonoBehaviour
 
         // 3. Programmiamo la notifica
         LocalNotificationController.Instance.ScheduleNotification(
-            "Deposito Energia Pieno! ⚡", 
-            "I tuoi accumulatori sono al 100%. Rientra per raccogliere ed evitare sprechi!",
+            "⚡ Condensatori al 100%", 
+            "Rientra per riavviare la produzione.",
             fullCapacityTime,
             OFFLINE_FULL_ID
         );
 
-        Debug.Log($"[OfflineEvents] Notifica 'Deposito Pieno' programmata per: {fullCapacityTime}");
+        Debug.Log($"[OfflineEvents] Notifica 'Condensatori al 100%' programmata per: {fullCapacityTime}");
     }
 
     private void CancelOfflineNotification()

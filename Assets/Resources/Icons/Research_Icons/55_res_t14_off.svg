@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Eternal Möbius Loop of Timeless Preservation -->
+  <path d="M72 128 C72 80 114 80 128 128 C142 176 184 176 184 128 C184 80 142 80 128 128 C114 176 72 176 72 128 Z" stroke="#FFFFFF" stroke-width="6" fill="none" stroke-linejoin="round"/>
+  <path d="M72 128 C72 96 114 96 128 128 C142 160 184 160 184 128 C184 96 142 96 128 128 C114 160 72 160 72 128 Z" stroke="#FFB300" stroke-width="2.5" fill="none"/>
+  <!-- Eternal Stasis Orbs -->
+  <circle cx="72" cy="128" r="12" fill="#0B132B" stroke="#00E5FF" stroke-width="3.5"/>
+  <circle cx="72" cy="128" r="4" fill="#00E5FF"/>
+  <circle cx="184" cy="128" r="12" fill="#0B132B" stroke="#00E5FF" stroke-width="3.5"/>
+  <circle cx="184" cy="128" r="4" fill="#00E5FF"/>
+  <circle cx="128" cy="128" r="6" fill="#FFFFFF"/>
+</svg>

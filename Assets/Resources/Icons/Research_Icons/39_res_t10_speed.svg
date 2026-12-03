@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Big Bang Singularity From Absolute Void -->
+  <circle cx="128" cy="128" r="16" fill="#FFFFFF" stroke="#00E5FF" stroke-width="4"/>
+  <!-- Radiant Creation Rays -->
+  <line x1="128" y1="96" x2="128" y2="28" stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="128" y1="160" x2="128" y2="228" stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="96" y1="128" x2="28" y2="128" stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="160" y1="128" x2="228" y2="128" stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Diagonal Vectors -->
+  <line x1="105" y1="105" x2="56" y2="56" stroke="#FFB300" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="151" y1="105" x2="200" y2="56" stroke="#FFB300" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="105" y1="151" x2="56" y2="200" stroke="#FFB300" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="151" y1="151" x2="200" y2="200" stroke="#FFB300" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="128" cy="128" r="6" fill="#FFB300"/>
+</svg>

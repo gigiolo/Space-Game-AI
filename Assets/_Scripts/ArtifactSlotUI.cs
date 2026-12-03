@@ -49,9 +49,15 @@ public class ArtifactSlotUI : MonoBehaviour
         // --- GESTIONE BARRA DATI ---
         if (dataProgressBar != null)
         {
-            int requiredData = theory.GetDataRequiredForLevel(state.level);
-            dataProgressBar.value = Mathf.Clamp01((float)state.accumulatedData / requiredData);
-            // Opzionale: Nascondi la barra se il livello è massimo
+            if (state.level >= PhysicalTheorySO.MAX_LEVEL)
+            {
+                dataProgressBar.value = 1f;
+            }
+            else
+            {
+                int requiredData = theory.GetDataRequiredForLevel(state.level);
+                dataProgressBar.value = Mathf.Clamp01((float)state.accumulatedData / requiredData);
+            }
         }
     }
 }

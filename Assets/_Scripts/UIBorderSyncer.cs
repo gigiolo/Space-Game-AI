@@ -22,7 +22,14 @@ public class UIBorderSyncer : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (targetPanel == null || _myRect == null) return;
+        SyncBorder();
+    }
+
+    public void SyncBorder()
+    {
+        if (targetPanel == null) return;
+        if (_myRect == null) _myRect = GetComponent<RectTransform>();
+        if (_myRect == null) return;
 
         // 1. Sincronizza Anchor e Pivot (così l'animazione partirà sempre dallo stesso punto per entrambi)
         if (_myRect.anchorMin != targetPanel.anchorMin) _myRect.anchorMin = targetPanel.anchorMin;

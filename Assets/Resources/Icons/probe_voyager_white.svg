@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Telemetry / Radio Signal Scan Waves -->
+  <path d="M148 68 A 54 54 0 0 1 188 108" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.4" />
+  <path d="M166 50 A 80 80 0 0 1 216 100" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.75" />
+  <path d="M184 32 A 106 106 0 0 1 244 92" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" />
+  <circle cx="218" cy="38" r="3.5" fill="#FFFFFF" />
+
+  <!-- RTG Power Generator (Bottom-Right) -->
+  <line x1="126" y1="168" x2="164" y2="206" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" />
+  <rect x="156" y="196" width="22" height="12" rx="3" transform="rotate(45 156 196)" fill="#FFFFFF" opacity="0.3" stroke="#FFFFFF" stroke-width="3" />
+
+  <!-- Long Sensor Boom / Magnetometer Mast (Bottom-Left) -->
+  <line x1="84" y1="172" x2="34" y2="222" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" />
+  <circle cx="32" cy="224" r="6" fill="#FFFFFF" />
+  <line x1="56" y1="200" x2="48" y2="192" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
+  <line x1="70" y1="186" x2="62" y2="178" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
+
+  <!-- Probe Core Body (Bus) -->
+  <polygon points="84,142 120,106 150,136 114,172" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" />
+  <polygon points="98,138 120,116 136,132 114,154" fill="#FFFFFF" opacity="0.35" />
+
+  <!-- Parabolic Dish Structure -->
+  <path d="M 64 80 C 72 136 128 192 184 200" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" fill="none" />
+  <path d="M 62 78 C 96 82 172 158 186 202" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.6" />
+
+  <!-- Feed Horn Tripod Struts -->
+  <line x1="68" y1="84" x2="146" y2="76" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
+  <line x1="180" y1="196" x2="146" y2="76" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
+  <line x1="116" y1="138" x2="146" y2="76" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+
+  <!-- Subreflector & Antenna Focal Point -->
+  <circle cx="146" cy="76" r="7.5" fill="#FFFFFF" />
+</svg>

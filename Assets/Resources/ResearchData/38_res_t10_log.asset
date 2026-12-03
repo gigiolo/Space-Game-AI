@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 38_res_t10_log
   title: Rete Logistica Divina
   description: Moltiplica ESPONENZIALMENTE la logistica (x4).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 69345c2662708786a70589a8ebf40305, type: 3}
   costType: 0
   tier: 10
   type: 1
@@ -26,6 +26,6 @@ MonoBehaviour:
   baseCost:
     mantissa: 8
     exponent: 36
-  costFactor: 3.8
+  costFactor: 2.5
   maxLevel: 5
   manualCosts: []

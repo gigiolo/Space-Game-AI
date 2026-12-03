@@ -36,6 +36,8 @@ public class LocalNotificationController : MonoBehaviour
         {
             SetupAndroidChannel();
             RequestPermissions();
+            // Annulla qualsiasi residuo di vecchia notifica del regalo giornaliero (ID 200)
+            CancelNotification(200);
         }
         catch (Exception e)
         {
@@ -51,7 +53,7 @@ public class LocalNotificationController : MonoBehaviour
             Id = AndroidChannelId,
             Name = "Eventi di Gioco",
             Importance = Importance.High, 
-            Description = "Notifiche per viaggi e ricompense",
+            Description = "Notifiche per eventi di bordo e telemetria",
         };
         AndroidNotificationCenter.RegisterNotificationChannel(channel);
 #endif
@@ -132,8 +134,8 @@ public class LocalNotificationController : MonoBehaviour
                 Identifier = id.ToString(),
                 Title = title,
                 Body = body,
-                ShowInForeground = true,
-                ForegroundPresentationOption = (PresentationOption.Alert | PresentationOption.Sound),
+                ShowInForeground = false,
+                ForegroundPresentationOption = PresentationOption.None,
                 CategoryIdentifier = "game_event",
                 ThreadIdentifier = "main_thread",
                 Trigger = timeTrigger

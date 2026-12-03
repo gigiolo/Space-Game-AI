@@ -1,0 +1,10 @@
+<Project>
+  <Target Name="RemoveMissingAnalyzers" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="!Exists('%(Identity)')" />
+      <Analyzer Remove="@(Analyzer)" Condition="$([System.String]::Copy('%(Identity)').Contains('com.unity.ai.inference'))" />
+    </ItemGroup>
+  </Target>
+</Project>
+
+

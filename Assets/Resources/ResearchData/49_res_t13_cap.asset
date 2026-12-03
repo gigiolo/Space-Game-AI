@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 49_res_t13_cap
   title: "Densit\xE0 Infinita"
   description: Aumenta il limite di Emitter (+125 per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: d651ec4c1dab3199fc6134528677730a, type: 3}
   costType: 0
   tier: 13
   type: 0

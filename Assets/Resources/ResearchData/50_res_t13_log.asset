@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 50_res_t13_log
   title: Onniveggenza Logistica
   description: "Aumenta la capacit\xE0 logistica (+70000% per livello)."
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6bf7a31f1bac2f0d97bff34652cff43e, type: 3}
   costType: 0
   tier: 13
   type: 1

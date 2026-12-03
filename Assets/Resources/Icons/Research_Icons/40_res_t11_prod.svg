@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Two Parallel Universe Bubbles -->
+  <ellipse cx="80" cy="128" rx="44" ry="76" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5"/>
+  <ellipse cx="176" cy="128" rx="44" ry="76" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5"/>
+  <!-- Inter-Universal Osmosis Tube -->
+  <rect x="80" y="112" width="96" height="32" rx="6" fill="#131B2E" stroke="#00E5FF" stroke-width="3"/>
+  <!-- Osmotic Exchange Particles -->
+  <circle cx="80" cy="128" r="8" fill="#FFB300"/>
+  <circle cx="176" cy="128" r="8" fill="#FFB300"/>
+  <line x1="88" y1="128" x2="168" y2="128" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="128" cy="128" r="5" fill="#00E5FF"/>
+</svg>

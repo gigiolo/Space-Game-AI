@@ -7,11 +7,20 @@ using System.Collections.Generic;
 public class NumberDigitAnimator : MonoBehaviour
 {
     [Header("Animazione")]
+    [Tooltip("Abilita o disabilita l'animazione dei caratteri.")]
+    public bool enableAnimation = true;
+
+    [Tooltip("Se disattivato, le cifre decimali (dopo punto o virgola) non lampeggiano, eliminando il tremolio continuo dei centesimi.")]
+    public bool animateDecimals = false;
+
     [Tooltip("Il colore che assume la cifra appena cambia.")]
     public Color transitionColor = Color.cyan;
 
     [Tooltip("Quanto velocemente il colore torna a quello originale (valore più alto = più veloce).")]
     public float fadeSpeed = 2.0f;
+
+    [Tooltip("Intervallo minimo (in secondi) tra animazioni per evitare tremolio/sfarfallio stroboscopico se i valori salgono velocemente.")]
+    public float minFlashInterval = 0.12f;
 
     // Riferimenti interni
     private TextMeshProUGUI _textComponent;
@@ -25,6 +34,9 @@ public class NumberDigitAnimator : MonoBehaviour
     
     // Flag per sapere se dobbiamo aggiornare la mesh
     private bool _isDirty = false;
+
+    // Timer per monitorare la rapidità degli aggiornamenti
+    private float _lastChangeTime = -1f;
 
     private void Awake()
     {
@@ -42,6 +54,14 @@ public class NumberDigitAnimator : MonoBehaviour
         // Se il testo grezzo è identico, non fare nulla (risparmia performance)
         if (_textComponent.text == newText) return;
 
+        if (!enableAnimation)
+        {
+            _textComponent.text = newText;
+            _previousParsedText = "";
+            _isDirty = false;
+            return;
+        }
+
         // 1. Applica il testo e forza TMP a generare la mesh
         // In questo modo TextMeshPro elimina i tag e genera i caratteri visibili
         _textComponent.text = newText;
@@ -56,16 +76,47 @@ public class NumberDigitAnimator : MonoBehaviour
             System.Array.Resize(ref _charHeat, parsedText.Length + 16);
         }
 
+        float currentTime = Time.unscaledTime;
+        bool isRapidUpdate = (_lastChangeTime > 0f) && ((currentTime - _lastChangeTime) < minFlashInterval);
+        _lastChangeTime = currentTime;
+
+        // Trova l'indice del separatore decimale se non vogliamo animare le cifre decimali
+        int decimalSeparatorIndex = -1;
+        if (!animateDecimals)
+        {
+            decimalSeparatorIndex = parsedText.IndexOf('.');
+            if (decimalSeparatorIndex < 0) decimalSeparatorIndex = parsedText.IndexOf(',');
+        }
+
         // 3. CONFRONTO: Trova quali caratteri (visibili) sono cambiati
         for (int i = 0; i < parsedText.Length; i++)
         {
+            // Se le cifre decimali non vanno animate, azzeriamo il calore per le cifre dopo il separatore
+            if (!animateDecimals && decimalSeparatorIndex >= 0 && i > decimalSeparatorIndex)
+            {
+                if (char.IsDigit(parsedText[i]))
+                {
+                    _charHeat[i] = 0f;
+                    continue;
+                }
+            }
+
             if (i >= _previousParsedText.Length || parsedText[i] != _previousParsedText[i])
             {
                 // Ignoriamo spazi, virgole e punti per l'estetica, animiamo solo numeri e lettere
                 if (!char.IsWhiteSpace(parsedText[i]) && parsedText[i] != '.' && parsedText[i] != ',')
                 {
-                    _charHeat[i] = 1.0f; // Imposta "calore" massimo
-                    _isDirty = true;
+                    // Durante cambi velocissimi continui, non ricarichiamo il calore al 100% per non causare tremolio visivo
+                    if (!isRapidUpdate)
+                    {
+                        _charHeat[i] = 1.0f; // Imposta "calore" massimo
+                        _isDirty = true;
+                    }
+                    else if (_charHeat[i] <= 0f)
+                    {
+                        _charHeat[i] = 0.25f; // Leggero accenno durante cambi rapidi
+                        _isDirty = true;
+                    }
                 }
             }
         }
@@ -77,10 +128,10 @@ public class NumberDigitAnimator : MonoBehaviour
     private void LateUpdate()
     {
         // Se non c'è nulla da animare, usciamo
-        if (!_isDirty) return;
+        if (!_isDirty || !enableAnimation) return;
 
-        _textComponent.ForceMeshUpdate();
         _textInfo = _textComponent.textInfo;
+        if (_textInfo == null) return;
         
         int charCount = _textInfo.characterCount;
         if (charCount == 0) return;
@@ -102,8 +153,14 @@ public class NumberDigitAnimator : MonoBehaviour
             {
                 // Riduci il calore
                 _charHeat[i] -= Time.deltaTime * fadeSpeed;
-                if (_charHeat[i] < 0) _charHeat[i] = 0;
-                else stillAnimating = true;
+                if (_charHeat[i] <= 0.01f)
+                {
+                    _charHeat[i] = 0f;
+                }
+                else
+                {
+                    stillAnimating = true;
+                }
 
                 // Calcola colore (Lerp tra base e flash)
                 float t = _charHeat[i];
@@ -124,7 +181,7 @@ public class NumberDigitAnimator : MonoBehaviour
             }
         }
 
-        // Applica le modifiche alla mesh
+        // Applica le modifiche solo ai colori dei vertici (NON ricalcola la mesh, evitando layout dirty)
         _textComponent.UpdateVertexData(TMP_VertexDataUpdateFlags.Colors32);
 
         // Se nessun carattere sta più animando, spegniamo il flag per risparmiare CPU

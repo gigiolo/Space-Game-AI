@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Cybernetic Brain Cortex Hemisphere -->
+  <path d="M128 40 C68 40 48 88 48 136 C48 184 88 208 128 208 C168 208 208 184 208 136 C208 88 188 40 128 40 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5"/>
+  <!-- Neural Synapse Lattice -->
+  <circle cx="128" cy="80" r="6" fill="#00E5FF"/>
+  <circle cx="86" cy="120" r="6" fill="#00E5FF"/>
+  <circle cx="170" cy="120" r="6" fill="#00E5FF"/>
+  <circle cx="100" cy="170" r="6" fill="#00E5FF"/>
+  <circle cx="156" cy="170" r="6" fill="#00E5FF"/>
+  <line x1="128" y1="80" x2="86" y2="120" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="128" y1="80" x2="170" y2="120" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="86" y1="120" x2="100" y2="170" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="170" y1="120" x2="156" y2="170" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="100" y1="170" x2="156" y2="170" stroke="#00E5FF" stroke-width="2.5"/>
+  <!-- Central Overload Surge Lightning -->
+  <polygon points="132,60 114,130 134,130 124,196 146,122 126,122" fill="#FFB300" stroke="#FFFFFF" stroke-width="2"/>
+</svg>

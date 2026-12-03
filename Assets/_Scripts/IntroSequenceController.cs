@@ -51,19 +51,60 @@ public class IntroSequenceController : MonoBehaviour
 
     private void Start()
     {
-        bool isFirst = GameManager.Instance != null && GameManager.Instance.IsFirstSession;
+        bool shouldBypass = false;
 
-        if (!isFirst)
+        if (GameManager.Instance != null)
         {
-            ReparentButtonNow();
-            if (fakeBottomPanel) fakeBottomPanel.gameObject.SetActive(false);
-            if (UIManager.Instance != null) UIManager.Instance.SetHUDVisibility(true, 0f);
-            Destroy(gameObject);
+            if (!GameManager.Instance.IsFirstSession || GameManager.Instance.IsIntroCompleted || GameManager.Instance.EmitterCount > 0)
+            {
+                shouldBypass = true;
+            }
+        }
+
+        if (!shouldBypass)
+        {
+            SaveData save = SaveManager.Load();
+            if (save != null)
+            {
+                if (!save.isFirstSession || save.isIntroCompleted || save.isTutorialCompleted || save.emitterCount > 0 || (!string.IsNullOrEmpty(save.lifetimeEarnings) && save.lifetimeEarnings != "0"))
+                {
+                    shouldBypass = true;
+                    if (GameManager.Instance != null)
+                    {
+                        GameManager.Instance.IsFirstSession = false;
+                        GameManager.Instance.IsIntroCompleted = true;
+                    }
+                }
+            }
+        }
+
+        if (shouldBypass)
+        {
+            BypassIntroImmediately();
             return;
         }
 
         SetupIntroState();
         StartCoroutine(IntroRoutine());
+    }
+
+    private void BypassIntroImmediately()
+    {
+        if (blackScreen != null)
+        {
+            blackScreen.alpha = 0f;
+            blackScreen.blocksRaycasts = false;
+            blackScreen.gameObject.SetActive(false);
+        }
+
+        if (titleText != null) titleText.gameObject.SetActive(false);
+        if (introText != null) introText.gameObject.SetActive(false);
+
+        ReparentButtonNow();
+        if (fakeBottomPanel) fakeBottomPanel.gameObject.SetActive(false);
+        if (UIManager.Instance != null) UIManager.Instance.SetHUDVisibility(true, 0f);
+
+        Destroy(gameObject);
     }
 
     private void SetupIntroState()
@@ -123,6 +164,12 @@ public class IntroSequenceController : MonoBehaviour
 
         if (GameManager.Instance != null)
             GameManager.Instance.OnFirstInput += OnFirstInteraction;
+    }
+
+    private void OnDestroy()
+    {
+        if (GameManager.Instance != null)
+            GameManager.Instance.OnFirstInput -= OnFirstInteraction;
     }
 
     private IEnumerator TypewriterAI(TextMeshProUGUI targetText, string content)
@@ -212,6 +259,7 @@ public class IntroSequenceController : MonoBehaviour
         {
             GameManager.Instance.OnFirstInput -= OnFirstInteraction;
             GameManager.Instance.IsFirstSession = false;
+            GameManager.Instance.IsIntroCompleted = true;
             GameManager.Instance.SaveGame();
         }
 

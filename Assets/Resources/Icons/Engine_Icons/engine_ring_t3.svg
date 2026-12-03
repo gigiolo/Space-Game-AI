@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- TIER 3: MHD HEAVY WARP RING -->
+  <defs>
+    <linearGradient id="plumeGradT3" x1="128" y1="180" x2="128" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="20%" stop-color="#00E5FF" stop-opacity="0.95"/>
+      <stop offset="65%" stop-color="#0077B6" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="armorGradT3" x1="50" y1="36" x2="206" y2="188" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#223663"/>
+      <stop offset="50%" stop-color="#0E172E"/>
+      <stop offset="100%" stop-color="#050811"/>
+    </linearGradient>
+  </defs>
+
+  <!-- LATERAL VECTOR DEFLECTOR WINGS (STABILIZERS) -->
+  <!-- Left Wing -->
+  <polygon points="62,108 34,126 38,142 66,132" fill="#0B132B" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="38" y1="124" x2="56" y2="114" stroke="#00E5FF" stroke-width="2.5"/>
+  <circle cx="36" cy="134" r="3" fill="#FFB300"/>
+  <!-- Right Wing -->
+  <polygon points="194,108 222,126 218,142 190,132" fill="#0B132B" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="218" y1="124" x2="200" y2="114" stroke="#00E5FF" stroke-width="2.5"/>
+  <circle cx="220" cy="134" r="3" fill="#FFB300"/>
+
+  <!-- REINFORCED DOCKING GANTRY (TOP) -->
+  <polygon points="94,54 128,18 162,54 144,60 112,60" fill="#0E172E" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Station Locking Jaws -->
+  <rect x="110" y="10" width="36" height="18" rx="3" fill="#131B2E" stroke="#00E5FF" stroke-width="3"/>
+  <line x1="128" y1="10" x2="128" y2="28" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="118" cy="19" r="3" fill="#FFB300"/>
+  <circle cx="138" cy="19" r="3" fill="#FFB300"/>
+  <!-- Lateral Structural Trusses -->
+  <line x1="88" y1="58" x2="64" y2="34" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="168" y1="58" x2="192" y2="34" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="64" cy="34" r="4" fill="#00E5FF"/>
+  <circle cx="192" cy="34" r="4" fill="#00E5FF"/>
+
+  <!-- OUTER MAGNETIC CONTAINMENT GRID -->
+  <circle cx="128" cy="112" r="70" stroke="#00E5FF" stroke-width="2.5" stroke-dasharray="14 8" opacity="0.8"/>
+
+  <!-- MAIN SEGMENTED ARMORED TORUS HULL -->
+  <circle cx="128" cy="112" r="60" fill="url(#armorGradT3)" stroke="#FFFFFF" stroke-width="5"/>
+  <circle cx="128" cy="112" r="54" stroke="#00E5FF" stroke-width="2" opacity="0.9"/>
+  <!-- Inner Bore / Station Core Axis -->
+  <circle cx="128" cy="112" r="32" fill="#04070D" stroke="#FFFFFF" stroke-width="4"/>
+  <!-- Dual High-Energy Plasma Conduit Tracks -->
+  <circle cx="128" cy="112" r="44" stroke="#00E5FF" stroke-width="4"/>
+  <circle cx="128" cy="112" r="44" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <circle cx="128" cy="112" r="38" stroke="#FF9100" stroke-width="1.5" opacity="0.85"/>
+
+  <!-- 6 RADIAL INJECTION PODS WITH AMBER CORES -->
+  <!-- Top-Left (60°) -->
+  <circle cx="82" cy="72" r="7.5" fill="#131B2E" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="82" cy="72" r="3.5" fill="#FF9100"/>
+  <!-- Top-Right (120°) -->
+  <circle cx="174" cy="72" r="7.5" fill="#131B2E" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="174" cy="72" r="3.5" fill="#FF9100"/>
+  <!-- Mid-Left (0°) -->
+  <circle cx="68" cy="112" r="7.5" fill="#131B2E" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="68" cy="112" r="3.5" fill="#FF9100"/>
+  <!-- Mid-Right (180°) -->
+  <circle cx="188" cy="112" r="7.5" fill="#131B2E" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="188" cy="112" r="3.5" fill="#FF9100"/>
+  <!-- Bottom-Left (300°) -->
+  <circle cx="82" cy="152" r="7.5" fill="#131B2E" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="82" cy="152" r="3.5" fill="#FF9100"/>
+  <!-- Bottom-Right (240°) -->
+  <circle cx="174" cy="152" r="7.5" fill="#131B2E" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="174" cy="152" r="3.5" fill="#FF9100"/>
+
+  <!-- HEAVY QUAD EXHAUST MANIFOLD (BOTTOM) -->
+  <path d="M86 168 L170 168 L160 186 L96 186 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Main Dual Center Nozzles -->
+  <path d="M112 186 L108 200 L126 200 L124 186 Z" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5"/>
+  <path d="M132 186 L130 200 L148 200 L144 186 Z" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5"/>
+  <!-- Lateral Angle Emitters -->
+  <path d="M92 184 L84 196 L98 196 L100 184 Z" fill="#131B2E" stroke="#00E5FF" stroke-width="2"/>
+  <path d="M156 184 L158 196 L172 196 L164 184 Z" fill="#131B2E" stroke="#00E5FF" stroke-width="2"/>
+
+  <!-- SUPERSONIC HIGH-THRUST PLUME WITH SHOCK DIAMONDS -->
+  <polygon points="106,200 150,200 128,252" fill="url(#plumeGradT3)"/>
+  <polygon points="114,200 142,200 128,230" fill="#FFFFFF"/>
+  <!-- Lateral Secondary Plumes -->
+  <polygon points="85,196 97,196 90,226" fill="url(#plumeGradT3)" opacity="0.85"/>
+  <polygon points="159,196 171,196 166,226" fill="url(#plumeGradT3)" opacity="0.85"/>
+  <!-- Supersonic Shock Diamond 1 -->
+  <polygon points="128,212 133,219 128,226 123,219" fill="#FFFFFF"/>
+  <!-- Supersonic Shock Diamond 2 -->
+  <polygon points="128,228 132,233 128,238 124,233" fill="#00E5FF"/>
+
+  <!-- CONCENTRIC SHOCKWAVE EXPANSION RING -->
+  <ellipse cx="128" cy="208" rx="36" ry="6" stroke="#00E5FF" stroke-width="2" opacity="0.75"/>
+
+  <!-- CENTRAL FUSION CORE IN APERTURE -->
+  <circle cx="128" cy="112" r="11" fill="#0B132B" stroke="#00E5FF" stroke-width="3"/>
+  <circle cx="128" cy="112" r="6" fill="#FFB300"/>
+  <circle cx="128" cy="112" r="2.5" fill="#FFFFFF"/>
+</svg>

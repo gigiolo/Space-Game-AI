@@ -12,6 +12,8 @@ GameObject:
   - component: {fileID: 6618428985880512457}
   - component: {fileID: 5069209187085327903}
   - component: {fileID: 5190238793432635560}
+  - component: {fileID: 4215891782390145892}
+  - component: {fileID: 7819201948271038102}
   m_Layer: 0
   m_Name: SkySphere
   m_TagString: Untagged
@@ -31,7 +33,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: -0}
   m_LocalScale: {x: 2000, y: 2000, z: 2000}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 8349201948271038202}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &6618428985880512457
@@ -105,3 +108,227 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Rotator
   rotationSpeed: {x: 0.2, y: 0.5, z: 0.1}
   rotationSpace: 1
+--- !u!114 &4215891782390145892
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7248469412381618314}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3e94a8d052c4217b11d8820f1249b01, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpaceTransitBackgroundController
+  cruiseSpeed: 5
+  defaultTransitionDuration: 3
+  velocityDirection: {x: 0, y: 1}
+  skyRenderer: {fileID: 5069209187085327903}
+  skySphereTransform: {fileID: 1000122663646235996}
+  skyRotator: {fileID: 5190238793432635560}
+  orbitRotationSpeed: {x: 0, y: 0.5, z: 0}
+  cruiseRotationSpeed: {x: 0, y: 0, z: 0}
+  rotationDriftDuration: 2
+  spaceDustParticleSystem: {fileID: 0}
+  autoCreateDustIfMissing: 1
+  dustStartSize: 0.18
+  dustColor: {r: 0.85, g: 0.95, b: 1, a: 0.85}
+  maxDustEmissionRate: 300
+  dustStreamSpeed: 16
+  dustForwardOffset: 10
+  dustBoxDimensions: {x: 30, y: 25, z: 40}
+  fallbackFlightDirection: {x: 0, y: 0, z: 1}
+  stationFocusTransform: {fileID: 0}
+  targetCamera: {fileID: 0}
+  autoSyncPlanetManager: 1
+  inTransit: 0
+  currentSpeed: 0
+  targetSpeed: 0
+  accumulatedVelocityOffset: {x: 0, y: 0}
+--- !u!114 &7819201948271038102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7248469412381618314}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2186424d07641ce9577ca6399a881f8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SolarExposureAdapter
+  haloSize: 14
+  haloOverallIntensity: 0.93
+  haloCoronaIntensity: 0.7
+  haloRayIntensity: 1.3
+  haloCrossIntensity: 3.6
+  haloStreakIntensity: 2
+  haloMaxLumaClamp: 10
+  cameraRayTrackRatio: 0.6
+  rayLengthDynamics: 0.2
+  idleRotationSpeed: 0
+  targetCamera: {fileID: 0}
+  sunTransform: {fileID: 0}
+  planetTransform: {fileID: 0}
+  skyRenderer: {fileID: 5069209187085327903}
+  brightStarsLayer: {fileID: 8349201948271038205}
+  brightStarSolarResistance: 0.75
+  sunCoronaTransform: {fileID: 0}
+  sunCoronaRenderer: {fileID: 0}
+  sunLensFlare: {fileID: 0}
+  sunDiskRadius: 1.5
+  baseFlareIntensity: 1.2
+  coronaSizePower: 0.5
+  coronaIntensityPower: 1
+  coronaTransitionSpeed: 25
+  enableScreenFrustumOcclusion: 1
+  screenEdgeMargin: 0.03
+  previewInEditMode: 0
+  enablePlanetOcclusion: 1
+  planetRadius: 1
+  usePhysicsRaycast: 0
+  occlusionLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  fullFramingRadius: 0.22
+  maxFramingRadius: 0.6
+  correctAspectRatio: 1
+  enterAdaptationSpeed: 2.8
+  exitAdaptationSpeed: 1.1
+  minStarBrightness: 0
+  currentSunDiskVisibility: 1
+  currentPlanetVisibility: 1
+  currentScreenVisibility: 1
+  currentSunBlinding: 0
+  currentStarVisibility: 1
+  isSunOccluded: 0
+--- !u!1 &8349201948271038201
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8349201948271038202}
+  - component: {fileID: 8349201948271038203}
+  - component: {fileID: 8349201948271038204}
+  - component: {fileID: 8349201948271038205}
+  m_Layer: 0
+  m_Name: BrightStars_Layer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8349201948271038202
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8349201948271038201}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1000122663646235996}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &8349201948271038203
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8349201948271038201}
+  m_Mesh: {fileID: 0}
+--- !u!23 &8349201948271038204
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8349201948271038201}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 0
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 0
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 81f1c51900b042179ce78a7ef18611d1, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8349201948271038205
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8349201948271038201}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6995dcde0693416aa83e1fb58fefa45f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BrightStarsLayerController
+  starCount: 180
+  celestialRadius: 920
+  randomSeed: 42
+  biasTowardsGalacticPlane: 0
+  tier1Ratio: 0.1
+  tier2Ratio: 0.3
+  tier1Size: 38
+  tier2Size: 24
+  tier3Size: 14
+  tier1Brightness: 4.5
+  tier2Brightness: 2.8
+  tier3Brightness: 1.6
+  spikeScaleTier1: 1
+  spikeScaleTier2: 0.45
+  blueStarRatio: 0.25
+  whiteStarRatio: 0.4
+  yellowStarRatio: 0.2
+  redAmberStarRatio: 0.15
+  globalBrightness: 0.15
+  spikeIntensity: 1
+  spikeSharpness: 18
+  twinkleSpeed: 1.5
+  twinkleAmount: 0.25
+  exposure: 1
+  starMaterial: {fileID: 2100000, guid: 81f1c51900b042179ce78a7ef18611d1, type: 2}
+  meshFilter: {fileID: 8349201948271038203}
+  meshRenderer: {fileID: 8349201948271038204}

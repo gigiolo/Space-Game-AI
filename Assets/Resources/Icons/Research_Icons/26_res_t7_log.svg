@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Two Parallel Space Sheets -->
+  <line x1="36" y1="64" x2="220" y2="64" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="36" y1="192" x2="220" y2="192" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Throat Connecting The Two Sheets -->
+  <path d="M96 64 C96 116 160 140 160 192" stroke="#00E5FF" stroke-width="4.5" fill="none"/>
+  <path d="M160 64 C160 116 96 140 96 192" stroke="#00E5FF" stroke-width="4.5" fill="none"/>
+  <!-- Bridge Singularity Core -->
+  <ellipse cx="128" cy="128" rx="16" ry="8" fill="#FFB300" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="96" cy="64" r="6" fill="#00E5FF"/>
+  <circle cx="160" cy="64" r="6" fill="#00E5FF"/>
+  <circle cx="96" cy="192" r="6" fill="#00E5FF"/>
+  <circle cx="160" cy="192" r="6" fill="#00E5FF"/>
+</svg>

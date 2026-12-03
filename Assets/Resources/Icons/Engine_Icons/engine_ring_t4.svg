@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- TIER 4: GRAVITON SINGULARITY RING -->
+  <defs>
+    <linearGradient id="plumeGradT4" x1="128" y1="184" x2="128" y2="252" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="25%" stop-color="#00E5FF" stop-opacity="0.95"/>
+      <stop offset="60%" stop-color="#A855F7" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#D946EF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="armorGradT4" x1="44" y1="28" x2="212" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#283366"/>
+      <stop offset="50%" stop-color="#111633"/>
+      <stop offset="100%" stop-color="#050714"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 4 SWEPT GRAVITON FIELD STABILIZER WINGS -->
+  <!-- Upper Left Wing -->
+  <polygon points="68,82 24,66 32,88 72,98" fill="#111633" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="28" y1="70" x2="62" y2="86" stroke="#A855F7" stroke-width="2.5"/>
+  <circle cx="24" cy="66" r="3.5" fill="#00E5FF"/>
+  <!-- Upper Right Wing -->
+  <polygon points="188,82 232,66 224,88 184,98" fill="#111633" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="228" y1="70" x2="194" y2="86" stroke="#A855F7" stroke-width="2.5"/>
+  <circle cx="232" cy="66" r="3.5" fill="#00E5FF"/>
+  <!-- Lower Left Wing -->
+  <polygon points="64,124 18,136 26,156 70,140" fill="#111633" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="22" y1="140" x2="58" y2="130" stroke="#00E5FF" stroke-width="2.5"/>
+  <circle cx="18" cy="136" r="3.5" fill="#D946EF"/>
+  <!-- Lower Right Wing -->
+  <polygon points="192,124 238,136 230,156 186,140" fill="#111633" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="234" y1="140" x2="198" y2="130" stroke="#00E5FF" stroke-width="2.5"/>
+  <circle cx="238" cy="136" r="3.5" fill="#D946EF"/>
+
+  <!-- CONTACTLESS MAG-LEV DOCKING SYSTEM (TOP) -->
+  <polygon points="88,52 128,14 168,52 148,58 108,58" fill="#111633" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Quantum Anchor Emitter Head -->
+  <rect x="106" y="8" width="44" height="18" rx="4" fill="#0B132B" stroke="#00E5FF" stroke-width="3"/>
+  <line x1="128" y1="8" x2="128" y2="26" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="116" cy="17" r="3.5" fill="#D946EF"/>
+  <circle cx="140" cy="17" r="3.5" fill="#D946EF"/>
+  <!-- Magnetic Containment Field Arcs (Top) -->
+  <path d="M102 32 C116 22 140 22 154 32" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" fill="none"/>
+  <path d="M94 40 C114 26 142 26 162 40" stroke="#A855F7" stroke-width="2" stroke-linecap="round" fill="none"/>
+
+  <!-- OUTER ROTATING GIMBAL FIELD RING -->
+  <circle cx="128" cy="112" r="74" stroke="#A855F7" stroke-width="2" stroke-dasharray="8 8" opacity="0.85"/>
+  <circle cx="128" cy="112" r="74" stroke="#00E5FF" stroke-width="1.5" stroke-dasharray="16 12" opacity="0.6"/>
+
+  <!-- 8 RADIAL GRAVITON FIELD EMITTER SPIRES -->
+  <!-- Top, Bottom, Left, Right -->
+  <line x1="128" y1="38" x2="128" y2="26" stroke="#00E5FF" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="128" cy="24" r="3" fill="#FFFFFF"/>
+  <line x1="54" y1="112" x2="42" y2="112" stroke="#00E5FF" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="40" cy="112" r="3" fill="#FFFFFF"/>
+  <line x1="202" y1="112" x2="214" y2="112" stroke="#00E5FF" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="216" cy="112" r="3" fill="#FFFFFF"/>
+  <!-- 4 Diagonal Emitters -->
+  <circle cx="76" cy="60" r="5" fill="#D946EF" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="180" cy="60" r="5" fill="#D946EF" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="76" cy="164" r="5" fill="#D946EF" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="180" cy="164" r="5" fill="#D946EF" stroke="#FFFFFF" stroke-width="2"/>
+
+  <!-- MAIN HEAVY GRAVITON TORUS HULL -->
+  <circle cx="128" cy="112" r="62" fill="url(#armorGradT4)" stroke="#FFFFFF" stroke-width="5"/>
+  <circle cx="128" cy="112" r="56" stroke="#00E5FF" stroke-width="2.5" opacity="0.95"/>
+  <!-- Inner Bore Axis -->
+  <circle cx="128" cy="112" r="30" fill="#04060E" stroke="#FFFFFF" stroke-width="4"/>
+  <!-- Quantum Plasma Conduits (Violet + Cyan) -->
+  <circle cx="128" cy="112" r="46" stroke="#D946EF" stroke-width="4"/>
+  <circle cx="128" cy="112" r="46" stroke="#00E5FF" stroke-width="2" stroke-dasharray="6 6"/>
+  <circle cx="128" cy="112" r="38" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="3 4"/>
+
+  <!-- CENTRAL GRAVITATIONAL SINGULARITY (IN APERTURE) -->
+  <!-- Spacetime Distortion Inward Arcs -->
+  <ellipse cx="128" cy="112" rx="22" ry="12" stroke="#A855F7" stroke-width="1.5" opacity="0.8"/>
+  <ellipse cx="128" cy="112" rx="12" ry="22" stroke="#00E5FF" stroke-width="1.5" opacity="0.8"/>
+  <!-- Event Horizon Singularity -->
+  <circle cx="128" cy="112" r="12" fill="#060A18" stroke="#D946EF" stroke-width="3"/>
+  <circle cx="128" cy="112" r="6" fill="#00E5FF"/>
+  <circle cx="128" cy="112" r="2.5" fill="#FFFFFF"/>
+
+  <!-- HEAVY CONVERGENT WARP EXHAUST NOZZLES (BOTTOM) -->
+  <path d="M78 168 L178 168 L168 188 L88 188 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Dual High-Density Warp Emitters -->
+  <path d="M106 188 L100 204 L124 204 L122 188 Z" fill="#131B2E" stroke="#00E5FF" stroke-width="3"/>
+  <path d="M134 188 L132 204 L156 204 L150 188 Z" fill="#131B2E" stroke="#00E5FF" stroke-width="3"/>
+  <!-- Lateral Warp Induction Coils -->
+  <rect x="82" y="186" width="14" height="14" rx="2" fill="#131B2E" stroke="#D946EF" stroke-width="2"/>
+  <circle cx="89" cy="193" r="2.5" fill="#00E5FF"/>
+  <rect x="160" y="186" width="14" height="14" rx="2" fill="#131B2E" stroke="#D946EF" stroke-width="2"/>
+  <circle cx="167" cy="193" r="2.5" fill="#00E5FF"/>
+
+  <!-- HIGH-DENSITY GRAVITON ACCELERATION BEAM -->
+  <polygon points="98,204 158,204 128,254" fill="url(#plumeGradT4)"/>
+  <polygon points="112,204 144,204 128,236" fill="#FFFFFF"/>
+  <!-- Concentric Warp Graviton Wave Pulses (Expanding Downward) -->
+  <ellipse cx="128" cy="214" rx="38" ry="6" stroke="#00E5FF" stroke-width="2.5" opacity="0.9"/>
+  <ellipse cx="128" cy="228" rx="28" ry="5" stroke="#A855F7" stroke-width="2" opacity="0.8"/>
+  <ellipse cx="128" cy="240" rx="18" ry="4" stroke="#D946EF" stroke-width="1.5" opacity="0.7"/>
+
+  <!-- Center Quantum Shock Diamond -->
+  <polygon points="128,218 134,226 128,234 122,226" fill="#FFFFFF"/>
+</svg>

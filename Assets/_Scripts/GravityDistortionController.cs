@@ -1,98 +1,228 @@
 using UnityEngine;
-using BreakInfinity; // Assicurati di avere questo using se necessario, anche se qui usiamo float
+using BreakInfinity;
 
 /*
  * ISTRUZIONI:
- * 1. Crea un Quad nella scena figlio del pianeta.
- * 2. Crea un Materiale usando lo Shader Graph "GravitationalLensShader".
+ * 1. Crea un Quad nella scena figlio del pianeta o del wormhole.
+ * 2. Crea un Materiale usando lo Shader Graph "GravitationalLensShader" o "Shader_GravitationalLensInward".
  * 3. Assegna il materiale al Quad.
  * 4. Aggiungi questo script al Quad.
  */
 
+[ExecuteAlways]
+[DisallowMultipleComponent]
 public class GravityDistortionController : MonoBehaviour
 {
     [Header("Configurazione")]
     [Tooltip("Il MeshRenderer dell'anello (il Quad). Se vuoto, cerca su se stesso.")]
     public MeshRenderer ringRenderer;
 
-    [Header("Intensità Effetto")]
+    [Header("Intensità Effetto Dinamico (Pianeta)")]
     [Tooltip("Valore minimo della distorsione (quando il tasto non è premuto).")]
     public float minDistortion = 0.0f;
 
     [Tooltip("Valore massimo della distorsione (quando il tasto è al massimo).")]
-    public float maxDistortion = 2.0f; // Aggiusta questo valore in base a quanto è forte il tuo shader
+    public float maxDistortion = 2.0f;
+
+    [Header("Distorsione Fissa (Wormhole / Statico)")]
+    [Tooltip("Se true, la distorsione rimane fissa al valore specificato e non varia con l'energia del GameManager.")]
+    public bool useFixedDistortion = false;
+
+    [Tooltip("Valore costante della distorsione applicata quando useFixedDistortion è attivo.")]
+    public float fixedDistortion = 2.5f;
 
     [Header("Animazione")]
-    [Tooltip("Quanto velocemente l'effetto reagisce ai cambiamenti.")]
+    [Tooltip("Quanto velocemente l'effetto reagisce ai cambiamenti nel modo dinamico.")]
     public float smoothingSpeed = 5.0f;
 
     [Tooltip("Se vero, l'anello guarderà sempre verso la camera.")]
     public bool billboardEffect = true;
 
-    // ID della proprietà nello shader per performance (sostituisci col nome esatto nel tuo Shader Graph)
-    // Se nel Blackboard dello shader hai scritto "DistortionStrength", Unity aggiunge spesso un "_" davanti.
     private int _distortionID = Shader.PropertyToID("_DistortionStrength");
-    
     private Material _materialInstance;
+    private MaterialPropertyBlock _propBlock;
     private float _currentStrength = 0f;
-    private Transform _cameraTransform;
+    private Camera _mainCamera;
 
-    void Start()
+    private void Awake()
+    {
+        InitializeRenderer();
+    }
+
+    private void Start()
+    {
+        InitializeRenderer();
+    }
+
+    private void OnEnable()
+    {
+        InitializeRenderer();
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            UnityEditor.EditorApplication.update += EditorUpdate;
+            UnityEditor.SceneView.duringSceneGui += OnSceneGUI;
+        }
+#endif
+    }
+
+    private void OnDisable()
+    {
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            UnityEditor.EditorApplication.update -= EditorUpdate;
+            UnityEditor.SceneView.duringSceneGui -= OnSceneGUI;
+        }
+#endif
+    }
+
+#if UNITY_EDITOR
+    private void EditorUpdate()
+    {
+        if (!Application.isPlaying && this != null && isActiveAndEnabled)
+        {
+            UpdateBillboardAndDistortion();
+        }
+    }
+
+    private void OnSceneGUI(UnityEditor.SceneView sceneView)
+    {
+        if (!Application.isPlaying && this != null && isActiveAndEnabled)
+        {
+            UpdateBillboardAndDistortion(sceneView != null ? sceneView.camera : null);
+        }
+    }
+#endif
+
+    private void InitializeRenderer()
     {
         if (ringRenderer == null) ringRenderer = GetComponent<MeshRenderer>();
-        
-        if (ringRenderer != null)
+
+        if (useFixedDistortion)
         {
-            // Creiamo un'istanza per non modificare il materiale su disco
-            _materialInstance = ringRenderer.material;
+            _currentStrength = fixedDistortion;
+        }
+
+        if (Application.isPlaying && ringRenderer != null)
+        {
+            if (_materialInstance == null)
+            {
+                _materialInstance = ringRenderer.material;
+            }
+
+            if (useFixedDistortion)
+            {
+                _materialInstance.SetFloat(_distortionID, fixedDistortion);
+            }
+        }
+    }
+
+    private Camera GetCurrentCamera()
+    {
+#if UNITY_EDITOR
+        if (UnityEditor.SceneView.lastActiveSceneView != null && UnityEditor.SceneView.lastActiveSceneView.camera != null)
+        {
+            if (!Application.isPlaying || UnityEditor.EditorWindow.focusedWindow == UnityEditor.SceneView.lastActiveSceneView)
+            {
+                return UnityEditor.SceneView.lastActiveSceneView.camera;
+            }
+        }
+#endif
+        if (Application.isPlaying)
+        {
+            if (_mainCamera == null || !_mainCamera.isActiveAndEnabled)
+            {
+                _mainCamera = Camera.main;
+            }
+            return _mainCamera;
         }
         else
         {
-            Debug.LogError("GravityDistortionController: Nessun Renderer trovato!");
-            enabled = false;
-        }
-
-        if (Camera.main != null)
-        {
-            _cameraTransform = Camera.main.transform;
+#if UNITY_EDITOR
+            if (UnityEditor.SceneView.lastActiveSceneView != null && UnityEditor.SceneView.lastActiveSceneView.camera != null)
+            {
+                return UnityEditor.SceneView.lastActiveSceneView.camera;
+            }
+#endif
+            return Camera.main;
         }
     }
 
-    void Update()
+    private void LateUpdate()
     {
-        if (GameManager.Instance == null) return;
+        UpdateBillboardAndDistortion();
+    }
 
-        // 1. Calcola il target basato sul Moltiplicatore del GameManager
-        // Il multiplier va da 1.0 (Idle) a EnergyButton_MaxMultiplier (es. 3.0)
-        float currentMult = GameManager.Instance.CurrentEnergyMultiplier;
-        float maxMult = GameManager.Instance.EffectiveMaxMultiplier;
+    public void UpdateBillboardAndDistortion(Camera overrideCam = null)
+    {
+        Camera cam = overrideCam != null ? overrideCam : GetCurrentCamera();
 
-        // Normalizziamo il valore tra 0 e 1
-        // Mathf.InverseLerp restituisce 0 se current == 1, e 1 se current == max
-        float normalizedPower = Mathf.InverseLerp(1.0f, maxMult, currentMult);
-
-        // Calcoliamo la forza target interpolando tra min e max distorsione
-        float targetStrength = Mathf.Lerp(minDistortion, maxDistortion, normalizedPower);
-
-        // 2. Applica smoothing per evitare scatti bruschi
-        _currentStrength = Mathf.Lerp(_currentStrength, targetStrength, Time.deltaTime * smoothingSpeed);
-
-        // 3. Imposta il valore nello shader
-        if (_materialInstance != null)
+        // 1. Spherical Billboard Effect: il piano del disco guarda DIRETTAMENTE l'occhio della camera
+        if (billboardEffect && cam != null)
         {
-            _materialInstance.SetFloat(_distortionID, _currentStrength);
+            if (cam.orthographic)
+            {
+                transform.rotation = cam.transform.rotation;
+            }
+            else
+            {
+                Vector3 lookDir = transform.position - cam.transform.position;
+                if (lookDir.sqrMagnitude > 0.0001f)
+                {
+                    transform.rotation = Quaternion.LookRotation(lookDir.normalized, cam.transform.up);
+                }
+                else
+                {
+                    transform.rotation = cam.transform.rotation;
+                }
+            }
         }
 
-        // 4. Billboard Effect (L'anello guarda sempre la camera)
-        if (billboardEffect && _cameraTransform != null)
+        // 2. Calcolo e applicazione della distorsione costante o dinamica
+        if (useFixedDistortion)
         {
-            transform.LookAt(transform.position + _cameraTransform.rotation * Vector3.forward,
-                             _cameraTransform.rotation * Vector3.up);
+            _currentStrength = fixedDistortion;
+        }
+        else
+        {
+            if (GameManager.Instance == null) return;
+
+            float currentMult = GameManager.Instance.CurrentEnergyMultiplier;
+            float maxMult = GameManager.Instance.EffectiveMaxMultiplier;
+
+            float normalizedPower = Mathf.InverseLerp(1.0f, maxMult, currentMult);
+            float targetStrength = Mathf.Lerp(minDistortion, maxDistortion, normalizedPower);
+            _currentStrength = Mathf.Lerp(_currentStrength, targetStrength, Time.deltaTime * smoothingSpeed);
+        }
+
+        // 3. Applicazione del valore nello shader
+        if (Application.isPlaying)
+        {
+            if (_materialInstance == null && ringRenderer != null)
+            {
+                _materialInstance = ringRenderer.material;
+            }
+
+            if (_materialInstance != null)
+            {
+                _materialInstance.SetFloat(_distortionID, _currentStrength);
+            }
+        }
+        else
+        {
+            // In Edit Mode (Scene View) applica direttamente tramite MaterialPropertyBlock
+            if (ringRenderer != null)
+            {
+                if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+                ringRenderer.GetPropertyBlock(_propBlock);
+                _propBlock.SetFloat(_distortionID, _currentStrength);
+                ringRenderer.SetPropertyBlock(_propBlock);
+            }
         }
     }
-    
-    // Pulizia della memoria
-    void OnDestroy()
+
+    private void OnDestroy()
     {
         if (_materialInstance != null)
         {

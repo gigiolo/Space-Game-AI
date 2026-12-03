@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 20_res_t6_prod
   title: Dyson Swarm
   description: Aumenta la produzione globale (+500% per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: ab84a6ed65eafa22cfa36c18269ee7df, type: 3}
   costType: 0
   tier: 6
   type: 1

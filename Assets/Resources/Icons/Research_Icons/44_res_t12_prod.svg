@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Reality Matrix Deconstruction Grid -->
+  <rect x="52" y="52" width="152" height="152" rx="8" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5"/>
+  <!-- 3x3 Assimilated Blocks -->
+  <line x1="102" y1="52" x2="102" y2="204" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="154" y1="52" x2="154" y2="204" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="52" y1="102" x2="204" y2="102" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="52" y1="154" x2="204" y2="154" stroke="#00E5FF" stroke-width="2.5"/>
+  <!-- Dissolving Energy Voxels -->
+  <rect x="110" y="110" width="36" height="36" rx="4" fill="#FFB300" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="62" y="62" width="30" height="30" rx="3" fill="#00E5FF" opacity="0.6"/>
+  <rect x="164" y="164" width="30" height="30" rx="3" fill="#00E5FF" opacity="0.6"/>
+</svg>

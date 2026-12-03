@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Scan Cone Gradient -->
+  <defs>
+    <linearGradient id="scanConeGrad" x1="128" y1="152" x2="128" y2="238" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0.05"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Planetary Scan Cone -->
+  <polygon points="128,152 64,236 192,236" fill="url(#scanConeGrad)" />
+  <line x1="128" y1="152" x2="64" y2="236" stroke="#00E5FF" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.8" />
+  <line x1="128" y1="152" x2="192" y2="236" stroke="#00E5FF" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.8" />
+  <line x1="76" y1="236" x2="180" y2="236" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round" />
+  <circle cx="128" cy="236" r="4" fill="#00E5FF" />
+  <circle cx="96" cy="236" r="2.5" fill="#00E5FF" />
+  <circle cx="160" cy="236" r="2.5" fill="#00E5FF" />
+
+  <!-- Left Solar Wing -->
+  <g>
+    <line x1="98" y1="106" x2="28" y2="106" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" />
+    <rect x="20" y="84" width="68" height="44" rx="4" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round" />
+    <!-- Grid -->
+    <line x1="43" y1="86" x2="43" y2="126" stroke="#00E5FF" stroke-width="2" />
+    <line x1="65" y1="86" x2="65" y2="126" stroke="#00E5FF" stroke-width="2" />
+    <line x1="22" y1="106" x2="86" y2="106" stroke="#00E5FF" stroke-width="2" />
+  </g>
+
+  <!-- Right Solar Wing -->
+  <g>
+    <line x1="158" y1="106" x2="228" y2="106" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" />
+    <rect x="168" y="84" width="68" height="44" rx="4" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round" />
+    <!-- Grid -->
+    <line x1="191" y1="86" x2="191" y2="126" stroke="#00E5FF" stroke-width="2" />
+    <line x1="213" y1="86" x2="213" y2="126" stroke="#00E5FF" stroke-width="2" />
+    <line x1="170" y1="106" x2="234" y2="106" stroke="#00E5FF" stroke-width="2" />
+  </g>
+
+  <!-- High Gain Uplink Dish (Top) -->
+  <path d="M102 54 C102 36 154 36 154 54" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" fill="none" />
+  <line x1="128" y1="41" x2="128" y2="20" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
+  <circle cx="128" cy="18" r="4.5" fill="#00E5FF" />
+  <line x1="128" y1="44" x2="128" y2="76" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Central Probe Bus (Hexagonal) -->
+  <polygon points="128,74 156,90 156,122 128,138 100,122 100,90" fill="#131B2E" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" />
+
+  <!-- Multi-spectral Sensor Lens -->
+  <circle cx="128" cy="106" r="15" fill="#0B132B" stroke="#00E5FF" stroke-width="3.5" />
+  <circle cx="128" cy="106" r="6" fill="#00E5FF" />
+  <circle cx="130" cy="104" r="2" fill="#FFFFFF" />
+
+  <!-- Downward Emitter Sensor Point -->
+  <path d="M120 138 L128 152 L136 138 Z" fill="#00E5FF" />
+</svg>

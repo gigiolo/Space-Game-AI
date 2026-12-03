@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 51_res_t13_speed
   title: Evoluzione Spontanea
   description: "Gli Emitter nascono dal nulla (+5.0 velocit\xE0/liv)."
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6a76d15aa444c8b0c7bb2bedfb574bc2, type: 3}
   costType: 0
   tier: 13
   type: 0

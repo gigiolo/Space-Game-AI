@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Galactic Spiral Geometry -->
+  <circle cx="128" cy="128" r="92" stroke="#FFFFFF" stroke-width="4.5" fill="#0B132B"/>
+  <ellipse cx="128" cy="128" rx="88" ry="40" stroke="#00E5FF" stroke-width="2.5" transform="rotate(-30 128 128)" fill="none"/>
+  <ellipse cx="128" cy="128" rx="88" ry="40" stroke="#00E5FF" stroke-width="2.5" transform="rotate(30 128 128)" fill="none"/>
+  <!-- Galactic Supermassive Core -->
+  <circle cx="128" cy="128" r="22" fill="#131B2E" stroke="#FFB300" stroke-width="3.5"/>
+  <circle cx="128" cy="128" r="8" fill="#FFFFFF"/>
+  <!-- Star Clusters on Arms -->
+  <circle cx="70" cy="94" r="5" fill="#00E5FF"/>
+  <circle cx="186" cy="162" r="5" fill="#00E5FF"/>
+  <circle cx="162" cy="74" r="4" fill="#FFB300"/>
+  <circle cx="94" cy="182" r="4" fill="#FFB300"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Planetary Crust Section Layers -->
+  <path d="M36 60 Q 128 80 220 60 L220 200 Q 128 220 36 200 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Subterranean Strata Lines -->
+  <path d="M36 104 Q 128 124 220 104" stroke="#FFFFFF" stroke-width="2.5" fill="none"/>
+  <path d="M36 152 Q 128 172 220 152" stroke="#FFFFFF" stroke-width="2.5" fill="none"/>
+  <!-- Sub-crustal Vault Modules -->
+  <rect x="68" y="112" width="36" height="26" rx="4" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5"/>
+  <rect x="152" y="112" width="36" height="26" rx="4" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5"/>
+  <rect x="110" y="160" width="36" height="26" rx="4" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5"/>
+  <!-- Deep Shaft Elevator Lines -->
+  <line x1="86" y1="70" x2="86" y2="112" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="170" y1="70" x2="170" y2="112" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="128" y1="74" x2="128" y2="160" stroke="#FFB300" stroke-width="2.5"/>
+  <circle cx="128" cy="173" r="4.5" fill="#FFB300"/>
+</svg>

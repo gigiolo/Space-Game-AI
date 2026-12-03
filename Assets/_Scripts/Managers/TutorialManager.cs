@@ -1,8 +1,32 @@
+// --- File: _Scripts\Managers\TutorialManager.cs ---
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.EventSystems;
+using UnityEngine.Serialization;
 using System.Collections;
 using BreakInfinity;
+
+public enum FTUEStep
+{
+    NotStarted,
+    TapEnergy,
+    OpenResearch,
+    BuyFirstUpgrade,
+    CloseResearch,
+    HoldOverdrive,
+    ExplainLogistics,
+    Completed
+}
+
+public enum TutorialContext
+{
+    FirstAsteroid,
+    FirstHangar,
+    FirstBottleneck,
+    FirstPlanet,
+    FirstSpaceship,
+    FirstTheory,
+    FirstInfoButton
+}
 
 public class TutorialManager : MonoBehaviour
 {
@@ -13,7 +37,8 @@ public class TutorialManager : MonoBehaviour
     public CanvasGroup topHudCanvasGroup;
     public CanvasGroup researchButtonCanvasGroup;
     public CanvasGroup planetStatusCanvasGroup;
-    public CanvasGroup spaceshipButtonCanvasGroup;
+    [FormerlySerializedAs("spaceshipButtonCanvasGroup")]
+    public CanvasGroup artifactsButtonCanvasGroup;
     public CanvasGroup hangarButtonCanvasGroup;
     public CanvasGroup shopButtonCanvasGroup;
     public CanvasGroup optionsButtonCanvasGroup;
@@ -22,19 +47,22 @@ public class TutorialManager : MonoBehaviour
     public AttentionPulseEffect energyPulseEffect;
     public AttentionPulseEffect researchPulseEffect;
     public AttentionPulseEffect planetPulseEffect;
-    public AttentionPulseEffect spaceshipPulseEffect;
+    [FormerlySerializedAs("spaceshipPulseEffect")]
+    public AttentionPulseEffect artifactsPulseEffect;
     public AttentionPulseEffect hangarPulseEffect;
 
     [Header("--- 3. BOTTONI (Per rilevare il click) ---")]
     public Button researchMenuButton;
     public Button planetStatusButton;
-    public Button spaceshipButton;
+    [FormerlySerializedAs("spaceshipButton")]
+    public Button artifactsButton;
     public Button hangarButton;
 
     [Header("--- 4. PANNELLI (Per rilevare la chiusura) ---")]
     public GameObject researchPanel;
     public GameObject planetStatusPanel;
-    public GameObject spaceshipPanel;
+    [FormerlySerializedAs("spaceshipPanel")]
+    public GameObject artifactsPanel;
     public GameObject hangarPanel;
 
     [Header("--- ICONE TEMPORANEE ---")]
@@ -42,334 +70,515 @@ public class TutorialManager : MonoBehaviour
     [Tooltip("L'icona temporanea per la prima fase (es. la fabbrica/emitter)")]
     public Sprite tutorialEmitterIcon;
     [Tooltip("L'icona originale dell'energia a cui tornare dopo il primo click")]
-    public Sprite defaultEnergyIcon; 
+    public Sprite defaultEnergyIcon;
 
-    [Header("--- TESTI DEL TUTORIAL ---")]
-    [TextArea(2,3)] public string step1_ClickEnergy = "INIZIALIZZAZIONE COMPLETATA. TOCCARE [ENERGY] PER AVVIARE LA PRODUZIONE DI NANOBOT.";
-    [TextArea(2,3)] public string step2_ClickResearch = "PRODUZIONE STABILE. ENERGIA SUFFICIENTE RILEVATA. ACCEDERE AL TERMINALE [RICERCHE].";
-    [TextArea(2,3)] public string step3_ExplainResearch = "MENU RICERCHE. DA QUI SI POSSONO ACQUISTARE POTENZIAMENTI PER AUMENTARE IL NUMERO DEI GENERATORI E LA LORO PRODUZIONE DI ENERGIA. CHIUDERE IL TERMINALE PER CONTINUARE.";
-    [TextArea(2,3)] public string step4_HoldEnergy = "NECESSARIO MAGGIORE FLUSSO. TENERE PREMUTO IL PULSANTE [ENERGY] PER GENERARE UN IMPULSO GRAVITAZIONALE.";
-    
-    [TextArea(2,3)] public string step5_ClickPlanet = "IMPULSO COMPLETATO. ACCEDERE AL PANNELLO [STATO PIANETA].";
-    [TextArea(2,3)] public string step6_ExplainPlanet = "QUESTO E' IL PANNELLO DI STATO DEL PIANETA. DA QUI SI PUO' AVVIARE LA PROCEDURA PER I VIAGGI INTERPLANETARI. CHIUDERE PER CONTINUARE.";
-    
-    [TextArea(2,3)] public string step7_ClickSpaceship = "PER VIAGGIARE SERVONO MEZZI DI TRASPORTO. ACCEDERE AL TERMINALE [NAVI SPAZIALI].";
-    [TextArea(2,3)] public string step8_ExplainSpaceship = "MENU NAVI SPAZIALI. DA QUI SI POSSONO ACQUISTARE LE NAVI E I POTENZIAMENTI PER VIAGGIARE TRA I PIANETI. CHIUDERE PER CONTINUARE.";
-    
-    [TextArea(2,3)] public string step9_ClickHangar = "I SENSORI SONO CIECHI. ACCEDERE ALL'HANGAR SONDE.";
-    [TextArea(2,3)] public string step10_ExplainHangar = "LE INFORMAZIONI SUI VARI SETTORI DELLO SPAZIO SONO ANDATE PERSE. DOBBIAMO INVIARE DELLE SONDE E RIPRISTINARE IL DATABASE. CHIUDERE PER CONTINUARE.";
-    
-    [TextArea(2,3)] public string step11_Final = "CONTINUA AD ESPLORARE LO SPAZIO E PRODURRE ENERGIA. CE NE SERVIRA' MOLTA PER RAGGIUNGERE IL CENTRO DELLA GALASSIA.";
+    [Header("--- TESTI FTUE (Core Loop) ---")]
+    [TextArea(2, 3)] public string step1_ClickEnergy = "INIZIALIZZAZIONE SISTEMI. TOCCARE IL NUCLEO CENTRALE PER ATTIVARE IL PRIMO EMITTER DI NANOBOT.";
+    [TextArea(2, 3)] public string step2_ClickResearch = "PRODUZIONE DI ENERGIA AVVIATA. ACCEDERE AL TERMINALE [RICERCHE] PER POTENZIARE I NANOBOT.";
+    [TextArea(2, 3)] public string step3_BuyResearch = "SELEZIONA E ACQUISTA IL PRIMO UPGRADE [EFFICIENZA NANOBOT] PER INCREMENTARE LA RESA.";
+    [TextArea(2, 3)] public string step4_CloseResearch = "OTTIMO. CHIUDERE IL TERMINALE RICERCHE PER TORNARE ALLA PLANCIA PRINCIPALE.";
+    [TextArea(2, 3)] public string step5_HoldOverdrive = "MECCANICA OVERDRIVE: TIENI PREMUTO IL TASTO CENTRALE PER MOLTIPLICARE IL FLUSSO. RILASCIA PRIMA DEL SURRISCALDAMENTO!";
+    [TextArea(2, 3)] public string step6_ExplainLogistics = "SISTEMI DI BORDO SBLOCCATI. IL LIMITE LOGISTICO DETERMINA IL MASSIMO FLUSSO: POTENZIALO PER SOSTENERE LA CRESCITA.";
 
-    // Flags di progresso
-    private bool _hasClickedEnergy = false;
-    private bool _hasClickedResearch = false;
-    private bool _hasClickedPlanet = false;
-    private bool _hasClickedSpaceship = false;
-    private bool _hasClickedHangar = false;
+    [Header("--- TESTI TUTORIAL CONTESTUALI ---")]
+    [TextArea(2, 3)] public string context_Asteroid = "AVVISO RADAR: Rilevato frammento di asteroide in orbita! Toccalo prima che si allontani per estrarre risorse e Iridio Puro.";
+    [TextArea(2, 3)] public string context_Hangar = "HANGAR SONDE: Da qui puoi assemblare e inviare sonde nello spazio per esplorare settori e recuperare antiche Teorie Fisiche.";
+    [TextArea(2, 3)] public string context_Bottleneck = "ALLARME LOGISTICO: La produzione supera la capacità di trasporto! Potenzia la Logistica nel menu Ricerche per evitare dispersioni.";
+    [TextArea(2, 3)] public string context_Planet = "NAVIGAZIONE PLANETARIA: Monitora l'Energy Production Value e attiva il Wormhole per trasferirti verso nuovi mondi.";
+    [TextArea(2, 3)] public string context_Spaceship = "FLOTTA SPAZIALE: Sistema dismesso.";
+    [TextArea(2, 3)] public string context_Theory = "MATRICE DELLE TEORIE: Equipaggia le teorie fisiche scoperte negli slot della matrice per ottenere bonus permanenti.";
+    [TextArea(2, 3)] public string context_InfoButtons = "INFO TERMINALE: Tocca l'icona [?] presente nei pannelli per consultare in qualsiasi momento le specifiche tecniche dettagliate.";
 
-    // Gestione Hold Button
-    private bool _isHoldingEnergy = false;
-    private float _energyHoldTime = 0f;
-    private bool _energyHoldCompleted = false;
+    [Header("--- DEBUG / TESTING ---")]
+    [Tooltip("Se spuntato, disabilita del tutto il tutorial: sblocca istantaneamente tutta la UI fin dall'avvio e non avvia né il FTUE né le guide contestuali.")]
+    public bool disableTutorial = false;
 
-    // Sistemi bloccati
+    // Stato runtime
+    private FTUEStep _currentStep = FTUEStep.NotStarted;
+    public FTUEStep CurrentStep => _currentStep;
+    public bool IsFTUEActive => _currentStep != FTUEStep.NotStarted && _currentStep != FTUEStep.Completed;
+
+    private Coroutine _ftueRoutine;
+    private AttentionPulseEffect _highlightedSlotPulse;
     private MenuNotificationController _menuNotif;
     private RewardNotificationManager _rewardNotif;
-    private DailyGiftManager _dailyGiftManager;
 
     private void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
         Instance = this;
     }
 
     private void Start()
     {
-        if (GameManager.Instance != null && !GameManager.Instance.IsFirstSession)
+        if (disableTutorial || !enabled)
         {
-            SetAllUIVisible();
-            Destroy(gameObject);
+            BypassAndUnlockEverything();
             return;
         }
 
-        // --- 1. BLOCCA I SISTEMI AUTONOMI ---
+        bool isAlreadyCompleted = CheckIfAlreadyCompleted();
+
+        if (isAlreadyCompleted)
+        {
+            BypassAndUnlockEverything();
+            return;
+        }
+
+        SetupInitialFTUEState();
+    }
+
+    private void BypassAndUnlockEverything()
+    {
+        SetAllUIVisible();
+        _currentStep = FTUEStep.Completed;
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.IsFirstSession = false;
+            GameManager.Instance.IsTutorialCompleted = true;
+        }
+    }
+
+    private bool CheckIfAlreadyCompleted()
+    {
+        if (GameManager.Instance != null)
+        {
+            if (GameManager.Instance.IsTutorialCompleted || !GameManager.Instance.IsFirstSession || GameManager.Instance.EmitterCount > 0)
+            {
+                return true;
+            }
+        }
+
+        SaveData save = SaveManager.Load();
+        if (save != null)
+        {
+            if (save.isTutorialCompleted || !save.isFirstSession || save.emitterCount > 0 ||
+                (!string.IsNullOrEmpty(save.lifetimeEarnings) && save.lifetimeEarnings != "0"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void SetupInitialFTUEState()
+    {
+        // 1. Blocca notifiche automatiche durante il FTUE per evitare distrazioni
         _menuNotif = FindFirstObjectByType<MenuNotificationController>();
         _rewardNotif = FindFirstObjectByType<RewardNotificationManager>();
-        _dailyGiftManager = FindFirstObjectByType<DailyGiftManager>();
 
-        if (_menuNotif) 
+        if (_menuNotif != null)
         {
-            _menuNotif.StopAllCoroutines(); 
+            _menuNotif.StopAllCoroutines();
             _menuNotif.enabled = false;
         }
-        if (_rewardNotif) _rewardNotif.enabled = false;
-        if (_dailyGiftManager) _dailyGiftManager.enabled = false;
+        if (_rewardNotif != null) _rewardNotif.enabled = false;
 
         if (NotificationManager.Instance != null && NotificationManager.Instance.notificationContainer != null)
         {
             NotificationManager.Instance.notificationContainer.gameObject.SetActive(false);
         }
 
-        // --- 2. NASCONDI LA UI ---
+        // 2. Nascondi gli elementi HUD non ancora sbloccati
         HideCanvasGroup(energyButtonCanvasGroup);
         HideCanvasGroup(topHudCanvasGroup);
         HideCanvasGroup(researchButtonCanvasGroup);
         HideCanvasGroup(planetStatusCanvasGroup);
-        HideCanvasGroup(spaceshipButtonCanvasGroup);
+        HideCanvasGroup(artifactsButtonCanvasGroup);
         HideCanvasGroup(hangarButtonCanvasGroup);
         HideCanvasGroup(shopButtonCanvasGroup);
         HideCanvasGroup(optionsButtonCanvasGroup);
 
-        // --- 3. LISTENER CLICK SEMPLICI ---
-        GameManager.Instance.OnFirstInput += () => _hasClickedEnergy = true;
-        if(researchMenuButton) researchMenuButton.onClick.AddListener(() => _hasClickedResearch = true);
-        if(planetStatusButton) planetStatusButton.onClick.AddListener(() => _hasClickedPlanet = true);
-        if(spaceshipButton) spaceshipButton.onClick.AddListener(() => _hasClickedSpaceship = true);
-        if(hangarButton) hangarButton.onClick.AddListener(() => _hasClickedHangar = true);
-
-        // --- 4. EVENT TRIGGER PER IL TIENI PREMUTO ---
-        Invoke(nameof(SetupEnergyHoldTracker), 0.2f);
-    }
-
-    private void SetupEnergyHoldTracker()
-    {
-        if (UIManager.Instance == null || UIManager.Instance.mainEnergyButtonObj == null) return;
-        
-        EventTrigger trigger = UIManager.Instance.mainEnergyButtonObj.GetComponent<EventTrigger>();
-        if (trigger == null) trigger = UIManager.Instance.mainEnergyButtonObj.AddComponent<EventTrigger>();
-
-        EventTrigger.Entry entryDown = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
-        entryDown.callback.AddListener((data) => { 
-            _isHoldingEnergy = true; 
-            if (energyPulseEffect != null && energyPulseEffect.isActiveAndEnabled) 
-                energyPulseEffect.SetActive(false); 
-        });
-        trigger.triggers.Add(entryDown);
-
-        EventTrigger.Entry entryUp = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
-        entryUp.callback.AddListener((data) => { _isHoldingEnergy = false; });
-        trigger.triggers.Add(entryUp);
-    }
-
-    private void Update()
-    {
-        if (_isHoldingEnergy && !_energyHoldCompleted)
-        {
-            _energyHoldTime += Time.deltaTime;
-            if (_energyHoldTime >= 3.0f)
-            {
-                _energyHoldCompleted = true;
-            }
-        }
-        else if (!_isHoldingEnergy && !_energyHoldCompleted)
-        {
-            _energyHoldTime = 0f;
-        }
-    }
-
-    public void StartTutorialSequence()
-    {
-        StartCoroutine(TutorialRoutine());
-    }
-
-    private IEnumerator TutorialRoutine()
-    {
-        // ==========================================
-        // FASE 1: PRIMO CLICK ENERGIA
-        // ==========================================
-        
+        // 3. Imposta l'icona iniziale del generatore sul tasto centrale
         if (energyButtonIcon != null && tutorialEmitterIcon != null)
         {
             energyButtonIcon.sprite = tutorialEmitterIcon;
         }
+    }
 
-        ShipTerminalController.Instance.ShowLog(step1_ClickEnergy, LogCategory.Tutorial, true);
-        
+    /// <summary>
+    /// Chiamato da IntroSequenceController al termine della sequenza iniziale cinetica.
+    /// </summary>
+    public void StartTutorialSequence()
+    {
+        if (disableTutorial || !enabled || _currentStep == FTUEStep.Completed)
+        {
+            BypassAndUnlockEverything();
+            return;
+        }
+        if (_ftueRoutine != null) StopCoroutine(_ftueRoutine);
+        _ftueRoutine = StartCoroutine(FTUERoutine());
+    }
+
+    private IEnumerator FTUERoutine()
+    {
+        // ==========================================
+        // PASSO 1: PRIMO TOCCO ENERGIA (CREA 1° EMITTER)
+        // ==========================================
+        _currentStep = FTUEStep.TapEnergy;
+
+        if (ShipTerminalController.Instance != null)
+            ShipTerminalController.Instance.ShowLog(step1_ClickEnergy, LogCategory.Tutorial, true);
+
         yield return StartCoroutine(WaitForLogToFinishTyping());
-        
-        yield return StartCoroutine(FadeCanvasGroup(energyButtonCanvasGroup, 0f, 1f, 1.0f));
-        yield return new WaitForSeconds(2.0f);
-        if (energyPulseEffect) energyPulseEffect.SetActive(true);
-        
-        yield return new WaitUntil(() => _hasClickedEnergy);
-        
-        ShipTerminalController.Instance.CloseTerminal();
-        if (energyPulseEffect) energyPulseEffect.SetActive(false);
-        
-        if (energyButtonIcon != null && defaultEnergyIcon != null) 
+
+        // Riveliamo il solo pulsante centrale
+        yield return StartCoroutine(FadeCanvasGroup(energyButtonCanvasGroup, 0f, 1f, 0.8f));
+        if (energyPulseEffect != null) energyPulseEffect.SetActive(true);
+
+        bool tapped = false;
+        void HandleInput() { tapped = true; }
+        if (GameManager.Instance != null) GameManager.Instance.OnFirstInput += HandleInput;
+
+        yield return new WaitUntil(() => tapped || (GameManager.Instance != null && GameManager.Instance.EmitterCount > 0));
+
+        if (GameManager.Instance != null) GameManager.Instance.OnFirstInput -= HandleInput;
+        if (energyPulseEffect != null) energyPulseEffect.SetActive(false);
+
+        // Ripristina icona standard
+        if (energyButtonIcon != null && defaultEnergyIcon != null)
         {
             energyButtonIcon.sprite = defaultEnergyIcon;
         }
 
-        GameManager.Instance.TrySpend(GameManager.Instance.CurrentEnergy);
-        
-        yield return StartCoroutine(FadeCanvasGroup(topHudCanvasGroup, 0f, 1f, 1.0f));
-        yield return new WaitForSeconds(0.6f); 
+        // Assicura che il primo emitter sia stato assegnato
+        if (GameManager.Instance != null && GameManager.Instance.EmitterCount == 0)
+        {
+            GameManager.Instance.AddInstantEmitters(1);
+        }
+
+        // Riveliamo Top HUD (Score, Income, Emitters)
+        yield return StartCoroutine(FadeCanvasGroup(topHudCanvasGroup, 0f, 1f, 0.6f));
+        yield return new WaitForSeconds(0.4f);
 
         // ==========================================
-        // FASE 2: BOTTONE RICERCA (Modificato)
+        // PASSO 2: APERTURA MENU RICERCHE
         // ==========================================
-        
-        // Rimosso il WaitUntil! Ora procede immediatamente senza aspettare.
-        yield return new WaitForSeconds(0.8f);
+        _currentStep = FTUEStep.OpenResearch;
 
-        ShipTerminalController.Instance.ShowLog(step2_ClickResearch, LogCategory.Tutorial, true);
-        
+        if (ShipTerminalController.Instance != null)
+            ShipTerminalController.Instance.ShowLog(step2_ClickResearch, LogCategory.Tutorial, true);
+
         yield return StartCoroutine(WaitForLogToFinishTyping());
-        
-        yield return StartCoroutine(FadeCanvasGroup(researchButtonCanvasGroup, 0f, 1f, 1.0f));
-        yield return new WaitForSeconds(2.0f);
-        if (researchPulseEffect) researchPulseEffect.SetActive(true);
 
-        yield return new WaitUntil(() => _hasClickedResearch);
-        
-        if (researchPulseEffect) researchPulseEffect.SetActive(false);
-        ShipTerminalController.Instance.CloseTerminal();
-        yield return new WaitForSeconds(0.6f);
+        yield return StartCoroutine(FadeCanvasGroup(researchButtonCanvasGroup, 0f, 1f, 0.6f));
+        if (researchPulseEffect != null) researchPulseEffect.SetActive(true);
+
+        yield return new WaitUntil(() => researchPanel != null && researchPanel.activeInHierarchy);
+
+        if (researchPulseEffect != null) researchPulseEffect.SetActive(false);
+        yield return new WaitForSeconds(0.3f);
 
         // ==========================================
-        // FASE 3: MENU RICERCHE CHIUSO
+        // PASSO 3: ACQUISTO EFFETTIVO 1° UPGRADE
         // ==========================================
-        ShipTerminalController.Instance.ShowLog(step3_ExplainResearch, LogCategory.Tutorial, true);
-        
-        yield return new WaitUntil(() => researchPanel != null && !researchPanel.activeInHierarchy);
-        ShipTerminalController.Instance.CloseTerminal();
-        yield return new WaitForSeconds(0.6f);
+        _currentStep = FTUEStep.BuyFirstUpgrade;
+
+        if (ShipTerminalController.Instance != null)
+            ShipTerminalController.Instance.ShowLog(step3_BuyResearch, LogCategory.Tutorial, true);
+
+        // Evidenziamo il tasto di acquisto del primo slot se presente
+        HighlightFirstResearchSlot(true);
+
+        bool researchPurchased = false;
+        void HandleResearchBuy(ResearchItem item) { researchPurchased = true; }
+
+        if (ResearchManager.Instance != null)
+        {
+            ResearchManager.Instance.OnResearchPurchased += HandleResearchBuy;
+            // Se il giocatore ha già comprato un livello
+            if (ResearchManager.Instance.allResearches != null && ResearchManager.Instance.allResearches.Count > 0 && ResearchManager.Instance.allResearches[0].currentLevel > 0)
+            {
+                researchPurchased = true;
+            }
+        }
+
+        yield return new WaitUntil(() => researchPurchased);
+
+        if (ResearchManager.Instance != null)
+            ResearchManager.Instance.OnResearchPurchased -= HandleResearchBuy;
+
+        HighlightFirstResearchSlot(false);
+        yield return new WaitForSeconds(0.4f);
 
         // ==========================================
-        // FASE 4: OVERCHARGE (Tieni Premuto)
+        // PASSO 4: CHIUSURA MENU RICERCHE
         // ==========================================
-        ShipTerminalController.Instance.ShowLog(step4_HoldEnergy, LogCategory.Tutorial, true);
-        if (energyPulseEffect) energyPulseEffect.SetActive(true);
+        _currentStep = FTUEStep.CloseResearch;
 
-        yield return new WaitUntil(() => _energyHoldCompleted);
-        ShipTerminalController.Instance.CloseTerminal();
-        yield return new WaitForSeconds(0.6f);
+        if (ShipTerminalController.Instance != null)
+            ShipTerminalController.Instance.ShowLog(step4_CloseResearch, LogCategory.Tutorial, true);
 
-        // ==========================================
-        // FASE 5: PLANET STATUS
-        // ==========================================
-        ShipTerminalController.Instance.ShowLog(step5_ClickPlanet, LogCategory.Tutorial, true);
-        
-        yield return StartCoroutine(WaitForLogToFinishTyping());
-        
-        yield return StartCoroutine(FadeCanvasGroup(planetStatusCanvasGroup, 0f, 1f, 1.0f));
-        if (planetPulseEffect) planetPulseEffect.SetActive(true);
-
-        yield return new WaitUntil(() => _hasClickedPlanet);
-        if (planetPulseEffect) planetPulseEffect.SetActive(false);
-        ShipTerminalController.Instance.CloseTerminal();
-        yield return new WaitForSeconds(0.6f);
-
-        ShipTerminalController.Instance.ShowLog(step6_ExplainPlanet, LogCategory.Tutorial, true);
-        
-        yield return new WaitUntil(() => planetStatusPanel != null && !planetStatusPanel.activeInHierarchy);
-        ShipTerminalController.Instance.CloseTerminal();
-        yield return new WaitForSeconds(0.6f);
+        yield return new WaitUntil(() => researchPanel == null || !researchPanel.activeInHierarchy);
+        yield return new WaitForSeconds(0.4f);
 
         // ==========================================
-        // FASE 6: SPACESHIP INVITO
+        // PASSO 5: MECCANICA OVERDRIVE & CALORE (HOLD)
         // ==========================================
-        ShipTerminalController.Instance.ShowLog(step7_ClickSpaceship, LogCategory.Tutorial, true);
-        
-        yield return StartCoroutine(WaitForLogToFinishTyping());
-        
-        yield return StartCoroutine(FadeCanvasGroup(spaceshipButtonCanvasGroup, 0f, 1f, 1.0f));
-        yield return new WaitForSeconds(2.0f);
-        if (spaceshipPulseEffect) spaceshipPulseEffect.SetActive(true);
+        _currentStep = FTUEStep.HoldOverdrive;
 
-        yield return new WaitUntil(() => _hasClickedSpaceship);
-        if (spaceshipPulseEffect) spaceshipPulseEffect.SetActive(false);
-        ShipTerminalController.Instance.CloseTerminal();
-        yield return new WaitForSeconds(0.6f);
+        if (ShipTerminalController.Instance != null)
+            ShipTerminalController.Instance.ShowLog(step5_HoldOverdrive, LogCategory.Tutorial, true);
 
-        // ==========================================
-        // FASE 7: SPACESHIP MENU CHIUSO
-        // ==========================================
-        ShipTerminalController.Instance.ShowLog(step8_ExplainSpaceship, LogCategory.Tutorial, true);
-        
-        yield return new WaitUntil(() => spaceshipPanel != null && !spaceshipPanel.activeInHierarchy);
-        ShipTerminalController.Instance.CloseTerminal();
-        yield return new WaitForSeconds(0.6f);
+        if (energyPulseEffect != null) energyPulseEffect.SetActive(true);
 
-        // ==========================================
-        // FASE 8: HANGAR INVITO
-        // ==========================================
-        ShipTerminalController.Instance.ShowLog(step9_ClickHangar, LogCategory.Tutorial, true);
-        
-        yield return StartCoroutine(WaitForLogToFinishTyping());
-        
-        yield return StartCoroutine(FadeCanvasGroup(hangarButtonCanvasGroup, 0f, 1f, 1.0f));
-        yield return new WaitForSeconds(2.0f);
-        if (hangarPulseEffect) hangarPulseEffect.SetActive(true);
+        // Attendiamo che il giocatore sperimenti l'overdrive del tasto centrale
+        bool holdSuccess = false;
+        float holdDuration = 0f;
 
-        yield return new WaitUntil(() => _hasClickedHangar);
-        if (hangarPulseEffect) hangarPulseEffect.SetActive(false);
-        ShipTerminalController.Instance.CloseTerminal();
-        yield return new WaitForSeconds(0.6f);
+        while (!holdSuccess)
+        {
+            if (GameManager.Instance != null)
+            {
+                bool isPressing = GameManager.Instance.CurrentEnergyButtonState == GameManager.EnergyButtonState.RampingUp ||
+                                  GameManager.Instance.CurrentEnergyButtonState == GameManager.EnergyButtonState.HoldingMax;
 
-        // ==========================================
-        // FASE 9: HANGAR CHIUSO
-        // ==========================================
-        ShipTerminalController.Instance.ShowLog(step10_ExplainHangar, LogCategory.Tutorial, true);
-        
-        yield return new WaitUntil(() => hangarPanel != null && !hangarPanel.activeInHierarchy);
-        ShipTerminalController.Instance.CloseTerminal();
-        yield return new WaitForSeconds(0.6f);
+                if (isPressing)
+                {
+                    holdDuration += Time.deltaTime;
+                    if (energyPulseEffect != null && energyPulseEffect.isActiveAndEnabled)
+                        energyPulseEffect.SetActive(false);
+
+                    if (holdDuration >= 1.5f || GameManager.Instance.CurrentEnergyMultiplier > 1.05f)
+                    {
+                        holdSuccess = true;
+                    }
+                }
+                else
+                {
+                    holdDuration = 0f;
+                }
+            }
+            yield return null;
+        }
+
+        if (energyPulseEffect != null) energyPulseEffect.SetActive(false);
+        yield return new WaitForSeconds(0.5f);
 
         // ==========================================
-        // FASE 10: CONCLUSIONE
+        // PASSO 6: SPIEGAZIONE LOGISTICA & SBLOCCO TOTALE
         // ==========================================
-        ShipTerminalController.Instance.ShowLog(step11_Final, LogCategory.Tutorial, true);
-        
-        if(shopButtonCanvasGroup) StartCoroutine(FadeCanvasGroup(shopButtonCanvasGroup, 0f, 1f, 1.0f));
-        if(optionsButtonCanvasGroup) StartCoroutine(FadeCanvasGroup(optionsButtonCanvasGroup, 0f, 1f, 1.0f));
+        _currentStep = FTUEStep.ExplainLogistics;
 
-        yield return new WaitForSeconds(6.0f);
-        ShipTerminalController.Instance.CloseTerminal();
+        if (ShipTerminalController.Instance != null)
+            ShipTerminalController.Instance.ShowLog(step6_ExplainLogistics, LogCategory.Tutorial, true);
 
-        // --- RIATTIVAZIONE SISTEMI IN BACKGROUND ---
+        // Riveliamo tutti i restanti pulsanti della dashboard
+        StartCoroutine(FadeCanvasGroup(planetStatusCanvasGroup, 0f, 1f, 0.8f));
+        StartCoroutine(FadeCanvasGroup(artifactsButtonCanvasGroup, 0f, 1f, 0.8f));
+        StartCoroutine(FadeCanvasGroup(hangarButtonCanvasGroup, 0f, 1f, 0.8f));
+        StartCoroutine(FadeCanvasGroup(shopButtonCanvasGroup, 0f, 1f, 0.8f));
+        StartCoroutine(FadeCanvasGroup(optionsButtonCanvasGroup, 0f, 1f, 0.8f));
+
+        yield return new WaitForSeconds(4.5f);
+
+        if (ShipTerminalController.Instance != null)
+            ShipTerminalController.Instance.CloseTerminal();
+
+        // ==========================================
+        // COMPLETAMENTO FTUE & RIPRISTINO SISTEMI
+        // ==========================================
+        CompleteFTUE();
+    }
+
+    private void CompleteFTUE()
+    {
+        _currentStep = FTUEStep.Completed;
+        SetAllUIVisible();
+
+        // Ripristino notifiche e sistemi in background
         if (NotificationManager.Instance != null && NotificationManager.Instance.notificationContainer != null)
         {
             NotificationManager.Instance.notificationContainer.gameObject.SetActive(true);
         }
 
-        if (_menuNotif) 
+        if (_menuNotif != null)
         {
             _menuNotif.enabled = true;
-            _menuNotif.StartCoroutine("CheckRoutine"); 
+            _menuNotif.StartCoroutine("CheckRoutine");
         }
-        
-        if (_rewardNotif) _rewardNotif.enabled = true;
-        if (_dailyGiftManager) _dailyGiftManager.enabled = true;
 
-        Debug.Log("Tutorial Completato e Sistemi Ripristinati!");
+        if (_rewardNotif != null) _rewardNotif.enabled = true;
+
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.IsTutorialCompleted = true;
+            GameManager.Instance.IsIntroCompleted = true;
+            GameManager.Instance.IsFirstSession = false;
+            GameManager.Instance.SaveGame();
+        }
+
+        Debug.Log("<color=green>[TutorialManager] FTUE Core Loop completato con successo!</color>");
     }
+
+    private void HighlightFirstResearchSlot(bool highlight)
+    {
+        if (ResearchManager.Instance == null) return;
+        var firstSlot = ResearchManager.Instance.GetFirstActiveSlot();
+        if (firstSlot == null || firstSlot.buyButton == null) return;
+
+        if (highlight)
+        {
+            _highlightedSlotPulse = firstSlot.buyButton.GetComponent<AttentionPulseEffect>();
+            if (_highlightedSlotPulse == null)
+            {
+                _highlightedSlotPulse = firstSlot.buyButton.gameObject.AddComponent<AttentionPulseEffect>();
+            }
+            _highlightedSlotPulse.SetActive(true);
+        }
+        else
+        {
+            if (_highlightedSlotPulse != null)
+            {
+                _highlightedSlotPulse.SetActive(false);
+                _highlightedSlotPulse = null;
+            }
+        }
+    }
+
+    // ==========================================
+    // SISTEMA TUTORIAL CONTESTUALI (DISACCOPPIATO)
+    // ==========================================
+
+    public void NotifyAsteroidSpawned()
+    {
+        if (!CanTriggerContextual()) return;
+        if (GameManager.Instance.TutContextAsteroid) return;
+
+        GameManager.Instance.TutContextAsteroid = true;
+        GameManager.Instance.SaveGame();
+
+        TriggerContextualMessage(context_Asteroid);
+    }
+
+    public void NotifyHangarOpened()
+    {
+        if (!CanTriggerContextual()) return;
+        if (GameManager.Instance.TutContextHangar) return;
+
+        GameManager.Instance.TutContextHangar = true;
+        GameManager.Instance.SaveGame();
+
+        TriggerContextualMessage(context_Hangar);
+    }
+
+    public void NotifyBottleneckReached()
+    {
+        if (!CanTriggerContextual()) return;
+        if (GameManager.Instance.TutContextBottleneck) return;
+
+        GameManager.Instance.TutContextBottleneck = true;
+        GameManager.Instance.SaveGame();
+
+        TriggerContextualMessage(context_Bottleneck);
+    }
+
+    public void NotifyPlanetOpened()
+    {
+        if (!CanTriggerContextual()) return;
+        if (GameManager.Instance.TutContextPlanet) return;
+
+        GameManager.Instance.TutContextPlanet = true;
+        GameManager.Instance.SaveGame();
+
+        TriggerContextualMessage(context_Planet);
+    }
+
+    public void NotifySpaceshipOpened()
+    {
+        // Flotta navi dismessa con l'introduzione del Wormhole diretto.
+    }
+
+    public void NotifyTheoryDiscovered()
+    {
+        if (!CanTriggerContextual()) return;
+        if (GameManager.Instance.TutContextTheory) return;
+
+        GameManager.Instance.TutContextTheory = true;
+        GameManager.Instance.SaveGame();
+
+        TriggerContextualMessage(context_Theory);
+    }
+
+    public void NotifyInfoButtonUsed()
+    {
+        if (!CanTriggerContextual()) return;
+        if (GameManager.Instance.TutContextInfoButtons) return;
+
+        GameManager.Instance.TutContextInfoButtons = true;
+        GameManager.Instance.SaveGame();
+
+        TriggerContextualMessage(context_InfoButtons);
+    }
+
+    private bool CanTriggerContextual()
+    {
+        if (disableTutorial || !enabled) return false;
+        if (GameManager.Instance == null) return false;
+        if (!GameManager.Instance.AreTutorialHintsEnabled) return false;
+        if (!GameManager.Instance.IsTutorialCompleted || _currentStep != FTUEStep.Completed) return false;
+        return true;
+    }
+
+    private void TriggerContextualMessage(string message)
+    {
+        if (string.IsNullOrEmpty(message)) return;
+        if (ShipTerminalController.Instance != null)
+        {
+            ShipTerminalController.Instance.ShowLog(message, LogCategory.Tutorial, false);
+        }
+    }
+
+    // ==========================================
+    // IMPOSTAZIONI & OPZIONI
+    // ==========================================
+
+    public void SetHintsEnabled(bool enabled)
+    {
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.AreTutorialHintsEnabled = enabled;
+            GameManager.Instance.SaveGame();
+        }
+    }
+
+    public void ResetContextualTutorials()
+    {
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.TutContextAsteroid = false;
+            GameManager.Instance.TutContextHangar = false;
+            GameManager.Instance.TutContextBottleneck = false;
+            GameManager.Instance.TutContextPlanet = false;
+            GameManager.Instance.TutContextTheory = false;
+            GameManager.Instance.TutContextInfoButtons = false;
+            GameManager.Instance.SaveGame();
+        }
+        Debug.Log("<color=cyan>[TutorialManager] Guide contestuali ripristinate!</color>");
+    }
+
+    // ==========================================
+    // UTILITY GRAFICHE
+    // ==========================================
 
     private IEnumerator WaitForLogToFinishTyping()
     {
-        yield return new WaitForSeconds(0.3f);
+        yield return new WaitForSeconds(0.2f);
 
         if (ShipTerminalController.Instance != null && ShipTerminalController.Instance.terminalText != null)
         {
-            yield return new WaitUntil(() => 
-                ShipTerminalController.Instance.terminalText.maxVisibleCharacters >= 
+            yield return new WaitUntil(() =>
+                ShipTerminalController.Instance.terminalText.maxVisibleCharacters >=
                 ShipTerminalController.Instance.terminalText.text.Length - 1
             );
         }
-        
-        yield return new WaitForSeconds(0.5f);
-    }
 
-    private BigDouble GetCheapestResearchCost()
-    {
-        if (ResearchManager.Instance == null || ResearchManager.Instance.allResearches.Count == 0) return 10;
-        BigDouble minCost = BigDouble.PositiveInfinity;
-        foreach (var res in ResearchManager.Instance.allResearches)
-        {
-            if (res.GetCost() < minCost) minCost = res.GetCost();
-        }
-        return minCost;
+        yield return new WaitForSeconds(0.3f);
     }
 
     private void HideCanvasGroup(CanvasGroup cg)
@@ -397,16 +606,21 @@ public class TutorialManager : MonoBehaviour
         if (end == 0f) cg.blocksRaycasts = false;
     }
 
-    private void SetAllUIVisible()
+    public void SetAllUIVisible()
     {
         SetVisible(energyButtonCanvasGroup);
         SetVisible(topHudCanvasGroup);
         SetVisible(researchButtonCanvasGroup);
         SetVisible(planetStatusCanvasGroup);
-        SetVisible(spaceshipButtonCanvasGroup);
+        SetVisible(artifactsButtonCanvasGroup);
         SetVisible(hangarButtonCanvasGroup);
         SetVisible(shopButtonCanvasGroup);
         SetVisible(optionsButtonCanvasGroup);
+
+        if (energyButtonIcon != null && defaultEnergyIcon != null)
+        {
+            energyButtonIcon.sprite = defaultEnergyIcon;
+        }
     }
 
     private void SetVisible(CanvasGroup cg)

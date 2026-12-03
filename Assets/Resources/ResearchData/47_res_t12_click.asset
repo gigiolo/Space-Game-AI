@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 47_res_t12_click
   title: Intervento del Creatore
   description: Il tuo tocco plasma l'energia (+10.0x per liv).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 19bb4ecfb3b83c13169e92d87150abbc, type: 3}
   costType: 0
   tier: 12
   type: 0

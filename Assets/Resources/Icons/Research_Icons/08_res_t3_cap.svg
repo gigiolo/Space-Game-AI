@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Central Planet Sphere -->
+  <circle cx="128" cy="128" r="48" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5"/>
+  <circle cx="116" cy="116" r="38" fill="#131B2E"/>
+  <!-- Orbital Ring Structure -->
+  <ellipse cx="128" cy="128" rx="104" ry="32" stroke="#FFFFFF" stroke-width="5" transform="rotate(-25 128 128)" fill="none"/>
+  <ellipse cx="128" cy="128" rx="92" ry="26" stroke="#00E5FF" stroke-width="2.5" transform="rotate(-25 128 128)" fill="none"/>
+  <!-- Space Elevators / Tethers -->
+  <line x1="128" y1="80" x2="128" y2="40" stroke="#00E5FF" stroke-width="3" stroke-linecap="round"/>
+  <line x1="128" y1="176" x2="128" y2="216" stroke="#00E5FF" stroke-width="3" stroke-linecap="round"/>
+  <!-- Ring Stations -->
+  <circle cx="44" cy="167" r="6" fill="#FFB300"/>
+  <circle cx="212" cy="89" r="6" fill="#FFB300"/>
+</svg>

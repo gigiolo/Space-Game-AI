@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- False Vacuum Decay Bubble -->
+  <circle cx="128" cy="128" r="92" stroke="#FFFFFF" stroke-width="4.5" stroke-dasharray="10 6" fill="#0B132B"/>
+  <!-- True Vacuum Expanding Nucleation Shell -->
+  <circle cx="128" cy="128" r="62" fill="#131B2E" stroke="#00E5FF" stroke-width="4"/>
+  <circle cx="128" cy="128" r="32" fill="#FFB300" stroke="#FFFFFF" stroke-width="3"/>
+  <circle cx="128" cy="128" r="14" fill="#FFFFFF"/>
+  <!-- Phase Shift Energy Arrows -->
+  <line x1="128" y1="44" x2="128" y2="20" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="128" y1="212" x2="128" y2="236" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="44" y1="128" x2="20" y2="128" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="212" y1="128" x2="236" y2="128" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

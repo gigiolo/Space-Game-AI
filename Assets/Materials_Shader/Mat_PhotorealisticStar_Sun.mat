@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_PhotorealisticStar_Sun
+  m_Shader: {fileID: 4800000, guid: 6f996b9eff6b4fe40ad6c6bae18a4e79, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _MOBILE_BALANCED
+  - _SUNSPOTS_ON
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2000
+  stringTagMap:
+    RenderType: Opaque
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _BoilingSpeed: 0.45
+    - _CloseUpDistance: 4
+    - _DifferentialRotationSpeed: 0.08
+    - _EmissionMultiplier: 2.6
+    - _FarDistance: 17.5
+    - _GranulationContrast: 1.3
+    - _GranulationScale: 36
+    - _LimbDarkeningCoeff: 0.38
+    - _LimbDarkeningPower: 1.25
+    - _MicroGranulationScale: 140
+    - _MicroGranulationStrength: 0.85
+    - _NormalRelief: 0.65
+    - _ProximityExposureDamping: 0.6
+    - _RimIntensity: 1.8
+    - _RimPower: 3.5
+    - _StarRadius: 0.5
+    - _SunspotIntensity: 0.7
+    - _SunspotScale: 5.5
+    - _SunspotThreshold: 0.46
+    - _UltraGranulationScale: 480
+    - _UltraGranulationStrength: 0.5
+    m_Colors:
+    - _ChromosphereColor: {r: 3.5, g: 1.1, b: 0.35, a: 1}
+    - _CoreColor: {r: 3.8, g: 3.8, b: 3.5, a: 1}
+    - _IntergranularColor: {r: 0.65, g: 0.22, b: 0.05, a: 1}
+    - _LimbColor: {r: 1.9, g: 0.85, b: 0.15, a: 1}
+    - _PhotosphereColor: {r: 2.8, g: 2.1, b: 0.65, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
+--- !u!114 &8759911958847285027
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
+  version: 10

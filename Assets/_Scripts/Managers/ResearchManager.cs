@@ -4,6 +4,7 @@ using UnityEngine.UI;
 using System.Collections.Generic;
 using System.Linq; 
 using BreakInfinity;
+using TMPro;
 
 [System.Serializable]
 public class TierRequirement
@@ -17,6 +18,8 @@ public class TierRequirement
 public class ResearchManager : MonoBehaviour
 {
     public static ResearchManager Instance { get; private set; }
+
+    public event System.Action<ResearchItem> OnResearchPurchased;
 
     [Header("UI References")]
     public GameObject menuPanel;            
@@ -34,9 +37,40 @@ public class ResearchManager : MonoBehaviour
 
     [Header("Stato Runtime")]
     public List<ResearchItem> allResearches;
+
+    [Header("--- NAVIGAZIONE SCHEDE (TABS) ---")]
+    public Button tabResearchButton;
+    public Button tabStationButton;
+    public GameObject researchTabPanel;
+    public GameObject stationTabPanel;
+    public Image tabResearchImage;
+    public Image tabStationImage;
+    public TextMeshProUGUI tabResearchText;
+    public TextMeshProUGUI tabStationText;
+    public Transform stationListContent;
+
+    [Header("Colori Tabs (Inspector)")]
+    [SerializeField] private Color activeTabBackgroundColor = new Color(0f, 0.75f, 1f, 1f);
+    [SerializeField] private Color activeTabTextColor = Color.white;
+    [SerializeField] private Color inactiveTabBackgroundColor = new Color(0.15f, 0.2f, 0.28f, 1f);
+    [SerializeField] private Color inactiveTabTextColor = new Color(0.7f, 0.8f, 0.9f, 1f);
     
     private List<ResearchSlotUI> _activeSlots = new List<ResearchSlotUI>();
     private List<ResearchTierHeaderUI> _activeHeaders = new List<ResearchTierHeaderUI>();
+
+    // Cache per evitare calcoli LINQ e iterazioni su 55 elementi ad ogni frame o tick
+    private int _cachedTotalUpgrades = -1;
+    private int _cachedHighestUnlockedTier = 1;
+    private int _maxTierInDatabase = 1;
+    private ScrollRect _cachedScrollRect;
+    private ScrollRect _cachedStationScrollRect;
+
+    // Gestione anti-lag per lo scorrimento
+    private float _lastScrollTime = -1f;
+    private bool _needsAffordabilityRefreshAfterScroll = false;
+    private float _lastEconomyRefreshTime = 0f;
+    private const float SCROLL_COOLDOWN = 0.15f;
+    private const float MIN_ECONOMY_REFRESH_INTERVAL = 0.18f; // ~5.5 Hz invece di 20 Hz ad ogni tick
 
     private void Awake() 
     {
@@ -47,6 +81,8 @@ public class ResearchManager : MonoBehaviour
             return;
         }
         Instance = this;
+
+        EnsureSubCanvas();
     }
 
     private void Start()
@@ -63,16 +99,182 @@ public class ResearchManager : MonoBehaviour
             InitializeDatabase();
         }
         
+        UpdateTierCache();
         InitializeUI();
+        OptimizeScrollHierarchy();
+        EnsureTabsCreated();
         
         if(GameManager.Instance)
-            GameManager.Instance.OnEconomyUpdated += UpdateAllSlots;
+            GameManager.Instance.OnEconomyUpdated += OnEconomyUpdated;
     }
     
+    private void OnDisable()
+    {
+        _needsAffordabilityRefreshAfterScroll = false;
+    }
+
     private void OnDestroy()
     {
-        if(GameManager.Instance)
-            GameManager.Instance.OnEconomyUpdated -= UpdateAllSlots;
+        if (GameManager.Instance)
+            GameManager.Instance.OnEconomyUpdated -= OnEconomyUpdated;
+
+        if (_cachedScrollRect != null)
+            _cachedScrollRect.onValueChanged.RemoveListener(OnScrollMoved);
+
+        if (_cachedStationScrollRect != null)
+            _cachedStationScrollRect.onValueChanged.RemoveListener(OnScrollMoved);
+    }
+
+    private void OnScrollMoved(Vector2 position)
+    {
+        _lastScrollTime = Time.unscaledTime;
+        _needsAffordabilityRefreshAfterScroll = true;
+    }
+
+    private void Update()
+    {
+        if (_needsAffordabilityRefreshAfterScroll && menuPanel != null && menuPanel.activeSelf)
+        {
+            if (Time.unscaledTime - _lastScrollTime >= SCROLL_COOLDOWN)
+            {
+                _needsAffordabilityRefreshAfterScroll = false;
+                ExecuteAffordabilityRefresh();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Isola la gerarchia del menu in un Sub-Canvas dedicato.
+    /// In questo modo lo scorrimento del menu non sporca il Root Canvas della scena
+    /// e gli aggiornamenti frequenti della UI di gioco (es. energia, HUD) non causano
+    /// il ricalcolo continuo dei vertici e delle mesh del menu di ricerca.
+    /// </summary>
+    public void EnsureSubCanvas()
+    {
+        if (menuPanel == null) return;
+
+        Canvas subCanvas = menuPanel.GetComponent<Canvas>();
+        if (subCanvas == null)
+        {
+            subCanvas = menuPanel.AddComponent<Canvas>();
+            subCanvas.overrideSorting = false;
+        }
+
+        GraphicRaycaster raycaster = menuPanel.GetComponent<GraphicRaycaster>();
+        if (raycaster == null)
+        {
+            menuPanel.AddComponent<GraphicRaycaster>();
+        }
+    }
+
+    /// <summary>
+    /// Chiamato ad ogni tick dell'economia (es. 20 volte/sec).
+    /// Congela l'aggiornamento durante qualsiasi movimento (touch drag, rotellina, inerzia)
+    /// per azzerare micro-stutter e ricalcoli di mesh Canvas.
+    /// A riposo applica un throttling a ~5.5Hz.
+    /// </summary>
+    private void OnEconomyUpdated()
+    {
+        if (menuPanel == null || !menuPanel.activeSelf) return;
+
+        // Se l'utente sta scorrendo (rotellina, touch, drag o recente inerzia),
+        // congeliamo completamente il ciclo di verifica per non provocare micro-stutter
+        bool isResearchScrolling = _cachedScrollRect != null && Mathf.Abs(_cachedScrollRect.velocity.y) > 5f;
+        bool isStationScrolling = _cachedStationScrollRect != null && Mathf.Abs(_cachedStationScrollRect.velocity.y) > 5f;
+        bool isRecentScroll = (Time.unscaledTime - _lastScrollTime) < SCROLL_COOLDOWN;
+
+        if (isResearchScrolling || isStationScrolling || isRecentScroll)
+        {
+            _needsAffordabilityRefreshAfterScroll = true;
+            return;
+        }
+
+        // Throttling: anche a riposo limitiamo la frequenza a intervalli ragionevoli (~5.5 Hz)
+        if (Time.unscaledTime - _lastEconomyRefreshTime < MIN_ECONOMY_REFRESH_INTERVAL)
+        {
+            return;
+        }
+
+        ExecuteAffordabilityRefresh();
+    }
+
+    private void ExecuteAffordabilityRefresh()
+    {
+        _lastEconomyRefreshTime = Time.unscaledTime;
+
+        if (researchTabPanel != null && researchTabPanel.activeSelf)
+        {
+            BigDouble currentEnergy = GameManager.Instance != null ? GameManager.Instance.CurrentEnergy : 0;
+            for (int i = 0; i < _activeSlots.Count; i++)
+            {
+                var slot = _activeSlots[i];
+                if (slot != null) slot.RefreshAffordability(currentEnergy);
+            }
+        }
+        else if (stationTabPanel != null && stationTabPanel.activeSelf)
+        {
+            if (OrbitalStationManager.Instance != null)
+            {
+                OrbitalStationManager.Instance.RefreshAffordability();
+            }
+        }
+    }
+
+    private void OptimizeScrollHierarchy()
+    {
+        EnsureSubCanvas();
+
+        if (listContent != null)
+        {
+            OptimizeViewport(listContent.parent, ref _cachedScrollRect);
+        }
+
+        if (stationListContent != null)
+        {
+            OptimizeViewport(stationListContent.parent, ref _cachedStationScrollRect);
+        }
+    }
+
+    private void OptimizeViewport(Transform viewport, ref ScrollRect cachedSr)
+    {
+        if (viewport == null) return;
+
+        // Sostituisci Mask (stencil) con RectMask2D (2D clip culling) per dimezzare le draw calls
+        // e non renderizzare tutti gli slot fuori schermo durante lo scorrimento
+        Mask mask = viewport.GetComponent<Mask>();
+        if (mask != null)
+        {
+            DestroyImmediate(mask);
+        }
+
+        Image img = viewport.GetComponent<Image>();
+        if (img != null)
+        {
+            img.enabled = false;
+        }
+
+        if (viewport.GetComponent<RectMask2D>() == null)
+        {
+            viewport.gameObject.AddComponent<RectMask2D>();
+        }
+
+        ScrollRect sr = viewport.GetComponentInParent<ScrollRect>();
+        if (sr != null)
+        {
+            if (cachedSr != null && cachedSr != sr)
+            {
+                cachedSr.onValueChanged.RemoveListener(OnScrollMoved);
+            }
+
+            cachedSr = sr;
+            if (sr.scrollSensitivity <= 1f)
+            {
+                sr.scrollSensitivity = 25f;
+            }
+
+            sr.onValueChanged.RemoveListener(OnScrollMoved);
+            sr.onValueChanged.AddListener(OnScrollMoved);
+        }
     }
 
     public void ToggleMenu()
@@ -82,6 +284,7 @@ public class ResearchManager : MonoBehaviour
 
         if (!opening)
         {
+            _needsAffordabilityRefreshAfterScroll = false;
             UIPopupEffect effect = menuPanel.GetComponent<UIPopupEffect>();
             if (effect != null) effect.Close();
             else menuPanel.SetActive(false);
@@ -93,13 +296,26 @@ public class ResearchManager : MonoBehaviour
 
             menuPanel.SetActive(true);
 
+            OptimizeScrollHierarchy();
+            EnsureTabsCreated();
+
             if (_activeSlots.Count == 0 && allResearches != null && allResearches.Count > 0)
             {
                 Debug.Log("<color=yellow>[ResearchManager] La UI era vuota, forzo la ricostruzione.</color>");
                 InitializeUI();
             }
 
-            UpdateAllSlots(); 
+            if (stationTabPanel != null && stationTabPanel.activeSelf)
+            {
+                if (OrbitalStationManager.Instance != null)
+                {
+                    OrbitalStationManager.Instance.RefreshAllSlots();
+                }
+            }
+            else
+            {
+                UpdateAllSlots();
+            }
 
             Canvas.ForceUpdateCanvases();
             if (listContent != null)
@@ -109,12 +325,264 @@ public class ResearchManager : MonoBehaviour
         }
     }
 
-    public int GetTotalUpgrades()
+    /// <summary>
+    /// Configura e garantisce la presenza delle due schede parallele [RICERCHE] e [STAZIONE ORBITALE].
+    /// </summary>
+    public void EnsureTabsCreated()
+    {
+        if (menuPanel == null || listContent == null) return;
+
+        ScrollRect researchScrollRect = listContent.GetComponentInParent<ScrollRect>();
+        if (researchScrollRect == null) return;
+
+        Transform contentAreaTransform = researchScrollRect.transform.parent; // Content_Area
+        if (contentAreaTransform == null) return;
+        Transform windowTransform = contentAreaTransform.parent; // Window
+        if (windowTransform == null) return;
+
+        if (researchTabPanel == null) researchTabPanel = contentAreaTransform.gameObject;
+
+        // Auto-rilevamento componenti grafici se l'utente ha trascinato manualmente i bottoni nell'Inspector
+        if (tabResearchButton != null)
+        {
+            if (tabResearchImage == null) tabResearchImage = tabResearchButton.GetComponent<Image>();
+            if (tabResearchText == null) tabResearchText = tabResearchButton.GetComponentInChildren<TextMeshProUGUI>();
+        }
+        if (tabStationButton != null)
+        {
+            if (tabStationImage == null) tabStationImage = tabStationButton.GetComponent<Image>();
+            if (tabStationText == null) tabStationText = tabStationButton.GetComponentInChildren<TextMeshProUGUI>();
+        }
+        if (stationTabPanel != null && stationListContent == null)
+        {
+            ScrollRect sr = stationTabPanel.GetComponentInChildren<ScrollRect>();
+            if (sr != null) stationListContent = sr.content;
+        }
+
+        // 1. Controlla o crea la TabBar solo se non sono già stati assegnati bottoni manuali
+        Transform existingTabBar = windowTransform.Find("TabBar_Research_Station");
+        if (existingTabBar == null && tabResearchButton == null)
+        {
+            GameObject tabBarGO = new GameObject("TabBar_Research_Station", typeof(RectTransform));
+            tabBarGO.transform.SetParent(windowTransform, false);
+
+            RectTransform tabRect = tabBarGO.GetComponent<RectTransform>();
+            tabRect.anchorMin = new Vector2(0f, 1f);
+            tabRect.anchorMax = new Vector2(1f, 1f);
+            tabRect.pivot = new Vector2(0.5f, 1f);
+            tabRect.anchoredPosition = new Vector2(0f, -125f);
+            tabRect.sizeDelta = new Vector2(-40f, 48f);
+
+            HorizontalLayoutGroup hlg = tabBarGO.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 12f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = true;
+
+            // Sposta leggermente Content_Area per fare spazio alla TabBar
+            RectTransform contentAreaRect = contentAreaTransform.GetComponent<RectTransform>();
+            if (contentAreaRect != null)
+            {
+                contentAreaRect.anchoredPosition = new Vector2(450f, -685f);
+                contentAreaRect.sizeDelta = new Vector2(860f, 970f);
+            }
+
+            // Tasto 1: RICERCHE
+            GameObject btnResGO = CreateTabButton(tabBarGO.transform, "Tab_Research", "RICERCHE");
+            tabResearchButton = btnResGO.GetComponent<Button>();
+            tabResearchImage = btnResGO.GetComponent<Image>();
+            tabResearchText = btnResGO.GetComponentInChildren<TextMeshProUGUI>();
+
+            // Tasto 2: STAZIONE ORBITALE
+            GameObject btnStaGO = CreateTabButton(tabBarGO.transform, "Tab_Station", "STAZIONE ORBITALE");
+            tabStationButton = btnStaGO.GetComponent<Button>();
+            tabStationImage = btnStaGO.GetComponent<Image>();
+            tabStationText = btnStaGO.GetComponentInChildren<TextMeshProUGUI>();
+        }
+
+        // 2. Controlla o crea Station_Content_Area (clonata da Content_Area)
+        Transform existingStationArea = windowTransform.Find("Station_Content_Area");
+        if (existingStationArea != null)
+        {
+            stationTabPanel = existingStationArea.gameObject;
+            ScrollRect sr = stationTabPanel.GetComponentInChildren<ScrollRect>();
+            if (sr != null) stationListContent = sr.content;
+        }
+        else if (stationTabPanel == null)
+        {
+            GameObject stationAreaGO = Instantiate(contentAreaTransform.gameObject, windowTransform);
+            stationAreaGO.name = "Station_Content_Area";
+            stationTabPanel = stationAreaGO;
+
+            ScrollRect stationSR = stationAreaGO.GetComponentInChildren<ScrollRect>();
+            if (stationSR != null)
+            {
+                stationListContent = stationSR.content;
+                List<GameObject> toDestroy = new List<GameObject>();
+                foreach (Transform child in stationListContent) toDestroy.Add(child.gameObject);
+                foreach (var g in toDestroy)
+                {
+                    if (Application.isPlaying) Destroy(g);
+                    else DestroyImmediate(g);
+                }
+            }
+            stationTabPanel.SetActive(false);
+        }
+
+        // 3. Registra Listener click sui bottoni tab
+        if (tabResearchButton != null)
+        {
+            tabResearchButton.onClick.RemoveAllListeners();
+            tabResearchButton.onClick.AddListener(SwitchToResearchTab);
+        }
+        if (tabStationButton != null)
+        {
+            tabStationButton.onClick.RemoveAllListeners();
+            tabStationButton.onClick.AddListener(SwitchToStationTab);
+        }
+
+        // 4. Costruisci gli slot della stazione se vuoti
+        if (stationListContent != null && OrbitalStationManager.Instance != null && stationListContent.childCount == 0)
+        {
+            OrbitalStationManager.Instance.BuildStationUI(stationListContent, slotPrefab, headerPrefab);
+        }
+
+        ApplyTabColors(isResearchActive: stationTabPanel == null || !stationTabPanel.activeSelf);
+    }
+
+    private GameObject CreateTabButton(Transform parent, string name, string label)
+    {
+        GameObject btnGO = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        btnGO.transform.SetParent(parent, false);
+
+        Image img = btnGO.GetComponent<Image>();
+        img.color = inactiveTabBackgroundColor;
+
+        Button btn = btnGO.GetComponent<Button>();
+        btn.targetGraphic = img;
+        btn.transition = Selectable.Transition.None;
+
+        GameObject textGO = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        textGO.transform.SetParent(btnGO.transform, false);
+
+        RectTransform textRect = textGO.GetComponent<RectTransform>();
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = Vector2.zero;
+        textRect.offsetMax = Vector2.zero;
+
+        TextMeshProUGUI tmp = textGO.GetComponent<TextMeshProUGUI>();
+        tmp.text = label;
+        tmp.fontSize = 20;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.color = inactiveTabTextColor;
+        tmp.raycastTarget = false;
+
+        if (slotPrefab != null && slotPrefab.titleText != null && slotPrefab.titleText.font != null)
+        {
+            tmp.font = slotPrefab.titleText.font;
+        }
+
+        return btnGO;
+    }
+
+    public void SwitchToResearchTab()
+    {
+        EnsureTabsCreated();
+        if (researchTabPanel != null) researchTabPanel.SetActive(true);
+        if (stationTabPanel != null) stationTabPanel.SetActive(false);
+        ApplyTabColors(isResearchActive: true);
+        UpdateAllSlots();
+    }
+
+    public void SwitchToStationTab()
+    {
+        EnsureTabsCreated();
+        if (researchTabPanel != null) researchTabPanel.SetActive(false);
+        if (stationTabPanel != null) stationTabPanel.SetActive(true);
+        ApplyTabColors(isResearchActive: false);
+
+        if (_cachedStationScrollRect == null)
+        {
+            OptimizeScrollHierarchy();
+        }
+
+        if (OrbitalStationManager.Instance != null)
+        {
+            if (stationListContent != null && stationListContent.childCount == 0)
+            {
+                OrbitalStationManager.Instance.BuildStationUI(stationListContent, slotPrefab, headerPrefab);
+            }
+            OrbitalStationManager.Instance.RefreshAllSlots();
+        }
+    }
+
+    public void OpenStationTab()
+    {
+        OpenMenu();
+        SwitchToStationTab();
+    }
+
+    private void ApplyTabColors(bool isResearchActive)
+    {
+        if (tabResearchImage != null) tabResearchImage.color = isResearchActive ? activeTabBackgroundColor : inactiveTabBackgroundColor;
+        if (tabResearchText != null) tabResearchText.color = isResearchActive ? activeTabTextColor : inactiveTabTextColor;
+
+        if (tabStationImage != null) tabStationImage.color = !isResearchActive ? activeTabBackgroundColor : inactiveTabBackgroundColor;
+        if (tabStationText != null) tabStationText.color = !isResearchActive ? activeTabTextColor : inactiveTabTextColor;
+    }
+
+    public void OpenMenu()
+    {
+        if (menuPanel == null) return;
+        if (!menuPanel.activeSelf)
+        {
+            ToggleMenu();
+        }
+    }
+
+    public void CloseMenu()
+    {
+        if (menuPanel == null) return;
+        if (menuPanel.activeSelf)
+        {
+            ToggleMenu();
+        }
+    }
+
+    public void UpdateTierCache()
     {
         int total = 0;
-        if (allResearches == null) return 0;
-        foreach(var res in allResearches) total += res.currentLevel;
-        return total;
+        if (allResearches != null)
+        {
+            for (int i = 0; i < allResearches.Count; i++)
+            {
+                if (allResearches[i] != null) total += allResearches[i].currentLevel;
+            }
+        }
+        _cachedTotalUpgrades = total;
+
+        if (_maxTierInDatabase <= 1 && allResearches != null && allResearches.Count > 0)
+        {
+            _maxTierInDatabase = allResearches.Max(r => r.tier);
+        }
+
+        int highest = 1;
+        for (int i = 1; i <= _maxTierInDatabase; i++)
+        {
+            if (IsTierUnlocked(i)) highest = i;
+            else break; 
+        }
+        _cachedHighestUnlockedTier = highest;
+    }
+
+    public int GetTotalUpgrades()
+    {
+        if (_cachedTotalUpgrades < 0) UpdateTierCache();
+        return _cachedTotalUpgrades;
     }
 
     public bool IsTierUnlocked(int tier)
@@ -135,19 +603,8 @@ public class ResearchManager : MonoBehaviour
 
     public int GetHighestUnlockedTier()
     {
-        int maxTier = 1;
-        if (allResearches != null && allResearches.Count > 0)
-        {
-            maxTier = allResearches.Max(r => r.tier);
-        }
-
-        int highest = 1;
-        for (int i = 1; i <= maxTier; i++)
-        {
-            if (IsTierUnlocked(i)) highest = i;
-            else break; 
-        }
-        return highest;
+        if (_cachedTotalUpgrades < 0) UpdateTierCache();
+        return _cachedHighestUnlockedTier;
     }
 
     // TASTO DESTRO SULLO SCRIPT IN EDITOR -> "Test: Carica Database"
@@ -159,8 +616,16 @@ public class ResearchManager : MonoBehaviour
 
         if (researchDatabase == null || researchDatabase.Count == 0) 
         {
-            Debug.LogError("<color=red>[ResearchManager] ERRORE: La lista 'Research Database' è vuota! Trascina le ricerche nell'Inspector!</color>");
-            return;
+            var loaded = Resources.LoadAll<ResearchDefinition>("ResearchData");
+            if (loaded != null && loaded.Length > 0)
+            {
+                researchDatabase = new List<ResearchDefinition>(loaded);
+            }
+            else
+            {
+                Debug.LogError("<color=red>[ResearchManager] ERRORE: La lista 'Research Database' è vuota! Trascina le ricerche nell'Inspector!</color>");
+                return;
+            }
         }
 
         int added = 0;
@@ -175,21 +640,43 @@ public class ResearchManager : MonoBehaviour
             }
         }
         Debug.Log($"<color=green>[ResearchManager] Database caricato! Aggiunte {added} nuove ricerche. Totale in Runtime: {allResearches.Count}</color>");
+        _maxTierInDatabase = allResearches != null && allResearches.Count > 0 ? allResearches.Max(r => r.tier) : 1;
+        UpdateTierCache();
     }
 
     public void LoadResearchLevels(List<ResearchSaveData> savedData)
     {
         InitializeDatabase(); 
-        foreach(var res in allResearches) if (res != null) res.currentLevel = 0;
-
-        if (savedData != null)
+        if (allResearches != null)
         {
+            foreach(var res in allResearches) if (res != null) res.currentLevel = 0;
+        }
+
+        if (savedData != null && savedData.Count > 0)
+        {
+            int loadedCount = 0;
             foreach (var saved in savedData)
             {
-                var item = allResearches.Find(r => r.id == saved.id);
-                if (item != null) item.currentLevel = saved.level;
+                if (saved == null || string.IsNullOrEmpty(saved.id)) continue;
+                var item = allResearches.Find(r => r != null && string.Equals(r.id?.Trim(), saved.id.Trim(), System.StringComparison.OrdinalIgnoreCase));
+                if (item != null)
+                {
+                    item.currentLevel = saved.level;
+                    loadedCount++;
+                }
+                else
+                {
+                    Debug.LogWarning($"<color=yellow>[ResearchManager]</color> Ricerca salvata con ID '{saved.id}' (Liv. {saved.level}) non trovata nel database.");
+                }
             }
+            Debug.Log($"<color=green>[ResearchManager]</color> Caricate {loadedCount}/{savedData.Count} ricerche dal salvataggio.");
         }
+        else
+        {
+            Debug.Log("<color=grey>[ResearchManager]</color> Nessuna ricerca attiva nel file di salvataggio (tutte a Livello 0).");
+        }
+
+        UpdateTierCache();
         RecalculateAllResearches();
     }
 
@@ -249,16 +736,26 @@ public class ResearchManager : MonoBehaviour
         if (GameManager.Instance.TrySpend(item.GetCost()))
         {
             item.currentLevel++;
+            UpdateTierCache();
             RecalculateAllResearches(); 
+            OnResearchPurchased?.Invoke(item);
+            if (GameManager.Instance != null) GameManager.Instance.SaveGame();
         }
     }
 
-    void UpdateAllSlots()
+    public ResearchSlotUI GetFirstActiveSlot()
+    {
+        return _activeSlots != null && _activeSlots.Count > 0 ? _activeSlots[0] : null;
+    }
+
+    public void UpdateAllSlots()
     {
         if (menuPanel == null || !menuPanel.activeSelf) return;
         
         _activeSlots.RemoveAll(s => s == null);
         _activeHeaders.RemoveAll(h => h == null);
+
+        UpdateTierCache();
 
         foreach (var header in _activeHeaders) header.RefreshUI();
         foreach (var slot in _activeSlots) slot.RefreshUI();
@@ -275,6 +772,7 @@ public class ResearchManager : MonoBehaviour
         GameManager.Instance.EmitterCapResearchBonus = 0; 
         GameManager.Instance.ClickPowerResearchBonus = 0; 
         GameManager.Instance.EmitterSpeedResearchBonus = 0;
+        GameManager.Instance.CoolingResearchBonus = 0;
         
         for (int i = 0; i < allResearches.Count; i++)
         {
@@ -313,6 +811,7 @@ public class ResearchManager : MonoBehaviour
             else if (item.target == ResearchTarget.EmitterMaxCap) GameManager.Instance.EmitterCapResearchBonus += (int)totalAdditive;
             else if (item.target == ResearchTarget.ClickPower) GameManager.Instance.ClickPowerResearchBonus += (float)totalAdditive;
             else if (item.target == ResearchTarget.EmitterProductionSpeed) GameManager.Instance.EmitterSpeedResearchBonus += totalAdditive;
+            else if (item.target == ResearchTarget.CoolingCapacity) GameManager.Instance.CoolingResearchBonus += (float)totalAdditive;
         }
     }
 }

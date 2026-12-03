@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Infinite Density Gravitational Compression -->
+  <circle cx="128" cy="128" r="92" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="4 8" fill="none"/>
+  <circle cx="128" cy="128" r="70" stroke="#00E5FF" stroke-width="3" stroke-dasharray="6 6" fill="none"/>
+  <circle cx="128" cy="128" r="48" stroke="#00E5FF" stroke-width="4" fill="none"/>
+  <circle cx="128" cy="128" r="28" fill="#131B2E" stroke="#FFB300" stroke-width="4"/>
+  <!-- Dimensionless Focal Singularity -->
+  <circle cx="128" cy="128" r="10" fill="#FFFFFF"/>
+  <!-- Inward Compression Vectors -->
+  <line x1="128" y1="20" x2="128" y2="40" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <line x1="128" y1="236" x2="128" y2="216" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <line x1="20" y1="128" x2="40" y2="128" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <line x1="236" y1="128" x2="216" y2="128" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+</svg>

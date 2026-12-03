@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Megastructure Pylon & Cantilever Lattice -->
+  <polygon points="128,32 168,220 88,220" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Cross Bracing Trusses -->
+  <line x1="112" y1="100" x2="144" y2="100" stroke="#00E5FF" stroke-width="3"/>
+  <line x1="102" y1="148" x2="154" y2="148" stroke="#00E5FF" stroke-width="3"/>
+  <line x1="92" y1="196" x2="164" y2="196" stroke="#00E5FF" stroke-width="3"/>
+  <line x1="112" y1="100" x2="154" y2="148" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="144" y1="100" x2="102" y2="148" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="102" y1="148" x2="164" y2="196" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="154" y1="148" x2="92" y2="196" stroke="#00E5FF" stroke-width="2.5"/>
+  <!-- Habitat Anchor Rings -->
+  <circle cx="128" cy="32" r="8" fill="#FFB300" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="88" cy="220" r="6" fill="#00E5FF"/>
+  <circle cx="168" cy="220" r="6" fill="#00E5FF"/>
+</svg>

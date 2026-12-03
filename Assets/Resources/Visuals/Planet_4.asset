@@ -12,18 +12,44 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e86d9f3d2c21a5044b5dce41aa9aa483, type: 3}
   m_Name: Planet_4
   m_EditorClassIdentifier: Assembly-CSharp::PlanetVisualData
+  planetType: 1
+  orbitalAltitudeMultiplier: 1.3
+  stationMode: 1
+  detachedOrbitDistance: 12
+  detachedOrbitSpeed: 3.5
+  detachedOrbitAxis: {x: 0, y: 1, z: 0}
+  biomeMask: {fileID: 0}
+  landThreshold: 0.55
+  oceanThreshold: 0.2
+  cityCoastlineSafetyMargin: 0.85
+  adaptCitySizeNearCoast: 1
   resolution: 4
-  radius: 1
-  albedoMap: {fileID: 2800000, guid: d6af807e406cb4574906ca1b1e2dd8cf, type: 3}
+  radius: 7
+  albedoMap: {fileID: 2800000, guid: 3cc2816e65d386b42b9a7c0a70e74530, type: 3}
   normalMap: {fileID: 0}
   emissionMap: {fileID: 0}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
-  hasAtmosphere: 0
-  atmosphereColor: {r: 0.8588236, g: 0.5803922, b: 0.21960786, a: 1}
-  atmosphereHeight: 1
-  fresnelPower: 10
+  hasSpecularGlint: 0
+  specularMask: {fileID: 0}
+  specularIntensity: 0
+  specularSmoothness: 0.5
+  specularColor: {r: 1, g: 1, b: 1, a: 1}
+  hasAtmosphere: 1
+  atmosphereColor: {r: 0.22, g: 0.65, b: 0.95, a: 0.95}
+  sunsetColor: {r: 0.35, g: 0.45, b: 0.85, a: 1}
+  atmosphereHeight: 1.032
+  fresnelPower: 3.2
+  surfaceHazeIntensity: 0.9
+  surfaceHazePower: 2.5
   hasClouds: 0
   cloudTexture: {fileID: 0}
   cloudColor: {r: 1, g: 1, b: 1, a: 0.9}
+  cloudDensity: 0.5
   cloudHeight: 1.03
   cloudRotationSpeed: -5
+  cloudShadowIntensity: 0.45
+  cloudShadowOffset: 0.012
+  skyboxTexture: {fileID: 0}
+  skyTint: {r: 1, g: 1, b: 1, a: 1}
+  skyRotationEuler: {x: 0, y: 0, z: 0}
+  baseCapacityReference: 1000

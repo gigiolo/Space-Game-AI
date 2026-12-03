@@ -13,6 +13,7 @@ public class GameSimulationTool : EditorWindow
     private double _totalSimulatedSeconds = 0;
     private List<string> _reportLog = new List<string>();
     private Vector2 _scrollPos;
+    private bool _showThermalSettings = false;
 
     [MenuItem("Tools/Space Inc/Game Simulator")] 
     public static void ShowWindow()
@@ -46,6 +47,18 @@ public class GameSimulationTool : EditorWindow
             EditorGUILayout.LabelField("Emitters:", $"{GameManager.Instance.EmitterCount} / {GameManager.Instance.EmitterCap}");
             
             GUILayout.Space(5);
+            EditorGUILayout.LabelField("Temperatura:", $"{GameManager.Instance.CurrentTemperature:F2} (Efficienza: {GameManager.Instance.ThermalEfficiency * 100f:F1}%)");
+            EditorGUILayout.LabelField("Condensatori Pulsante:", $"{GameManager.Instance.EnergyButtonFillAmount * 100f:F0}% ({GameManager.Instance.CurrentEnergyButtonState})");
+            if (GameManager.Instance.ButtonThermalInertia > 0f)
+            {
+                EditorGUILayout.LabelField("Inerzia Termica Residua:", $"+{GameManager.Instance.ButtonThermalInertia:F4}/s");
+            }
+            if (GameManager.Instance.IsMeltdownActive)
+            {
+                EditorGUILayout.HelpBox($"ALLARME TERMICO: Resa bloccata al minimo ({GameManager.Instance.minThermalEfficiency * 100f:F0}%)", MessageType.Warning);
+            }
+            
+            GUILayout.Space(5);
             EditorGUILayout.LabelField("Nodi Scientifici (Attuali):", FormatNumber(GameManager.Instance.ScientificNodes));
             EditorGUILayout.LabelField("Nodi Potenziali (Reset):", FormatNumber(GameManager.Instance.CalculatePotentialNodes()));
 
@@ -54,13 +67,44 @@ public class GameSimulationTool : EditorWindow
                 int pIndex = PlanetManager.Instance.currentPlanetIndex + 1;
                 BigDouble pValue = PlanetManager.Instance.CalculatePlanetValue();
                 var pData = PlanetManager.Instance.GetCurrentPlanetData();
-                string reqString = pData != null ? FormatNumber(pData.requiredPlanetValue) : "MAX";
+                string reqString = pData != null ? FormatNumber(pData.GetRequiredPlanetValue()) : "MAX";
                 
                 EditorGUILayout.LabelField($"Pianeta Attuale:", $"Pianeta {pIndex}");
                 EditorGUILayout.LabelField("Valore Pianeta:", $"{FormatNumber(pValue)} / {reqString}");
             }
         }
         catch { }
+
+        // --- SEZIONE TARATURA LIVE PARAMETRI TERMODINAMICA ---
+        if (Application.isPlaying && GameManager.Instance != null)
+        {
+            GUILayout.Space(8);
+            _showThermalSettings = EditorGUILayout.Foldout(_showThermalSettings, "TARATURA LIVE TERMODINAMICA & PULSANTE", true, EditorStyles.foldoutHeader);
+            if (_showThermalSettings)
+            {
+                EditorGUI.indentLevel++;
+                
+                EditorGUILayout.LabelField("Energy Button (SafeZone & Overdrive):", EditorStyles.boldLabel);
+                GameManager.Instance.energyButton_RampUpDuration = EditorGUILayout.Slider("Tempo Salita SafeZone (s)", GameManager.Instance.energyButton_RampUpDuration, 2f, 20f);
+                GameManager.Instance.energyButton_MaxMultiplier = EditorGUILayout.Slider("Moltiplicatore Base SafeZone", GameManager.Instance.energyButton_MaxMultiplier, 1.5f, 10f);
+                GameManager.Instance.energyButton_OverdriveBonus = EditorGUILayout.Slider("Bonus Overdrive (% extra)", GameManager.Instance.energyButton_OverdriveBonus, 0.05f, 0.50f);
+                GameManager.Instance.energyButton_OverdriveRampDuration = EditorGUILayout.Slider("Tempo Salita Overdrive (s)", GameManager.Instance.energyButton_OverdriveRampDuration, 0.5f, 5.0f);
+                GameManager.Instance.energyButton_HeatSpikeDuration = EditorGUILayout.Slider("Durata Spike Calore (s)", GameManager.Instance.energyButton_HeatSpikeDuration, 1f, 10f);
+                GameManager.Instance.energyButton_MaxTotalHoldDuration = EditorGUILayout.Slider("Cutoff Sicurezza Tenuta (s)", GameManager.Instance.energyButton_MaxTotalHoldDuration, 5f, 30f);
+                GameManager.Instance.energyButton_MaxHeatBurst = EditorGUILayout.Slider("Calore Max Overheat", GameManager.Instance.energyButton_MaxHeatBurst, 0.10f, 1.0f);
+                GameManager.Instance.energyButton_ThermalInertiaDuration = EditorGUILayout.Slider("Inerzia Termica (s)", GameManager.Instance.energyButton_ThermalInertiaDuration, 0.5f, 5.0f);
+                GameManager.Instance.energyButton_InertiaTransferRatio = EditorGUILayout.Slider("Rapporto Inerzia", GameManager.Instance.energyButton_InertiaTransferRatio, 0.05f, 0.80f);
+                GameManager.Instance.energyButton_CondenserRechargeDuration = EditorGUILayout.Slider("Tempo Ricarica Dischetto (s)", GameManager.Instance.energyButton_CondenserRechargeDuration, 2f, 20f);
+
+                GUILayout.Space(4);
+                EditorGUILayout.LabelField("Rete & Dissipazione (0.0 .. 1.0):", EditorStyles.boldLabel);
+                GameManager.Instance.minThermalEfficiency = EditorGUILayout.Slider("Efficienza Minima a T=1.0", GameManager.Instance.minThermalEfficiency, 0.01f, 0.20f);
+                GameManager.Instance.bottleneckHeatCoefficient = EditorGUILayout.Slider("Coeff. Calore Logistica", GameManager.Instance.bottleneckHeatCoefficient, 0.0005f, 0.02f);
+                GameManager.Instance.baseNaturalDissipation = EditorGUILayout.Slider("Dissipazione Naturale", GameManager.Instance.baseNaturalDissipation, 0.0005f, 0.02f);
+
+                EditorGUI.indentLevel--;
+            }
+        }
 
         GUILayout.Space(10);
         autoBuyUpgrades = EditorGUILayout.Toggle("Auto-Buy Upgrades", autoBuyUpgrades);
@@ -198,7 +242,7 @@ public class GameSimulationTool : EditorWindow
             currentPlanet = PlanetManager.Instance.currentPlanetIndex + 1; // Partiamo da 1 invece che da 0 per comodità di lettura
             planetVal = PlanetManager.Instance.CalculatePlanetValue();
             var pData = PlanetManager.Instance.GetCurrentPlanetData();
-            if (pData != null) planetReq = pData.requiredPlanetValue;
+            if (pData != null) planetReq = pData.GetRequiredPlanetValue();
         }
 
         // Formattazione della riga (Nota i 13 parametri da {0} a {12})

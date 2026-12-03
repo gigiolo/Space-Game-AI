@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 16_res_t5_prod
   title: Estrazione a Punti Zero
   description: Moltiplica ESPONENZIALMENTE la produzione (x2).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 95cfb55132cab28011f9ee27cf2538b1, type: 3}
   costType: 0
   tier: 5
   type: 1

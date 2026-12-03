@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Universal Imperial Crown & Orb -->
+  <path d="M48 168 L64 88 L104 128 L128 68 L152 128 L192 88 L208 168 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/>
+  <line x1="48" y1="184" x2="208" y2="184" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Crown Jewels / Sovereign Stars -->
+  <circle cx="128" cy="68" r="7" fill="#FFB300" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="64" cy="88" r="5" fill="#00E5FF"/>
+  <circle cx="192" cy="88" r="5" fill="#00E5FF"/>
+  <circle cx="128" cy="136" r="14" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5"/>
+  <circle cx="128" cy="136" r="5" fill="#FFB300"/>
+</svg>

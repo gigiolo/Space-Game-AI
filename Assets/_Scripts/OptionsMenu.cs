@@ -13,10 +13,6 @@ public class OptionsMenu : MonoBehaviour
     public Button wipeSaveButton; 
     public Button closeButton;
 
-    [Header("Nuovi Bottoni")]
-    public Button artifactsMenuButton; 
-    public ArtifactsMenuUI artifactsUIController; 
-
     [Header("Feedback Texts")]
     public TextMeshProUGUI statusText; 
 
@@ -31,16 +27,6 @@ public class OptionsMenu : MonoBehaviour
         if(saveButton) saveButton.onClick.AddListener(OnSaveClicked);
         if(wipeSaveButton) wipeSaveButton.onClick.AddListener(OnWipeClicked);
         if(closeButton) closeButton.onClick.AddListener(CloseMenu);
-
-        if (artifactsMenuButton != null && artifactsUIController != null)
-        {
-            artifactsMenuButton.onClick.AddListener(() => 
-            {
-                CloseMenu(); 
-                // LA MODIFICA È QUI: Usiamo il nuovo metodo con "memoria"
-                artifactsUIController.OpenFromOptions();
-            });
-        }
 
         if(panelVisuals && !_isOpenedByClick) panelVisuals.SetActive(false);
     }

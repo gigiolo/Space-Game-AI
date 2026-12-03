@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 46_res_t12_log
   title: Flusso Onnipresente
   description: "Aumenta la capacit\xE0 logistica (+35000% per livello)."
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 9e40c47d250db8b6f11f832b4d985be6, type: 3}
   costType: 0
   tier: 12
   type: 1

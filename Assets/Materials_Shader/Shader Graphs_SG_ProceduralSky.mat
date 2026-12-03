@@ -58,11 +58,13 @@ Material:
     - _GalaxySize: 0.8
     - _QueueControl: 0
     - _QueueOffset: 0
+    - _VelocityOffset: 0
     - _XRMotionVectorsPass: 1
     m_Colors:
     - _BaseColor: {r: 2.433572, g: 2.433572, b: 2.433572, a: 1}
     - _GalaxyDirection: {r: -931.09, g: 51, b: 1157, a: 0}
     - _NebulaColor: {r: 1, g: 1, b: 1, a: 1}
     - _NebulaTransform: {r: 0.12, g: 0.25, b: 1.17, a: 0.94}
+    - _VelocityOffset: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

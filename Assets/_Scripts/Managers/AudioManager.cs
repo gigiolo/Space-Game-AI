@@ -10,6 +10,7 @@ public class AudioManager : MonoBehaviour
     [Header("Mixer Reference")]
     [Tooltip("Assegna qui il MainMixer creato nel progetto.")]
     [SerializeField] private AudioMixer mainMixer;
+    public AudioMixer MainMixer => mainMixer;
 
     [Header("Audio Sources")]
     [Tooltip("Sorgente dedicata alla musica (Loop).")]
@@ -22,11 +23,28 @@ public class AudioManager : MonoBehaviour
     [Header("Defaults")]
     [SerializeField] private float defaultCrossfadeDuration = 2.0f;
 
+    [Header("Vacuum Space Impact (Asteroid) & Haptics")]
+    [Tooltip("Clip audio per il Sub-Thump sordo dell'asteroide (se vuoto, usa sintesi procedurale).")]
+    [SerializeField] private AudioClip asteroidSubThumpClip;
+    [Tooltip("Volume minimo della musica/layer durante il ducking (0 = muto assoluto, 0.04 = -28dB)")]
+    [SerializeField] [Range(0f, 0.4f)] private float asteroidDuckVolume = 0.04f;
+    [Tooltip("Tempo di mantenimento del vuoto di silenzio (secondi)")]
+    [SerializeField] private float asteroidDuckHoldDuration = 0.35f;
+    [Tooltip("Tempo di dissolvenza per ritornare al volume normale (secondi)")]
+    [SerializeField] private float asteroidDuckRecoveryDuration = 0.65f;
+    [Tooltip("Abilita il feedback aptico su dispositivi mobili.")]
+    [SerializeField] private bool enableHaptics = true;
+
     // Internal State
     private bool _isUsingSourceA = true;
     private const string MIXER_MASTER = "MasterVol";
     private const string MIXER_MUSIC = "MusicVol";
     private const string MIXER_SFX = "SFXVol";
+
+    // Ducking State
+    public float CurrentDuckMultiplier { get; private set; } = 1.0f;
+    private Coroutine _duckCoroutine;
+    private float _baseMusicSourceVolume = 1.0f;
 
     private void Awake()
     {
@@ -37,6 +55,16 @@ public class AudioManager : MonoBehaviour
         }
         Instance = this;
         // Non serve DontDestroyOnLoad perché fa parte del prefab persistente Core_Systems
+
+        // Inizializza automaticamente AdaptiveAudioManager se non presente nel componente
+        if (AdaptiveAudioManager.Instance == null)
+        {
+            AdaptiveAudioManager adaptive = GetComponent<AdaptiveAudioManager>();
+            if (adaptive == null)
+            {
+                gameObject.AddComponent<AdaptiveAudioManager>();
+            }
+        }
     }
 
     private void Start()
@@ -44,7 +72,39 @@ public class AudioManager : MonoBehaviour
         LoadVolumeSettings();
     }
 
-    // --- MUSIC SYSTEM (Con Crossfade) ---
+    // --- MUSIC SYSTEM (Con Crossfade & Stop) ---
+    public void StopMusic(float fadeDuration = 0f)
+    {
+        if (fadeDuration <= 0f)
+        {
+            if (musicSourceA != null) { musicSourceA.Stop(); musicSourceA.clip = null; }
+            if (musicSourceB != null) { musicSourceB.Stop(); musicSourceB.clip = null; }
+        }
+        else
+        {
+            StartCoroutine(FadeOutMusicRoutine(fadeDuration));
+        }
+    }
+
+    private IEnumerator FadeOutMusicRoutine(float duration)
+    {
+        float timer = 0f;
+        float startVolA = musicSourceA != null ? musicSourceA.volume : 0f;
+        float startVolB = musicSourceB != null ? musicSourceB.volume : 0f;
+
+        while (timer < duration)
+        {
+            timer += Time.unscaledDeltaTime;
+            float t = timer / duration;
+            if (musicSourceA != null) musicSourceA.volume = Mathf.Lerp(startVolA, 0f, t);
+            if (musicSourceB != null) musicSourceB.volume = Mathf.Lerp(startVolB, 0f, t);
+            yield return null;
+        }
+
+        if (musicSourceA != null) { musicSourceA.Stop(); musicSourceA.clip = null; }
+        if (musicSourceB != null) { musicSourceB.Stop(); musicSourceB.clip = null; }
+    }
+
     public void PlayMusic(AudioClip newClip, float fadeDuration = -1f)
     {
         if (newClip == null) return;
@@ -74,13 +134,15 @@ public class AudioManager : MonoBehaviour
             timer += Time.unscaledDeltaTime; // Funziona anche in pausa
             float t = timer / duration;
 
-            fadingIn.volume = Mathf.Lerp(0f, 1f, t);
-            fadingOut.volume = Mathf.Lerp(1f, 0f, t);
+            _baseMusicSourceVolume = Mathf.Lerp(0f, 1f, t);
+            fadingIn.volume = _baseMusicSourceVolume * CurrentDuckMultiplier;
+            fadingOut.volume = Mathf.Lerp(1f, 0f, t) * CurrentDuckMultiplier;
 
             yield return null;
         }
 
-        fadingIn.volume = 1f;
+        _baseMusicSourceVolume = 1f;
+        fadingIn.volume = 1f * CurrentDuckMultiplier;
         fadingOut.volume = 0f;
         fadingOut.Stop();
     }
@@ -103,8 +165,81 @@ public class AudioManager : MonoBehaviour
         sfxSource.PlayOneShot(clip, volumeScale);
     }
 
+    // --- VACUUM OF SPACE & ASTEROID AUDIO SYSTEM ---
+    /// <summary>
+    /// Attiva l'effetto di impatto cosmico per gli asteroidi:
+    /// 1. Sub-Thump a bassissima frequenza (nessun boom atmosferico nel vuoto).
+    /// 2. Audio Ducking improvviso (il silenzio del vuoto spaziale assorbe il suono).
+    /// 3. Vibrazione aptica mirata su mobile.
+    /// </summary>
+    public void TriggerAsteroidImpact()
+    {
+        // 1. Sub-Thump sordo (conduzione solida dello scafo)
+        PlaySubThump();
+
+        // 2. Audio Ducking improvviso (silenzio cosmico)
+        if (_duckCoroutine != null) StopCoroutine(_duckCoroutine);
+        _duckCoroutine = StartCoroutine(AsteroidDuckingRoutine());
+
+        // 3. Feedback aptico secco su mobile
+        if (enableHaptics)
+        {
+            HapticFeedbackHelper.TriggerImpactPulse(40, 180);
+        }
+    }
+
+    private void PlaySubThump()
+    {
+        AudioClip clip = asteroidSubThumpClip != null ? asteroidSubThumpClip : ProceduralSpaceAudio.GetSubThumpClip();
+        if (clip != null)
+        {
+            PlaySFX(clip, 1.0f, 0.04f);
+        }
+    }
+
+    private IEnumerator AsteroidDuckingRoutine()
+    {
+        CurrentDuckMultiplier = asteroidDuckVolume;
+        ApplyDuckToActiveMusic();
+
+        // Pausa di silenzio / sospensione nel vuoto
+        float timer = 0f;
+        while (timer < asteroidDuckHoldDuration)
+        {
+            timer += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        // Dissolvenza morbida di recupero
+        timer = 0f;
+        while (timer < asteroidDuckRecoveryDuration)
+        {
+            timer += Time.unscaledDeltaTime;
+            float t = timer / asteroidDuckRecoveryDuration;
+            CurrentDuckMultiplier = Mathf.Lerp(asteroidDuckVolume, 1.0f, t);
+            ApplyDuckToActiveMusic();
+            yield return null;
+        }
+
+        CurrentDuckMultiplier = 1.0f;
+        ApplyDuckToActiveMusic();
+        _duckCoroutine = null;
+    }
+
+    private void ApplyDuckToActiveMusic()
+    {
+        AudioSource activeSource = _isUsingSourceA ? musicSourceA : musicSourceB;
+        if (activeSource != null && activeSource.isPlaying)
+        {
+            activeSource.volume = _baseMusicSourceVolume * CurrentDuckMultiplier;
+        }
+    }
+
     // --- VOLUME CONTROL (Logaritmico per AudioMixer) ---
-    public void SetMasterVolume(float sliderValue) => SetMixerVolume(MIXER_MASTER, sliderValue);
+    public void SetMasterVolume(float sliderValue)
+    {
+        SetMixerVolume(MIXER_MASTER, sliderValue);
+    }
     public void SetMusicVolume(float sliderValue) => SetMixerVolume(MIXER_MUSIC, sliderValue);
     public void SetSFXVolume(float sliderValue) => SetMixerVolume(MIXER_SFX, sliderValue);
 

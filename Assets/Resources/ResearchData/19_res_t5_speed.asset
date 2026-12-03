@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 19_res_t5_speed
   title: Matrici Auto-Replicanti
   description: Accelera la generazione passiva di nuovi Emitter.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 45ff9c1762030e27c904a60b847eb271, type: 3}
   costType: 0
   tier: 5
   type: 0

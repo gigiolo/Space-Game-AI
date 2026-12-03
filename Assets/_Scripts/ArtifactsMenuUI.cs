@@ -42,9 +42,24 @@ public class ArtifactsMenuUI : MonoBehaviour
     
     public Button closePopupButton;
 
+    public static ArtifactsMenuUI Instance { get; private set; }
+
     private PhysicalTheorySO _selectedTheory;
     private bool _isOpenedByClick = false; 
     private bool _returnToOptionsOnClose = false;
+    private bool _openedFromExternal = false;
+    private System.Action _onExternalClosed;
+
+    public bool IsDetailsPopupOpen => detailsPopupPanel != null && detailsPopupPanel.activeSelf;
+    public bool IsMenuOpen => (panelRoot != null && panelRoot.activeSelf) || IsDetailsPopupOpen;
+
+    private void Awake()
+    {
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+    }
 
     private void Start()
     {
@@ -55,7 +70,12 @@ public class ArtifactsMenuUI : MonoBehaviour
         }
         
         if (detailsPopupPanel) detailsPopupPanel.SetActive(false);
-        
+
+        EnsureCloseButtonListener();
+    }
+
+    private void EnsureCloseButtonListener()
+    {
         if (closePopupButton) 
         {
             closePopupButton.onClick.RemoveAllListeners();
@@ -76,11 +96,21 @@ public class ArtifactsMenuUI : MonoBehaviour
 
     public void OpenFromOptions()
     {
-        _returnToOptionsOnClose = true; 
-        if (panelRoot != null && !panelRoot.activeSelf) ToggleMenu(); 
+        if (panelRoot == null) return;
+        UIPopupEffect effect = panelRoot.GetComponent<UIPopupEffect>();
+        bool isPanelOpen = panelRoot.activeSelf && (effect == null || !effect.IsClosing);
+        if (!isPanelOpen)
+        {
+            ToggleMenuInternal(fromOptions: true);
+        }
     }
 
     public void ToggleMenu()
+    {
+        ToggleMenuInternal(fromOptions: false);
+    }
+
+    private void ToggleMenuInternal(bool fromOptions)
     {
         if (panelRoot == null) return;
         _isOpenedByClick = true; 
@@ -91,18 +121,31 @@ public class ArtifactsMenuUI : MonoBehaviour
             return;
         }
 
-        bool opening = !panelRoot.activeSelf;
+        UIPopupEffect effect = panelRoot.GetComponent<UIPopupEffect>();
+        bool isPanelOpen = panelRoot.activeSelf && (effect == null || !effect.IsClosing);
+        bool opening = !isPanelOpen;
 
         if (opening)
         {
+            _returnToOptionsOnClose = fromOptions;
             if (UIManager.Instance != null) UIManager.Instance.CloseAllMenusExcept(panelRoot);
+
+            if (panelRoot.activeSelf && effect != null && effect.IsClosing)
+            {
+                panelRoot.SetActive(false);
+            }
             panelRoot.SetActive(true);
             if (detailsPopupPanel) detailsPopupPanel.SetActive(false);
+            PlanetOrbitCamera.IsInputBlocked = true;
             RefreshAll();
+
+            if (TutorialManager.Instance != null)
+            {
+                TutorialManager.Instance.NotifyTheoryDiscovered();
+            }
         }
         else
         {
-            UIPopupEffect effect = panelRoot.GetComponent<UIPopupEffect>();
             if (effect != null) effect.Close();
             else { panelRoot.SetActive(false); OnFullyClosed(); }
         }
@@ -115,6 +158,10 @@ public class ArtifactsMenuUI : MonoBehaviour
             _returnToOptionsOnClose = false; 
             OptionsMenu optionsMenu = FindFirstObjectByType<OptionsMenu>(FindObjectsInactive.Include);
             if (optionsMenu != null) optionsMenu.ToggleMenu();
+        }
+        else
+        {
+            PlanetOrbitCamera.IsInputBlocked = false;
         }
     }
 
@@ -233,26 +280,175 @@ public class ArtifactsMenuUI : MonoBehaviour
         }
     }
 
+    private void ConvertTheoryDataToIridium(PhysicalTheorySO theory)
+    {
+        if (theory == null) return;
+        if (!DroneManager.Instance.theoryDatabase.TryGetValue(theory.id, out var state)) return;
+        if (state.level < PhysicalTheorySO.MAX_LEVEL || state.accumulatedData <= 0) return;
+
+        int iriPerTB = theory.GetIridiumPerDataConversion();
+        int iridiumGained = state.accumulatedData * iriPerTB;
+        state.accumulatedData = 0;
+
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.AddPureIridium(iridiumGained);
+            GameManager.Instance.SaveGame();
+        }
+
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.ShowPureIridiumFeedback(iridiumGained);
+        }
+
+        UpdatePopupDetails();
+        RefreshAll();
+    }
+
+    public static ArtifactsMenuUI GetMenuInstance()
+    {
+        return Instance != null ? Instance : FindFirstObjectByType<ArtifactsMenuUI>(FindObjectsInactive.Include);
+    }
+
+    public static ArtifactSlotUI GetDefaultSlotPrefab()
+    {
+        ArtifactsMenuUI menu = GetMenuInstance();
+        return (menu != null && menu.draggableSlotPrefab != null)
+            ? menu.draggableSlotPrefab.GetComponent<ArtifactSlotUI>()
+            : null;
+    }
+
+    public static Color GetRarityColor(TheoryRarity rarity)
+    {
+        ArtifactsMenuUI menu = GetMenuInstance();
+        if (menu != null) return menu.GetColorForRarity(rarity);
+        switch (rarity)
+        {
+            case TheoryRarity.Avanzata: return Color.cyan;
+            case TheoryRarity.Rivoluzionaria: return new Color(0.62f, 0.12f, 0.94f);
+            case TheoryRarity.Unificata: return new Color(1f, 0.84f, 0f);
+            default: return new Color(0.5f, 0.5f, 0.5f, 1f);
+        }
+    }
+
+    public static void ConfigureTheorySlotButton(ArtifactSlotUI slot, PhysicalTheorySO theory, System.Action onClick)
+    {
+        if (slot == null || theory == null) return;
+
+        DraggableTheoryUI draggable = slot.GetComponent<DraggableTheoryUI>();
+        if (draggable != null)
+        {
+            draggable.enabled = false;
+            Destroy(draggable);
+        }
+
+        DroneManager.RuntimeTheory state = null;
+        if (DroneManager.Instance != null && DroneManager.Instance.theoryDatabase != null)
+        {
+            DroneManager.Instance.theoryDatabase.TryGetValue(theory.id, out state);
+        }
+        if (state == null)
+        {
+            state = new DroneManager.RuntimeTheory { level = 0, accumulatedData = 0 };
+        }
+
+        bool isEquipped = DroneManager.Instance != null
+            && DroneManager.Instance.activeTheoryIDs != null
+            && DroneManager.Instance.activeTheoryIDs.Contains(theory.id);
+
+        slot.Setup(theory, state, isEquipped, GetRarityColor(theory.rarity));
+
+        Button btn = slot.GetComponent<Button>();
+        if (btn == null) btn = slot.gameObject.AddComponent<Button>();
+        btn.transition = Selectable.Transition.None;
+        btn.navigation = new Navigation { mode = Navigation.Mode.None };
+        btn.onClick.RemoveAllListeners();
+        if (onClick != null)
+        {
+            btn.onClick.AddListener(() => onClick());
+        }
+    }
+
+    public static void ShowTheoryDetails(PhysicalTheorySO theory)
+    {
+        ShowTheoryDetails(theory, null);
+    }
+
+    public static void ShowTheoryDetails(PhysicalTheorySO theory, System.Action onExternalClosed)
+    {
+        if (theory == null) return;
+        ArtifactsMenuUI menu = GetMenuInstance();
+        if (menu != null)
+        {
+            menu.OpenDetailsPopup(theory, true, onExternalClosed);
+        }
+        else
+        {
+            Debug.LogWarning($"[ArtifactsMenuUI] Istanza non trovata per mostrare la teoria {theory.id}");
+        }
+    }
+
     public void OpenDetailsPopup(PhysicalTheorySO theory)
     {
+        OpenDetailsPopup(theory, false, null);
+    }
+
+    public void OpenDetailsPopup(PhysicalTheorySO theory, bool fromExternal)
+    {
+        OpenDetailsPopup(theory, fromExternal, null);
+    }
+
+    public void OpenDetailsPopup(PhysicalTheorySO theory, bool fromExternal, System.Action onExternalClosed)
+    {
+        if (theory == null) return;
         _selectedTheory = theory;
+        _openedFromExternal = fromExternal;
+        _onExternalClosed = fromExternal ? onExternalClosed : null;
+
+        EnsureCloseButtonListener();
+
+        if (fromExternal && UIManager.Instance != null && detailsPopupPanel != null)
+        {
+            UIManager.Instance.CloseAllMenusExcept(detailsPopupPanel);
+        }
+
         if (panelRoot != null) panelRoot.SetActive(false);
         if (detailsPopupPanel != null) detailsPopupPanel.SetActive(true);
+        PlanetOrbitCamera.IsInputBlocked = true;
         UpdatePopupDetails();
     }
 
     public void CloseDetailsPopup()
     {
         if (detailsPopupPanel != null) detailsPopupPanel.SetActive(false);
-        if (panelRoot != null) panelRoot.SetActive(true);
-        RefreshAll();
+
+        bool wasExternal = _openedFromExternal;
+        System.Action externalCallback = _onExternalClosed;
+        _openedFromExternal = false;
+        _onExternalClosed = null;
+
+        if (!wasExternal && panelRoot != null)
+        {
+            panelRoot.SetActive(true);
+            PlanetOrbitCamera.IsInputBlocked = true;
+            RefreshAll();
+        }
+        else if (wasExternal)
+        {
+            PlanetOrbitCamera.IsInputBlocked = false;
+            externalCallback?.Invoke();
+        }
     }
 
     private void UpdatePopupDetails()
     {
         if (_selectedTheory == null) return;
 
-        var state = DroneManager.Instance.theoryDatabase[_selectedTheory.id];
+        if (!DroneManager.Instance.theoryDatabase.TryGetValue(_selectedTheory.id, out var state))
+        {
+            state = new DroneManager.RuntimeTheory { level = 0, accumulatedData = 0 };
+            DroneManager.Instance.theoryDatabase[_selectedTheory.id] = state;
+        }
         
         if (detailsIconImage != null)
         {
@@ -277,43 +473,78 @@ public class ArtifactsMenuUI : MonoBehaviour
             
             if (state.level == 0)
                 detailsBonusText.text = $"Active effect: None\n<color=#888888>Post theorize: +{nextBonus:F0}% {_selectedTheory.bonusType}</color>";
+            else if (state.level >= PhysicalTheorySO.MAX_LEVEL)
+                detailsBonusText.text = $"Effect: +{currentBonus:F0}% {_selectedTheory.bonusType}\n<color=#FFD700>MAX LEVEL REACHED (Lv. {PhysicalTheorySO.MAX_LEVEL})</color>";
             else
                 detailsBonusText.text = $"Effect: +{currentBonus:F0}% {_selectedTheory.bonusType}\n<color=#888888>Next upgrade: +{nextBonus:F0}%</color>";
         }
 
-        int requiredData = _selectedTheory.GetDataRequiredForLevel(state.level);
-        BigDouble requiredIridium = _selectedTheory.GetIridiumCostForLevel(state.level);
-        bool hasEnoughData = state.accumulatedData >= requiredData;
-        bool hasEnoughIridium = GameManager.Instance.PureIridium >= requiredIridium;
-
-        if (dataProgressText)
+        if (state.level >= PhysicalTheorySO.MAX_LEVEL)
         {
-            string dataColor = hasEnoughData ? "#00FF00" : "#FFFFFF";
-            dataProgressText.text = $"Data needed: <color={dataColor}>{state.accumulatedData} / {requiredData} </color>";
-        }
+            int iriPerTB = _selectedTheory.GetIridiumPerDataConversion();
+            int totalConvertibleIridium = state.accumulatedData * iriPerTB;
 
-        if (upgradeButton != null && upgradeCostText != null)
-        {
-            if (!hasEnoughData)
+            if (dataProgressText)
             {
-                upgradeCostText.text = "Insufficient data";
+                dataProgressText.text = $"Data accumulated: <color=#00FFCC>{state.accumulatedData} TB</color> (Max Level)";
             }
-            else
+
+            if (upgradeButton != null && upgradeCostText != null)
             {
-                string actionText = state.level == 0 ? "Theorize" : "Expand";
-                upgradeCostText.text = $"{actionText} ({FormatNumber(requiredIridium)} Pure Iridium)";
-            }
-            
-            upgradeButton.interactable = hasEnoughData && hasEnoughIridium;
-            
-            upgradeButton.onClick.RemoveAllListeners();
-            upgradeButton.onClick.AddListener(() => 
-            {
-                if (DroneManager.Instance.TryUpgradeTheory(_selectedTheory.id)) 
+                if (state.accumulatedData > 0)
                 {
-                    UpdatePopupDetails(); 
+                    upgradeCostText.text = $"Convert to Iridium (+{totalConvertibleIridium} Pure Iridium)";
+                    upgradeButton.interactable = true;
+                    upgradeButton.onClick.RemoveAllListeners();
+                    upgradeButton.onClick.AddListener(() =>
+                    {
+                        ConvertTheoryDataToIridium(_selectedTheory);
+                    });
                 }
-            });
+                else
+                {
+                    upgradeCostText.text = "No data to convert";
+                    upgradeButton.interactable = false;
+                    upgradeButton.onClick.RemoveAllListeners();
+                }
+            }
+        }
+        else
+        {
+            int requiredData = _selectedTheory.GetDataRequiredForLevel(state.level);
+            BigDouble requiredIridium = _selectedTheory.GetIridiumCostForLevel(state.level);
+            bool hasEnoughData = state.accumulatedData >= requiredData;
+            bool hasEnoughIridium = GameManager.Instance.PureIridium >= requiredIridium;
+
+            if (dataProgressText)
+            {
+                string dataColor = hasEnoughData ? "#00FF00" : "#FFFFFF";
+                dataProgressText.text = $"Data needed: <color={dataColor}>{state.accumulatedData} / {requiredData}</color>";
+            }
+
+            if (upgradeButton != null && upgradeCostText != null)
+            {
+                if (!hasEnoughData)
+                {
+                    upgradeCostText.text = "Insufficient data";
+                }
+                else
+                {
+                    string actionText = state.level == 0 ? "Theorize" : "Expand";
+                    upgradeCostText.text = $"{actionText} ({FormatNumber(requiredIridium)} Pure Iridium)";
+                }
+                
+                upgradeButton.interactable = hasEnoughData && hasEnoughIridium;
+                
+                upgradeButton.onClick.RemoveAllListeners();
+                upgradeButton.onClick.AddListener(() => 
+                {
+                    if (DroneManager.Instance.TryUpgradeTheory(_selectedTheory.id)) 
+                    {
+                        UpdatePopupDetails(); 
+                    }
+                });
+            }
         }
 
         if (equipButton != null && equipButtonText != null)

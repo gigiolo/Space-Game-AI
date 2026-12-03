@@ -15,6 +15,8 @@ public class PlanetStatusPopup : MonoBehaviour
     public Button prevButton;
     public Button nextButton;
     public Image planetIcon;
+    [SerializeField] private Color unlockedPlanetIconColor = Color.white;
+    [SerializeField] private Color lockedPlanetIconColor = new Color(0.32f, 0.35f, 0.42f, 0.90f);
     public TextMeshProUGUI planetNameText;
     public TextMeshProUGUI descriptionText;
 
@@ -41,6 +43,9 @@ public class PlanetStatusPopup : MonoBehaviour
     // STATO INTERNO
     private bool _isOpenedByClick = false;
     private int _viewedPlanetIndex = 0;
+    private Vector2 _basePlanetIconSize;
+    private bool _hasCachedBaseIconSize = false;
+    private const float ReferencePlanetIconPixels = 512f;
 
     private void Start()
     {
@@ -59,11 +64,36 @@ public class PlanetStatusPopup : MonoBehaviour
             mainActionButton.onClick.AddListener(OnMainActionClicked);
         }
 
-        // --- NUOVO: Listener per il bottone del Reset Quantistico ---
+        // --- Prestigio Quantistico temporaneamente disattivato da design ---
         if (openQuantumResetButton != null)
         {
+            openQuantumResetButton.gameObject.SetActive(false);
             openQuantumResetButton.onClick.RemoveAllListeners();
-            openQuantumResetButton.onClick.AddListener(OnOpenQuantumResetClicked);
+        }
+
+        // Assicura testo percentuale/energia sulla barra di lancio
+        if (progressText == null && launchProgressBar != null)
+        {
+            progressText = launchProgressBar.GetComponentInChildren<TextMeshProUGUI>();
+            if (progressText == null)
+            {
+                GameObject labelObj = new GameObject("ProgressText", typeof(RectTransform), typeof(TextMeshProUGUI));
+                labelObj.transform.SetParent(launchProgressBar.transform, false);
+                RectTransform rt = labelObj.GetComponent<RectTransform>();
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.sizeDelta = Vector2.zero;
+                rt.anchoredPosition = Vector2.zero;
+                progressText = labelObj.GetComponent<TextMeshProUGUI>();
+                if (mainActionText != null && mainActionText.font != null)
+                {
+                    progressText.font = mainActionText.font;
+                }
+                progressText.fontSize = 20;
+                progressText.alignment = TextAlignmentOptions.Center;
+                progressText.color = Color.white;
+                progressText.raycastTarget = false;
+            }
         }
     }
 
@@ -86,21 +116,13 @@ public class PlanetStatusPopup : MonoBehaviour
     {
         if (PlanetManager.Instance == null) return;
 
-        bool isPrep = PlanetManager.Instance.isPreparingForLaunch;
-        bool isTravel = PlanetManager.Instance.isTraveling;
-        BigDouble currentProgress = PlanetManager.Instance.launchPreparationProgress;
-        BigDouble requiredEnergy = PlanetManager.Instance.GetLaunchEnergyRequirement();
-        
-        bool isFinished = !isPrep && !isTravel && currentProgress >= requiredEnergy && requiredEnergy > 0;
+        bool isWormholeActive = InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit;
+        bool isFinished = PlanetManager.Instance.IsPreparationComplete();
 
-        if (isFinished)
+        if (!isWormholeActive && isFinished)
         {
-            PlanetManager.Instance.StartInterplanetaryTravel();
             ClosePopup();
-        }
-        else if (!isPrep && !isTravel)
-        {
-            PlanetManager.Instance.StartLaunchPreparation();
+            PlanetManager.Instance.StartInterplanetaryTravel();
         }
     }
 
@@ -129,6 +151,11 @@ public class PlanetStatusPopup : MonoBehaviour
             {
                 if (UIManager.Instance != null) UIManager.Instance.CloseAllMenusExcept(contentPanel);
                 contentPanel.SetActive(true);
+
+                if (TutorialManager.Instance != null)
+                {
+                    TutorialManager.Instance.NotifyPlanetOpened();
+                }
 
                 if (PlanetManager.Instance != null)
                 {
@@ -163,16 +190,47 @@ public class PlanetStatusPopup : MonoBehaviour
         PlanetData viewedData = PlanetManager.Instance.planets[_viewedPlanetIndex];
         int actualCurrentPlanet = PlanetManager.Instance.currentPlanetIndex;
 
-        UpdateCarousel(viewedData);
+        UpdateCarousel(viewedData, actualCurrentPlanet);
         UpdateIntel(viewedData, actualCurrentPlanet);
         UpdateFleet(viewedData);
         UpdateActionZone(viewedData, actualCurrentPlanet);
     }
 
-    private void UpdateCarousel(PlanetData data)
+    private void UpdateCarousel(PlanetData data, int actualCurrentPlanet)
     {
         if (planetNameText) planetNameText.text = $"{data.planetName} ({_viewedPlanetIndex + 1}/{PlanetManager.Instance.planets.Count})";
-        if (planetIcon && data.planetIcon) planetIcon.sprite = data.planetIcon;
+
+        if (planetIcon)
+        {
+            if (!_hasCachedBaseIconSize)
+            {
+                _basePlanetIconSize = planetIcon.rectTransform.sizeDelta;
+                _hasCachedBaseIconSize = true;
+                planetIcon.raycastTarget = false;
+            }
+
+            planetIcon.preserveAspect = true;
+            if (data.planetIcon != null)
+            {
+                planetIcon.sprite = data.planetIcon;
+                planetIcon.enabled = true;
+
+                // Scala il RectTransform in modo che il disco centrale del pianeta mantenga
+                // dimensioni visive omogenee anche su sprite piu' grandi (es. pianeti con anelli).
+                float maxDim = Mathf.Max(data.planetIcon.rect.width, data.planetIcon.rect.height);
+                float scaleFactor = maxDim > 0f ? (maxDim / ReferencePlanetIconPixels) : 1f;
+                planetIcon.rectTransform.sizeDelta = _basePlanetIconSize * scaleFactor;
+
+                bool isLocked = _viewedPlanetIndex > actualCurrentPlanet + 1;
+                planetIcon.color = isLocked ? lockedPlanetIconColor : unlockedPlanetIconColor;
+            }
+            else
+            {
+                planetIcon.sprite = null;
+                planetIcon.enabled = false;
+                planetIcon.rectTransform.sizeDelta = _basePlanetIconSize;
+            }
+        }
 
         if (prevButton) prevButton.interactable = _viewedPlanetIndex > 0;
         if (nextButton) nextButton.interactable = _viewedPlanetIndex < PlanetManager.Instance.planets.Count - 1;
@@ -199,7 +257,7 @@ public class PlanetStatusPopup : MonoBehaviour
             }
             else
             {
-                BigDouble costToReach = PlanetManager.Instance.planets[_viewedPlanetIndex - 1].requiredPlanetValue;
+                BigDouble costToReach = PlanetManager.Instance.planets[_viewedPlanetIndex - 1].GetRequiredPlanetValue();
 
                 if (_viewedPlanetIndex <= actualCurrentPlanet)
                 {
@@ -208,11 +266,11 @@ public class PlanetStatusPopup : MonoBehaviour
                 else if (_viewedPlanetIndex == actualCurrentPlanet + 1)
                 {
                     BigDouble currentVal = PlanetManager.Instance.CalculatePlanetValue();
-                    planetValueText.text = $"Planet Value needed: {FormatNumber(currentVal)} / {FormatNumber(costToReach)}";
+                    planetValueText.text = $"Energy Production Value: {FormatNumber(currentVal)} / {FormatNumber(costToReach)}";
                 }
                 else
                 {
-                    planetValueText.text = $"Planet Value needed: {FormatNumber(costToReach)}";
+                    planetValueText.text = $"Energy Production Value: {FormatNumber(costToReach)}";
                 }
             }
         }
@@ -220,67 +278,46 @@ public class PlanetStatusPopup : MonoBehaviour
 
     private void UpdateFleet(PlanetData targetPlanetData)
     {
-        if (SpaceshipManager.Instance == null || SpaceshipManager.Instance.fleet.Count == 0) return;
-
-        SpaceshipItem bestShip = null;
-        BigDouble highestSpeed = 0;
-
-        foreach (var ship in SpaceshipManager.Instance.fleet)
-        {
-            if (ship.currentLevel > 0 && ship.GetCurrentSpeed() > highestSpeed)
-            {
-                highestSpeed = ship.GetCurrentSpeed();
-                bestShip = ship;
-            }
-        }
-
-        if (bestShip != null)
-        {
-            if (bestShipIcon && bestShip.info.icon) bestShipIcon.sprite = bestShip.info.icon;
-            if (fleetSpeedText) fleetSpeedText.text = $"Spaceship speed: {FormatNumber(highestSpeed)} Km/s";
-
-            if (fleetEtaText)
-            {
-                BigDouble dist = targetPlanetData.travelDistance;
-                double seconds = (dist / highestSpeed).ToDouble();
-                TimeSpan time = TimeSpan.FromSeconds(seconds);
-                fleetEtaText.text = $"Estimated time of arrival: {FormatTimeSpan(time)}";
-            }
-        }
-        else
-        {
-            if (fleetSpeedText) fleetSpeedText.text = "Spaceship speed: N/A";
-            if (fleetEtaText) fleetEtaText.text = "Estimated time of arrival: N/A";
-        }
+        // Flotta navi e tempi di viaggio rimossi: il trasferimento avviene tramite Wormhole istantaneo.
+        if (bestShipIcon != null) bestShipIcon.gameObject.SetActive(false);
+        if (fleetSpeedText != null) fleetSpeedText.gameObject.SetActive(false);
+        if (fleetEtaText != null) fleetEtaText.gameObject.SetActive(false);
     }
 
     private void UpdateActionZone(PlanetData data, int actualCurrentPlanet)
     {
         bool isNextPlanet = (_viewedPlanetIndex == actualCurrentPlanet + 1);
-        
-        bool isPrep = PlanetManager.Instance.isPreparingForLaunch;
-        bool isTravel = PlanetManager.Instance.isTraveling;
-        BigDouble currentProgress = PlanetManager.Instance.launchPreparationProgress;
-        BigDouble requiredEnergy = PlanetManager.Instance.GetLaunchEnergyRequirement();
-        
-        bool isFinished = !isPrep && !isTravel && currentProgress >= requiredEnergy && requiredEnergy > 0;
+        bool isWormholeActive = InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit;
+        bool isFinished = PlanetManager.Instance.IsPreparationComplete();
+
+        BigDouble currentVal = PlanetManager.Instance.CalculatePlanetValue();
+        BigDouble costToLaunch = (actualCurrentPlanet < PlanetManager.Instance.planets.Count)
+            ? PlanetManager.Instance.planets[actualCurrentPlanet].GetRequiredPlanetValue()
+            : 0;
 
         if (mainActionButton) mainActionButton.gameObject.SetActive(true);
 
         if (launchProgressBar != null)
         {
-            bool showBar = isNextPlanet && (isPrep || isFinished);
+            bool showBar = isNextPlanet && costToLaunch > 0;
             launchProgressBar.gameObject.SetActive(showBar);
-            
-            if (showBar && requiredEnergy > 0)
+
+            if (showBar)
             {
-                float progress = (float)(currentProgress / requiredEnergy).ToDouble();
-                launchProgressBar.value = Mathf.Clamp01(progress);
-                
-                if (progressText != null) 
+                double ratio = (currentVal / costToLaunch).ToDouble();
+                float progress = Mathf.Clamp01((float)ratio);
+                launchProgressBar.value = progress;
+
+                if (progressText != null)
                 {
-                    if (isFinished) progressText.text = "100%";
-                    else progressText.text = $"{progress * 100:F0}%";
+                    if (isFinished)
+                    {
+                        progressText.text = "100% WORMHOLE READY";
+                    }
+                    else
+                    {
+                        progressText.text = $"{progress * 100f:F0}% ({FormatNumber(currentVal)} / {FormatNumber(costToLaunch)})";
+                    }
                 }
             }
         }
@@ -307,41 +344,23 @@ public class PlanetStatusPopup : MonoBehaviour
             }
             else if (isNextPlanet)
             {
-                if (isTravel)
+                if (isWormholeActive)
                 {
                     mainActionButton.interactable = false;
-                    mainActionText.text = "In Travel...";
-                    mainActionText.color = Color.yellow;
+                    mainActionText.text = "Wormhole Active...";
+                    mainActionText.color = Color.cyan;
                 }
                 else if (isFinished)
                 {
                     mainActionButton.interactable = true;
-                    mainActionText.text = "Launch Spaceship";
+                    mainActionText.text = "Attiva Wormhole";
                     mainActionText.color = Color.white;
-                }
-                else if (isPrep)
-                {
-                    mainActionButton.interactable = false; 
-                    mainActionText.text = "<Fueling>...";
-                    mainActionText.color = Color.yellow;
                 }
                 else
                 {
-                    BigDouble costToLaunch = PlanetManager.Instance.planets[actualCurrentPlanet].requiredPlanetValue;
-                    bool canAfford = PlanetManager.Instance.CalculatePlanetValue() >= costToLaunch;
-                    
-                    mainActionButton.interactable = canAfford;
-                    
-                    if (canAfford)
-                    {
-                        mainActionText.text = "Plan Mission";
-                        mainActionText.color = Color.white;
-                    }
-                    else
-                    {
-                        mainActionText.text = "Insufficient Value";
-                        mainActionText.color = Color.gray;
-                    }
+                    mainActionButton.interactable = false;
+                    mainActionText.text = "Insufficient Energy Value";
+                    mainActionText.color = Color.gray;
                 }
             }
         }

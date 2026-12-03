@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Chronometric Vacuum Capacitor Tank -->
+  <rect x="68" y="44" width="120" height="168" rx="20" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5"/>
+  <!-- Capacitor Parallel Electrodes -->
+  <line x1="96" y1="68" x2="96" y2="188" stroke="#00E5FF" stroke-width="5" stroke-linecap="round"/>
+  <line x1="160" y1="68" x2="160" y2="188" stroke="#00E5FF" stroke-width="5" stroke-linecap="round"/>
+  <!-- Stored Stasis Field Spark -->
+  <circle cx="128" cy="128" r="22" fill="#131B2E" stroke="#FFB300" stroke-width="3"/>
+  <polygon points="128,114 132,124 142,128 132,132 128,142 124,132 114,128 124,124" fill="#FFFFFF"/>
+  <circle cx="128" cy="30" r="4.5" fill="#FFB300"/>
+  <circle cx="128" cy="226" r="4.5" fill="#FFB300"/>
+</svg>

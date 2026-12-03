@@ -51,25 +51,40 @@ public class LaunchSequenceController : MonoBehaviour
     {
         if (statusPopup != null) statusPopup.ClosePopup();
 
-        // Forza lo stato di blocco prima di iniziare qualunque logica
-        PlanetOrbitCamera.IsInputBlocked = true;
-
-        Vector3 launchPos = GetLaunchPosition();
-
-        if (orbitCamera != null)
+        // Se la telecamera si trova ancora nella Mappa Olografica 3D, attende prima il rientro cinematografico al pianeta
+        if (orbitCamera != null && (orbitCamera.IsInHoloMapMode || orbitCamera.IsTransitioningHoloMap))
         {
+            orbitCamera.StartTransitionFromHoloMap(restoreMainHUD: false, () =>
+            {
+                ExecuteLaunchSequence();
+            });
+            return;
+        }
+
+        ExecuteLaunchSequence();
+    }
+
+    private void ExecuteLaunchSequence()
+    {
+        Vector3 launchPos = GetLaunchPosition();
+        bool transitControlsCamera = InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit;
+
+        if (orbitCamera != null && !transitControlsCamera)
+        {
+            PlanetOrbitCamera.IsInputBlocked = true;
             orbitCamera.AnimateToLookAt(launchPos, viewAngleOffset, cameraRotationDuration, () => 
             {
                 SpawnSpaceship(launchPos);
-                // Sblocca solo alla fine dell'animazione
                 PlanetOrbitCamera.IsInputBlocked = false;
             });
         }
         else
         {
-            // Se non c'è camera, eseguiamo subito e sblocchiamo
             SpawnSpaceship(launchPos);
-            PlanetOrbitCamera.IsInputBlocked = false;
+            if (!transitControlsCamera)
+            {
+                PlanetOrbitCamera.IsInputBlocked = false;
+            }
         }
     }
 

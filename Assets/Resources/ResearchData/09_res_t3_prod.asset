@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 09_res_t3_prod
   title: Reattori a Materia Oscura
-  description: Aumenta la produzione globale (+100% per livello).
-  icon: {fileID: 0}
+  description: Aumenta la produzione globale del +100%
+  icon: {fileID: 21300000, guid: ea9804ac7ffd4ebe08e7ba503af94dbf, type: 3}
   costType: 0
   tier: 3
   type: 1

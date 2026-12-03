@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Black materia
-  m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+  m_Shader: {fileID: 4800000, guid: 8d316448c8454ea5ae7fb3f4449cbd81, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -26,11 +26,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 013a9f9810754ee2ab27bb4fadaf201b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 133954dd399841a481f8434813270b2f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:
@@ -50,15 +50,19 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 013a9f9810754ee2ab27bb4fadaf201b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 4ae61de8353b4addaed1eca3549dc165, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 4ae61de8353b4addaed1eca3549dc165, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 4ae61de8353b4addaed1eca3549dc165, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
@@ -88,25 +92,38 @@ Material:
     - _AlphaToMask: 0
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1
+    - _BumpScale: 0.35
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 1
     - _Cutoff: 0.5
+    - _DeepSpaceAmbient: 0.02
     - _DetailAlbedoMapScale: 1
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
+    - _EdgeMaskContrast: 1.5
+    - _EdgeMaskIntensity: 0
+    - _EdgeMaskRimBoost: 0.5
     - _EnvironmentReflections: 1
+    - _FadeAlpha: 1
+    - _FadeGlowIntensity: 0
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
-    - _Metallic: 0
+    - _HologramBlend: 0
+    - _Metallic: 0.302
+    - _NightRimFloor: 0.45
+    - _NightRimIntensity: 0.45
+    - _NightRimPower: 3.5
     - _OcclusionStrength: 1
     - _Parallax: 0.005
+    - _PlanetBounceIntensity: 0.18
     - _QueueOffset: 0
     - _ReceiveShadows: 1
-    - _Smoothness: 0.5
+    - _RimIntensity: 0.18
+    - _RimPower: 5.5
+    - _Smoothness: 0.22
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1
@@ -116,10 +133,17 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0, g: 0, b: 0, a: 1}
-    - _Color: {r: 0, g: 0, b: 0, a: 1}
+    - _BaseColor: {r: 0.65, g: 0.65, b: 0.65, a: 1}
+    - _Color: {r: 0.65, g: 0.65, b: 0.65, a: 1}
+    - _EdgeMaskColor: {r: 0.55, g: 0.8, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+    - _FadeGlowColor: {r: 0, g: 0.85, b: 1, a: 1}
+    - _HologramColor: {r: 0, g: 0.85, b: 1, a: 1}
+    - _NightRimColor: {r: 0.35, g: 0.65, b: 1, a: 1}
+    - _PlanetBounceColor: {r: 0.35, g: 0.28, b: 0.22, a: 1}
+    - _PlanetDirection: {r: 0, g: -1, b: 0, a: 0}
+    - _RimColor: {r: 0.75, g: 0.78, b: 0.82, a: 1}
+    - _SpecColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &6839208796664506115

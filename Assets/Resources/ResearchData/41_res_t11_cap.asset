@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 41_res_t11_cap
   title: Dominio del Multiverso
   description: Aumenta il limite di Emitter (+125 per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: e96a7aeaa8cd0c8d07683f5a7f607b9e, type: 3}
   costType: 0
   tier: 11
   type: 0

@@ -66,7 +66,6 @@ public class LaunchSiteVisuals : MonoBehaviour
 
         if (PlanetManager.Instance != null)
         {
-            PlanetManager.Instance.OnLaunchPrepStarted += OnPrepStarted;
             PlanetManager.Instance.OnTravelStarted += OnTravelStarted;
         }
 
@@ -94,7 +93,6 @@ public class LaunchSiteVisuals : MonoBehaviour
     {
         if (PlanetManager.Instance != null)
         {
-            PlanetManager.Instance.OnLaunchPrepStarted -= OnPrepStarted;
             PlanetManager.Instance.OnTravelStarted -= OnTravelStarted;
         }
     }

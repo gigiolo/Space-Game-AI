@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 11_res_t3_off
   title: Celle Criogeniche
   description: Aumenta il tempo di accumulo offline (+30 min per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 636e352891b0ce5f3e04a6290879c613, type: 3}
   costType: 0
   tier: 3
   type: 0

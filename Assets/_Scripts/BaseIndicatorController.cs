@@ -101,6 +101,13 @@ public class BaseIndicatorController : MonoBehaviour
     {
         if (GameManager.Instance == null || _visuals == null || _cam == null) return;
 
+        // Durante il trasferimento orbitale tra pianeti, l'indicatore a schermo della base di superficie viene nascosto
+        if (InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit)
+        {
+            SetAlpha(0f);
+            return;
+        }
+
         if (connectorLine) {
             connectorLine.startWidth = lineWidth;
             connectorLine.endWidth = lineWidth;

@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 03_res_t1_click
   title: Sovraccarico Manuale
-  description: Potenzia l'Energy Button fino a 10x (+0.5x per livello).
-  icon: {fileID: 0}
+  description: Incrementa il valore massimo dell'impulso gravitazione di +0.5 volte
+  icon: {fileID: 21300000, guid: 6861ef9ddb7ab5e0ccd06b6b9aa83819, type: 3}
   costType: 0
   tier: 1
   type: 0

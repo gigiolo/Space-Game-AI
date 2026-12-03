@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 17_res_t5_cap
   title: Megastrutture
   description: Aumenta il limite di Emitter (+25 per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: eb79a63d62d9b2ceb2d6c424a5a20fac, type: 3}
   costType: 0
   tier: 5
   type: 0

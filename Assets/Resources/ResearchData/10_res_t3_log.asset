@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 10_res_t3_log
   title: Logistica a Wormhole
   description: "Aumenta la capacit\xE0 logistica (+200% per livello)."
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 7d882d00a299d9e541d285272badccff, type: 3}
   costType: 0
   tier: 3
   type: 1

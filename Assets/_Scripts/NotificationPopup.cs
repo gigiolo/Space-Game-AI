@@ -10,8 +10,28 @@ public class NotificationPopup : MonoBehaviour
     public TextMeshProUGUI descriptionText;
     public Image rewardIcon;
     public Button claimButton;
+    public TextMeshProUGUI actionButtonText;
+    public Button closeButton;
 
     private NotificationData _currentData;
+    public NotificationData CurrentData => _currentData;
+    public bool IsOpen => panel != null && panel.activeSelf;
+
+    private void Awake()
+    {
+        if (closeButton == null && panel != null)
+        {
+            Transform found = panel.transform.Find("BTN_Close");
+            if (found == null) found = panel.transform.Find("Visuals/Header/BTN_Close");
+            if (found != null) closeButton = found.GetComponent<Button>();
+        }
+
+        if (closeButton != null)
+        {
+            closeButton.onClick.RemoveListener(Close);
+            closeButton.onClick.AddListener(Close);
+        }
+    }
 
     public void Show(NotificationData data)
     {
@@ -20,7 +40,26 @@ public class NotificationPopup : MonoBehaviour
         // Imposta testi e grafica
         if (titleText) titleText.text = data.title;
         if (descriptionText) descriptionText.text = data.description;
-        if (rewardIcon && data.icon) rewardIcon.sprite = data.icon;
+        if (rewardIcon)
+        {
+            Sprite popupIcon = data.icon;
+            if (popupIcon == null && NotificationManager.Instance != null)
+            {
+                popupIcon = NotificationManager.Instance.GetCategoryIcon(data.category);
+            }
+            if (popupIcon != null) rewardIcon.sprite = popupIcon;
+        }
+
+        // Setup testo del bottone d'azione
+        if (actionButtonText == null && claimButton != null)
+        {
+            actionButtonText = claimButton.GetComponentInChildren<TextMeshProUGUI>();
+        }
+
+        if (actionButtonText != null)
+        {
+            actionButtonText.text = !string.IsNullOrEmpty(data.buttonText) ? data.buttonText : "Claim";
+        }
 
         // Setup bottone recluta
         if (claimButton)
@@ -30,18 +69,32 @@ public class NotificationPopup : MonoBehaviour
         }
 
         // Apertura semplice e istantanea
-        panel.SetActive(true);
+        if (panel != null)
+        {
+            panel.SetActive(true);
+        }
     }
 
     void OnClaim()
     {
-        _currentData.onClaimAction?.Invoke();
         Close();
+        _currentData?.onClaimAction?.Invoke();
     }
 
     public void Close()
     {
-        // Chiusura semplice e istantanea
-        panel.SetActive(false);
+        // Chiusura con effetto o istantanea
+        if (panel != null)
+        {
+            UIPopupEffect effect = panel.GetComponent<UIPopupEffect>();
+            if (effect != null && effect.isActiveAndEnabled && !effect.IsClosing)
+            {
+                effect.Close();
+            }
+            else
+            {
+                panel.SetActive(false);
+            }
+        }
     }
 }

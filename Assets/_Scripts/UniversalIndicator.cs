@@ -44,20 +44,36 @@ public class UniversalIndicator : MonoBehaviour
 
     private void Awake()
     {
-        _cam = Camera.main;
-        
-        if (lineColorGradient.colorKeys.Length < 2)
+        EnsureInitialized();
+    }
+
+    private void Start()
+    {
+        EnsureInitialized();
+        SetVisualsActive(false);
+    }
+
+    private void EnsureInitialized()
+    {
+        if (_cam == null) _cam = Camera.main;
+
+        if (lineColorGradient == null)
+            lineColorGradient = new Gradient();
+
+        if (lineColorGradient.colorKeys == null || lineColorGradient.colorKeys.Length < 2)
         {
             lineColorGradient.SetKeys(
                 new GradientColorKey[] { new GradientColorKey(Color.yellow, 0f), new GradientColorKey(Color.red, 1f) },
                 new GradientAlphaKey[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) }
             );
         }
-        
-        _runtimeGradient = new Gradient();
+
+        if (_runtimeGradient == null)
+            _runtimeGradient = new Gradient();
+
         _runtimeGradient.mode = lineColorGradient.mode;
-        _cachedColorKeys = lineColorGradient.colorKeys;
-        _cachedAlphaKeys = lineColorGradient.alphaKeys;
+        _cachedColorKeys = lineColorGradient.colorKeys ?? new GradientColorKey[] { new GradientColorKey(Color.yellow, 0f), new GradientColorKey(Color.red, 1f) };
+        _cachedAlphaKeys = lineColorGradient.alphaKeys ?? new GradientAlphaKey[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) };
         _tempAlphaKeys = new GradientAlphaKey[_cachedAlphaKeys.Length];
 
         if (connectorLine)
@@ -66,14 +82,14 @@ public class UniversalIndicator : MonoBehaviour
             connectorLine.useWorldSpace = true;
             connectorLine.textureMode = LineTextureMode.Tile;
         }
-    }
 
-    private void Start()
-    {
-        if (UIManager.Instance != null) _canvas = UIManager.Instance.GetComponentInParent<Canvas>();
-        if (_canvas == null) _canvas = FindFirstObjectByType<Canvas>();
+        if (_canvas == null)
+        {
+            if (UIManager.Instance != null) _canvas = UIManager.Instance.GetComponentInParent<Canvas>();
+            if (_canvas == null) _canvas = FindFirstObjectByType<Canvas>();
+        }
 
-        if (uiLabelPrefab != null && _canvas != null)
+        if (_spawnedRect == null && uiLabelPrefab != null && _canvas != null)
         {
             GameObject newLabelObj = Instantiate(uiLabelPrefab, _canvas.transform);
             newLabelObj.transform.SetAsFirstSibling();
@@ -82,12 +98,11 @@ public class UniversalIndicator : MonoBehaviour
             newLabelObj.SetActive(false);
             if (_spawnedText) _spawnedText.alignment = TextAlignmentOptions.Right;
         }
-
-        SetVisualsActive(false);
     }
 
     public void Show(Transform target, string labelText)
     {
+        EnsureInitialized();
         _targetTransform = target;
         _isActive = true;
         SetVisualsActive(true);
@@ -208,8 +223,16 @@ public class UniversalIndicator : MonoBehaviour
         if (connectorLine) {
             connectorLine.enabled = active;
             if (active) {
-                _runtimeGradient.SetKeys(_cachedColorKeys, _cachedAlphaKeys);
-                connectorLine.colorGradient = _runtimeGradient;
+                if (_runtimeGradient == null || _cachedColorKeys == null || _cachedAlphaKeys == null)
+                {
+                    EnsureInitialized();
+                }
+
+                if (_runtimeGradient != null && _cachedColorKeys != null && _cachedAlphaKeys != null)
+                {
+                    _runtimeGradient.SetKeys(_cachedColorKeys, _cachedAlphaKeys);
+                    connectorLine.colorGradient = _runtimeGradient;
+                }
             }
         }
     }

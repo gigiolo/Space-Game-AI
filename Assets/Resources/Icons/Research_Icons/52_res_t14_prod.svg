@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Radiant Triangle with Infinity (Omega Ultimate) -->
+  <polygon points="128,32 224,196 32,196" fill="#0B132B" stroke="#00E5FF" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Golden Infinity Symbol Inside -->
+  <path d="M96 142 C80 142 68 130 68 116 C68 102 80 90 96 90 C116 90 140 142 160 142 C176 142 188 130 188 116 C188 102 176 90 160 90 C140 90 116 142 96 142 Z" stroke="#FFB300" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <!-- Apex Singularity Star -->
+  <polygon points="128,16 132,26 142,30 132,34 128,44 124,34 114,30 124,26" fill="#FFFFFF"/>
+  <circle cx="128" cy="116" r="6" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c4e12fa89b2447eb591a2de9401bf11, type: 3}
+  m_Name: ProbeEvent_SubspaceRadioRefraction
+  m_EditorClassIdentifier: Assembly-CSharp::ProbeFlightEventSO
+  eventId: event_radio_refraction
+  eventTitle: Rifrazione Radio Sub-Spaziale
+  logDescription: Una distorsione nello spettro elettromagnetico causata da micro-lenti gravitazionali ha amplificato i sensori radar ad apertura sintetica. La mappa topografica del settore ha acquisito un set completo di dati orografici anticipati.
+  durationMultiplier: 0.85
+  iridiumMultiplier: 1.1
+  bonusScanSteps: 1
+  probabilityWeight: 0.6
+  eventIcon: {fileID: 0}
+

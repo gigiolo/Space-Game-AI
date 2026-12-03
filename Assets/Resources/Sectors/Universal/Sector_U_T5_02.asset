@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f8e71c9bfa045f47aa4d25c2391e888, type: 3}
+  m_Name: Sector_U_T5_02
+  m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
+  id: Sector_U_T5_02
+  targetName: Relitto Antico Silente
+  description: 'Megastruttura pre-umana immobile alla deriva tra le stelle. Custodisce archivi scientifici di unificazione fisica.'
+  icon: {fileID: 21300000, guid: 6cf5e3482c087c64fa1cc818d31fd945, type: 3}
+  celestialType: 0
+  kinematicType: 3
+  heliocentricOrbitRelation: 0
+  isExternalOrbit: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 23
+  associatedPlanetIndex: -1
+  tierDistanceLevel: 5
+  distanceLightYears: 22.0
+  orbitAngleDegrees: 165
+  hasEllipticalOrbit: 0
+  overrideSemiMajorAxis: 0
+  overrideEccentricity: -1
+  overrideInclinationDegrees: -999
+  customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
+  fixedEnergyCost: 50000000000000
+  durationSeconds: 2100
+  requiredScans: 6
+  minDataDrops: 2
+  maxDataDrops: 4
+  theoryPool:
+  - theory: {fileID: 11400000, guid: b6a13dc34097a284c86df94eb8e46fb2, type: 2}
+    dropWeight: 50
+  - theory: {fileID: 11400000, guid: 872337693b1f32941af58a9f78df5323, type: 2}
+    dropWeight: 50
+  exclusiveTheoryReward: {fileID: 0}
+  potentialTheories: []
+  minIridiumPerScan: 650
+  maxIridiumPerScan: 1200
+  passiveIridiumPerHour: 600
+  minEnergyPerScan: 0
+  maxEnergyPerScan: 0
+  unlockedStoryChapter: {fileID: 0}
+  requiredColonizationProbes: 14
+  colonizationEnergyCost: 150000000000000
+  colonizationIridiumCost: 140
+  localEnergyPerSec: 1500000
+  autonomousOutpostRangeLightYears: 0.5
+  colonyShipmentIntervalMinutes: 10
+  colonyShipmentIridiumAmount: 140
+  timeDilationSimulatedHours: 4
+  opensWormholeOnDysonCompletion: 0

@@ -1,9 +1,11 @@
 // --- File: _Scripts\Managers\IAPManager.cs ---
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Purchasing;
-using System;
 
-public class IAPManager : MonoBehaviour, IStoreListener
+public class IAPManager : MonoBehaviour
 {
     public static IAPManager Instance { get; private set; }
 
@@ -17,9 +19,9 @@ public class IAPManager : MonoBehaviour, IStoreListener
     private const string PRODUCT_IRIDIUM_200 = "com.tuonome.spaceinc.iridium200";
     private const string PRODUCT_IRIDIUM_500 = "com.tuonome.spaceinc.iridium500";
 
-    // Variabili interne di Unity IAP
-    private IStoreController _storeController;
-    private IExtensionProvider _storeExtensionProvider;
+    // Controller di Unity IAP v5
+    private StoreController _storeController;
+    private bool _isInitialized;
 
     private void Awake()
     {
@@ -41,23 +43,59 @@ public class IAPManager : MonoBehaviour, IStoreListener
         }
     }
 
-    private void InitializePurchasing()
+    private void OnDestroy()
     {
-        if (IsInitialized()) return;
+        if (_storeController == null) return;
 
-        var builder = ConfigurationBuilder.Instance(StandardPurchasingModule.Instance());
+        _storeController.OnStoreDisconnected -= OnStoreDisconnected;
+        _storeController.OnProductsFetched -= OnProductsFetched;
+        _storeController.OnProductsFetchFailed -= OnProductsFetchFailed;
+        _storeController.OnPurchasePending -= OnPurchasePending;
+        _storeController.OnPurchaseConfirmed -= OnPurchaseConfirmed;
+        _storeController.OnPurchaseFailed -= OnPurchaseFailed;
+    }
 
+    private async void InitializePurchasing()
+    {
+        if (_storeController != null) return;
+
+        _storeController = UnityIAPServices.StoreController();
+
+        _storeController.OnStoreDisconnected += OnStoreDisconnected;
+        _storeController.OnProductsFetched += OnProductsFetched;
+        _storeController.OnProductsFetchFailed += OnProductsFetchFailed;
+        _storeController.OnPurchasePending += OnPurchasePending;
+        _storeController.OnPurchaseConfirmed += OnPurchaseConfirmed;
+        _storeController.OnPurchaseFailed += OnPurchaseFailed;
+
+        try
+        {
+            await _storeController.Connect();
+            FetchProducts();
+        }
+        catch (Exception ex)
+        {
+            _isInitialized = false;
+            if (debugMode) Debug.LogError($"[IAPManager] Errore durante la connessione allo store: {ex.Message}");
+        }
+    }
+
+    private void FetchProducts()
+    {
         // Registriamo i nostri 3 pacchetti come beni "Consumabili" (puoi comprarli infinite volte)
-        builder.AddProduct(PRODUCT_IRIDIUM_50, ProductType.Consumable);
-        builder.AddProduct(PRODUCT_IRIDIUM_200, ProductType.Consumable);
-        builder.AddProduct(PRODUCT_IRIDIUM_500, ProductType.Consumable);
+        var initialProductsToFetch = new List<ProductDefinition>
+        {
+            new(PRODUCT_IRIDIUM_50, ProductType.Consumable),
+            new(PRODUCT_IRIDIUM_200, ProductType.Consumable),
+            new(PRODUCT_IRIDIUM_500, ProductType.Consumable)
+        };
 
-        UnityPurchasing.Initialize(this, builder);
+        _storeController.FetchProducts(initialProductsToFetch);
     }
 
     private bool IsInitialized()
     {
-        return _storeController != null && _storeExtensionProvider != null;
+        return _storeController != null && _isInitialized;
     }
 
     // --- METODI PUBBLICI PER I BOTTONI DELLA UI ---
@@ -68,70 +106,104 @@ public class IAPManager : MonoBehaviour, IStoreListener
 
     private void BuyProduct(string productId)
     {
-        if (IsInitialized())
+        if (!IsInitialized())
         {
-            Product product = _storeController.products.WithID(productId);
+            if (debugMode) Debug.LogWarning("[IAPManager] Acquisti non inizializzati.");
+            return;
+        }
 
-            if (product != null && product.availableToPurchase)
-            {
-                if (debugMode) Debug.Log($"[IAPManager] Avvio acquisto per: {product.definition.id}");
-                _storeController.InitiatePurchase(product);
-            }
-            else
-            {
-                if (debugMode) Debug.LogWarning("[IAPManager] Prodotto non trovato o non disponibile.");
-            }
+        Product product = _storeController.GetProductById(productId);
+
+        if (product != null && product.availableToPurchase)
+        {
+            if (debugMode) Debug.Log($"[IAPManager] Avvio acquisto per: {product.definition.id}");
+            _storeController.PurchaseProduct(product);
         }
         else
         {
-            if (debugMode) Debug.LogWarning("[IAPManager] Acquisti non inizializzati.");
+            if (debugMode) Debug.LogWarning("[IAPManager] Prodotto non trovato o non disponibile.");
         }
     }
 
-    // --- CALLBACK DA UNITY IAP (IStoreListener) ---
+    // --- CALLBACK DA UNITY IAP v5 (StoreController) ---
 
-    public void OnInitialized(IStoreController controller, IExtensionProvider extensions)
+    private void OnStoreDisconnected(StoreConnectionFailureDescription description)
     {
-        if (debugMode) Debug.Log("[IAPManager] Unity IAP Inizializzato con successo.");
-        _storeController = controller;
-        _storeExtensionProvider = extensions;
+        _isInitialized = false;
+        if (debugMode) Debug.LogError($"[IAPManager] Connessione allo store persa o fallita: {description.message}");
     }
 
-    public void OnInitializeFailed(InitializationFailureReason error)
+    private void OnProductsFetched(List<Product> products)
     {
-        if (debugMode) Debug.LogError($"[IAPManager] Inizializzazione fallita. Errore: {error}");
+        _isInitialized = true;
+        if (debugMode) Debug.Log($"[IAPManager] Unity IAP inizializzato con successo. Prodotti caricati: {products.Count}.");
     }
 
-    public void OnInitializeFailed(InitializationFailureReason error, string message)
+    private void OnProductsFetchFailed(ProductFetchFailed failure)
     {
-        if (debugMode) Debug.LogError($"[IAPManager] Inizializzazione fallita. Errore: {error} - Msg: {message}");
+        _isInitialized = false;
+        if (debugMode) Debug.LogError($"[IAPManager] Recupero prodotti fallito ({failure.FailedFetchProducts.Count} prodotti). Motivo: {failure.FailureReason}");
     }
 
     // QUESTO È IL PUNTO CRITICO: Cosa succede quando l'acquisto va a buon fine
-    public PurchaseProcessingResult ProcessPurchase(PurchaseEventArgs args)
+    private void OnPurchasePending(PendingOrder order)
     {
-        string id = args.purchasedProduct.definition.id;
-        
-        if (string.Equals(id, PRODUCT_IRIDIUM_50, StringComparison.Ordinal))
+        Product product = GetFirstProductInOrder(order);
+        if (product == null)
         {
-            GiveReward(50);
-        }
-        else if (string.Equals(id, PRODUCT_IRIDIUM_200, StringComparison.Ordinal))
-        {
-            GiveReward(200);
-        }
-        else if (string.Equals(id, PRODUCT_IRIDIUM_500, StringComparison.Ordinal))
-        {
-            GiveReward(500);
-        }
-        else
-        {
-            if (debugMode) Debug.LogWarning($"[IAPManager] Prodotto sconosciuto acquistato: {id}");
+            if (debugMode) Debug.LogWarning("[IAPManager] Prodotto non trovato nell'ordine pendente.");
+            return;
         }
 
-        // Restituisce "Complete" per dire allo store (Google/Apple) che abbiamo consegnato la merce
-        return PurchaseProcessingResult.Complete;
+        int rewardAmount = GetRewardAmount(product.definition.id);
+        if (rewardAmount > 0)
+        {
+            GiveReward(rewardAmount);
+        }
+        else if (debugMode)
+        {
+            Debug.LogWarning($"[IAPManager] Prodotto sconosciuto acquistato: {product.definition.id}");
+        }
+
+        // Conferma l'acquisto per dire allo store (Google/Apple) che abbiamo consegnato la merce
+        _storeController.ConfirmPurchase(order);
     }
+
+    private void OnPurchaseConfirmed(Order order)
+    {
+        Product product = GetFirstProductInOrder(order);
+        string productId = product != null ? product.definition.id : "sconosciuto";
+
+        switch (order)
+        {
+            case ConfirmedOrder:
+                if (debugMode) Debug.Log($"[IAPManager] Acquisto confermato per: {productId}");
+                break;
+            case FailedOrder failedOrder:
+                if (debugMode) Debug.LogError($"[IAPManager] Conferma acquisto fallita per {productId}. Motivo: {failedOrder.FailureReason} - Dettagli: {failedOrder.Details}");
+                break;
+        }
+    }
+
+    private void OnPurchaseFailed(FailedOrder order)
+    {
+        Product product = GetFirstProductInOrder(order);
+        string productId = product != null ? product.definition.id : "sconosciuto";
+        if (debugMode) Debug.LogError($"[IAPManager] Acquisto fallito per {productId}. Motivo: {order.FailureReason} - Dettagli: {order.Details}");
+    }
+
+    private static Product GetFirstProductInOrder(Order order)
+    {
+        return order?.CartOrdered?.Items()?.FirstOrDefault()?.Product;
+    }
+
+    private static int GetRewardAmount(string productId) => productId switch
+    {
+        PRODUCT_IRIDIUM_50 => 50,
+        PRODUCT_IRIDIUM_200 => 200,
+        PRODUCT_IRIDIUM_500 => 500,
+        _ => 0
+    };
 
     private void GiveReward(int amount)
     {
@@ -139,17 +211,12 @@ public class IAPManager : MonoBehaviour, IStoreListener
         {
             GameManager.Instance.AddPureIridium(amount);
             if (debugMode) Debug.Log($"[IAPManager] Transazione completata! Aggiunti {amount} Iridio Puro.");
-            
+
             // Opzionale: Mostra un messaggio nel terminale se esiste
             if (ShipTerminalController.Instance != null)
             {
                 ShipTerminalController.Instance.ShowSystemMessage($"ACQUISTO COMPLETATO. +{amount} IRIDIO PURO ESTRATTO.");
             }
         }
-    }
-
-    public void OnPurchaseFailed(Product product, PurchaseFailureReason failureReason)
-    {
-        if (debugMode) Debug.LogError($"[IAPManager] Acquisto fallito per {product.definition.id}. Motivo: {failureReason}");
     }
 }

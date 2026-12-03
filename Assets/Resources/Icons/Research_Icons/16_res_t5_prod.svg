@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- ZPE Vacuum Plates (Casimir Effect) -->
+  <rect x="36" y="60" width="24" height="136" rx="4" fill="#131B2E" stroke="#FFFFFF" stroke-width="4"/>
+  <rect x="196" y="60" width="24" height="136" rx="4" fill="#131B2E" stroke="#FFFFFF" stroke-width="4"/>
+  <!-- Zero-Point Fluctuation Waves -->
+  <path d="M60 128 Q 94 92 128 128 T 196 128" stroke="#00E5FF" stroke-width="4" fill="none"/>
+  <path d="M60 128 Q 94 164 128 128 T 196 128" stroke="#00E5FF" stroke-width="4" fill="none"/>
+  <!-- Energy Extraction Singularity Burst -->
+  <circle cx="128" cy="128" r="22" fill="#0B132B" stroke="#FFB300" stroke-width="3.5"/>
+  <polygon points="128,112 133,123 144,128 133,133 128,144 123,133 112,128 123,123" fill="#FFFFFF"/>
+  <line x1="128" y1="40" x2="128" y2="98" stroke="#00E5FF" stroke-width="2.5" stroke-dasharray="4 4"/>
+  <line x1="128" y1="158" x2="128" y2="216" stroke="#00E5FF" stroke-width="2.5" stroke-dasharray="4 4"/>
+</svg>

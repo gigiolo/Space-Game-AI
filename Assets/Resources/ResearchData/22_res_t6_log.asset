@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 22_res_t6_log
   title: Fasce di Trasporto
   description: "Aumenta la capacit\xE0 logistica (+800% per livello)."
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 976f933af218da8e67da4a80bdee0d61, type: 3}
   costType: 0
   tier: 6
   type: 1

@@ -12,22 +12,59 @@ public class ColorInvertEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
     [Header("Impostazioni Animazione")]
     public float duration = 0.1f;
 
-    private Color _colorColored; 
-    private Color _colorDark;    
+    private Color _colorColored = Color.cyan; 
+    private Color _colorDark = Color.black;    
 
     private Coroutine _currentRoutine;
-    
-    // --- NUOVE VARIABILI ---
     private AttentionPulseEffect _pulseEffect; 
     private bool _isPressed = false; 
+    private bool _isInitialized = false;
+
+    private void Awake()
+    {
+        EnsureInitialized();
+    }
 
     private void Start()
     {
+        EnsureInitialized();
+    }
+
+    public void EnsureInitialized()
+    {
+        if (_isInitialized) return;
+
         if (backgroundFill == null) 
             backgroundFill = transform.Find("Background")?.GetComponent<Image>();
         
         if (iconGraphic == null) 
             iconGraphic = transform.Find("Icon_Img")?.GetComponent<Image>();
+
+        if (backgroundFill == null || iconGraphic == null)
+        {
+            if (backgroundFill == null)
+            {
+                foreach (var img in GetComponentsInChildren<Image>())
+                {
+                    if (img.gameObject.name.ToLower().Contains("background") || img.gameObject.name.ToLower().Contains("bg"))
+                    {
+                        backgroundFill = img;
+                        break;
+                    }
+                }
+            }
+            if (iconGraphic == null)
+            {
+                foreach (var img in GetComponentsInChildren<Image>())
+                {
+                    if (img != backgroundFill && img.gameObject != gameObject)
+                    {
+                        iconGraphic = img;
+                        break;
+                    }
+                }
+            }
+        }
 
         if (backgroundFill == null || iconGraphic == null)
         {
@@ -37,14 +74,27 @@ public class ColorInvertEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
         }
 
         _colorColored = iconGraphic.color;
-        _colorDark = backgroundFill.color;
+
+        // Se lo sfondo ha alpha quasi zero o non impostato, forziamo il nero puro (0,0,0,1)
+        if (backgroundFill.color.a < 0.1f)
+        {
+            _colorDark = Color.black;
+            backgroundFill.color = Color.black;
+        }
+        else
+        {
+            _colorDark = backgroundFill.color;
+            _colorDark.a = 1f; // Non permettere mai alpha trasparente per il fondo scuro
+        }
 
         // Cerca lo script AttentionPulseEffect sullo stesso bottone
         _pulseEffect = GetComponent<AttentionPulseEffect>();
+        _isInitialized = true;
     }
 
     public void OnPointerDown(PointerEventData eventData)
     {
+        EnsureInitialized();
         _isPressed = true;
         
         // 1. Diciamo all'animazione di pulsazione di bloccarsi e resettare i colori
@@ -95,6 +145,8 @@ public class ColorInvertEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
         backgroundFill.color = targetBgColor;
         iconGraphic.color = targetIconColor;
 
+        _currentRoutine = null;
+
         // Se abbiamo finito di ripristinare il bottone, lasciamo che la pulsazione riprenda
         if (isRestoring && _pulseEffect != null)
         {
@@ -104,7 +156,18 @@ public class ColorInvertEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
     
     public void RefreshBaseColors()
     {
-        if (backgroundFill != null) _colorDark = backgroundFill.color;
+        if (backgroundFill != null)
+        {
+            if (backgroundFill.color.a < 0.1f)
+            {
+                _colorDark = Color.black;
+            }
+            else
+            {
+                _colorDark = backgroundFill.color;
+                _colorDark.a = 1f;
+            }
+        }
         if (iconGraphic != null) _colorColored = iconGraphic.color;
     }
 
@@ -113,8 +176,13 @@ public class ColorInvertEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
     private void OnDisable()
     {
         _isPressed = false;
-        if (_currentRoutine != null) StopCoroutine(_currentRoutine);
+        if (_currentRoutine != null)
+        {
+            StopCoroutine(_currentRoutine);
+            _currentRoutine = null;
+        }
         
+        _colorDark.a = 1f;
         if (backgroundFill != null) backgroundFill.color = _colorDark;
         if (iconGraphic != null) iconGraphic.color = _colorColored;
         

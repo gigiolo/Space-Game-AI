@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Absolute Zero Chrono-Snowflake -->
+  <!-- 6-Axis Main Spines -->
+  <line x1="128" y1="36" x2="128" y2="220" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="48" y1="82" x2="208" y2="174" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="48" y1="174" x2="208" y2="82" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Crystal Branches -->
+  <path d="M112 56 L128 72 L144 56" stroke="#00E5FF" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M112 200 L128 184 L144 200" stroke="#00E5FF" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M62 102 L78 100 L76 118" stroke="#00E5FF" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M194 154 L178 156 L180 138" stroke="#00E5FF" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M62 154 L78 156 L76 138" stroke="#00E5FF" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M194 102 L178 100 L180 118" stroke="#00E5FF" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <!-- Central Frozen Time Core -->
+  <polygon points="128,112 142,128 128,144 114,128" fill="#131B2E" stroke="#FFB300" stroke-width="3.5"/>
+  <circle cx="128" cy="128" r="4" fill="#FFFFFF"/>
+</svg>

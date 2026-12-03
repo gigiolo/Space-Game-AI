@@ -1,0 +1,210 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- ORBITAL PROBE DOCK ICON (AETHERIS SCI-FI HUD STYLE) -->
+  <defs>
+    <!-- Dock Station Superstructure Hull Gradient -->
+    <linearGradient id="dockHullGrad" x1="128" y1="20" x2="128" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#24385E"/>
+      <stop offset="35%" stop-color="#141E34"/>
+      <stop offset="70%" stop-color="#0E162A"/>
+      <stop offset="100%" stop-color="#060A14"/>
+    </linearGradient>
+
+    <!-- Probe Body Cyber Hull Gradient -->
+    <linearGradient id="probeHullGrad" x1="128" y1="80" x2="128" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2A406C"/>
+      <stop offset="40%" stop-color="#162444"/>
+      <stop offset="80%" stop-color="#0B1328"/>
+      <stop offset="100%" stop-color="#040816"/>
+    </linearGradient>
+
+    <!-- Blue Light Energy Conduit Gradient -->
+    <linearGradient id="blueConduitGrad" x1="128" y1="30" x2="128" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00D4FF"/>
+      <stop offset="25%" stop-color="#0055FF"/>
+      <stop offset="50%" stop-color="#00E5FF"/>
+      <stop offset="75%" stop-color="#0066FF"/>
+      <stop offset="100%" stop-color="#00D4FF"/>
+    </linearGradient>
+
+    <!-- Solar Panel Photovoltaic Gradient -->
+    <linearGradient id="solarPanelGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#132342"/>
+      <stop offset="50%" stop-color="#0B162C"/>
+      <stop offset="100%" stop-color="#050C1A"/>
+    </linearGradient>
+
+    <!-- Beacon & Sensor Bloom Gradient -->
+    <radialGradient id="beaconBloom" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="30%" stop-color="#00E5FF" stop-opacity="0.9"/>
+      <stop offset="65%" stop-color="#0055FF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#0055FF" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Holographic Docking Beam Cone Gradient -->
+    <linearGradient id="dockBeamCone" x1="128" y1="150" x2="128" y2="242" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.4"/>
+      <stop offset="50%" stop-color="#00E5FF" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0.02"/>
+    </linearGradient>
+  </defs>
+
+  <!-- ======================================================== -->
+  <!-- 1. AMBIENT TELEMETRY & DOCKING APPROACH CORRIDOR -->
+  <!-- ======================================================== -->
+  <!-- Circular Orbital Telemetry Guides -->
+  <circle cx="128" cy="130" r="98" stroke="#00E5FF" stroke-width="1" stroke-dasharray="4 8" opacity="0.3"/>
+  <circle cx="128" cy="130" r="90" stroke="#00E5FF" stroke-width="1" stroke-dasharray="2 6" opacity="0.35"/>
+
+  <!-- Holographic Approach / Launch Corridor -->
+  <polygon points="128,154 68,238 188,238" fill="url(#dockBeamCone)"/>
+  <line x1="128" y1="154" x2="68" y2="238" stroke="#00E5FF" stroke-width="1.8" stroke-dasharray="6 4" opacity="0.75"/>
+  <line x1="128" y1="154" x2="188" y2="238" stroke="#00E5FF" stroke-width="1.8" stroke-dasharray="6 4" opacity="0.75"/>
+  <line x1="82" y1="238" x2="174" y2="238" stroke="#00E5FF" stroke-width="2.5" stroke-linecap="round" opacity="0.85"/>
+
+  <!-- Approach Vector Chevrons -->
+  <path d="M 116 206 L 128 216 L 140 206" stroke="#00E5FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+  <path d="M 120 220 L 128 227 L 136 220" stroke="#00E5FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+
+  <!-- Corridor Marker Beacons -->
+  <circle cx="128" cy="238" r="3.5" fill="#00E5FF"/>
+  <circle cx="96" cy="238" r="2.2" fill="#00E5FF"/>
+  <circle cx="160" cy="238" r="2.2" fill="#00E5FF"/>
+
+  <!-- ======================================================== -->
+  <!-- 2. STATION SUPERSTRUCTURE CEILING (UPPER MOUNTING SPINE) -->
+  <!-- ======================================================== -->
+  <!-- Signature ProBuilder Scanalated Extension Rails (Top) -->
+  <line x1="58" y1="28" x2="198" y2="28" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.9"/>
+  <line x1="72" y1="22" x2="184" y2="22" stroke="#00E5FF" stroke-width="2" stroke-linecap="round"/>
+  <!-- Rail Brackets -->
+  <line x1="86" y1="20" x2="86" y2="36" stroke="#FFFFFF" stroke-width="2"/>
+  <line x1="128" y1="18" x2="128" y2="36" stroke="#FFFFFF" stroke-width="2"/>
+  <line x1="170" y1="20" x2="170" y2="36" stroke="#FFFFFF" stroke-width="2"/>
+
+  <!-- Main Docking Spine Crossbeam -->
+  <path d="M 52 36 L 204 36 L 216 52 L 188 64 L 68 64 L 40 52 Z" 
+        fill="url(#dockHullGrad)" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+
+  <!-- BlueLight Energy Conduit on Ceiling Beam -->
+  <line x1="72" y1="48" x2="108" y2="48" stroke="#0055FF" stroke-width="5" opacity="0.6"/>
+  <line x1="72" y1="48" x2="108" y2="48" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="72" y1="48" x2="108" y2="48" stroke="#FFFFFF" stroke-width="1.2"/>
+
+  <line x1="148" y1="48" x2="184" y2="48" stroke="#0055FF" stroke-width="5" opacity="0.6"/>
+  <line x1="148" y1="48" x2="184" y2="48" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="148" y1="48" x2="184" y2="48" stroke="#FFFFFF" stroke-width="1.2"/>
+
+  <!-- Central Fuel / Data Umbilical Docking Collar -->
+  <rect x="114" y="42" width="28" height="18" rx="3" fill="#0B132B" stroke="#00E5FF" stroke-width="2"/>
+  <circle cx="128" cy="51" r="3.5" fill="#FFB300"/>
+  <circle cx="128" cy="51" r="1.5" fill="#FFFFFF"/>
+
+  <!-- ======================================================== -->
+  <!-- 3. CANTILEVERED DOCKING ARMS / CRADLE GANTRY (LEFT & RIGHT) -->
+  <!-- ======================================================== -->
+  <!-- Left Robotic Docking Gantry Arm -->
+  <path d="M 68 64 L 44 88 L 44 148 L 72 186 L 88 186 L 70 154 L 70 94 L 84 64 Z" 
+        fill="url(#dockHullGrad)" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- Left Arm BlueLight Energy Conduit -->
+  <path d="M 56 86 L 56 148 L 76 178" stroke="#0055FF" stroke-width="6" opacity="0.6"/>
+  <path d="M 56 86 L 56 148 L 76 178" stroke="url(#blueConduitGrad)" stroke-width="3"/>
+  <path d="M 56 86 L 56 148 L 76 178" stroke="#FFFFFF" stroke-width="1.2"/>
+
+  <!-- Left Magnetic Clamp & Docking Pad -->
+  <rect x="76" y="130" width="18" height="24" rx="3" fill="#131B2E" stroke="#00E5FF" stroke-width="2"/>
+  <circle cx="85" cy="142" r="3" fill="#FFB300"/>
+  <line x1="94" y1="142" x2="108" y2="142" stroke="#00E5FF" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="94" y1="142" x2="108" y2="142" stroke="#FFFFFF" stroke-width="1" stroke-linecap="round"/>
+
+  <!-- Left Elbow Nav Beacon -->
+  <circle cx="44" cy="118" r="9" fill="url(#beaconBloom)"/>
+  <circle cx="44" cy="118" r="4" fill="#FFFFFF" stroke="#00E5FF" stroke-width="1.8"/>
+  <circle cx="44" cy="118" r="1.5" fill="#00E5FF"/>
+  <!-- Left Status LED at tip -->
+  <circle cx="72" cy="186" r="2.5" fill="#FFB300"/>
+
+  <!-- Right Robotic Docking Gantry Arm -->
+  <path d="M 188 64 L 212 88 L 212 148 L 184 186 L 168 186 L 186 154 L 186 94 L 172 64 Z" 
+        fill="url(#dockHullGrad)" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- Right Arm BlueLight Energy Conduit -->
+  <path d="M 200 86 L 200 148 L 180 178" stroke="#0055FF" stroke-width="6" opacity="0.6"/>
+  <path d="M 200 86 L 200 148 L 180 178" stroke="url(#blueConduitGrad)" stroke-width="3"/>
+  <path d="M 200 86 L 200 148 L 180 178" stroke="#FFFFFF" stroke-width="1.2"/>
+
+  <!-- Right Magnetic Clamp & Docking Pad -->
+  <rect x="162" y="130" width="18" height="24" rx="3" fill="#131B2E" stroke="#00E5FF" stroke-width="2"/>
+  <circle cx="171" cy="142" r="3" fill="#FFB300"/>
+  <line x1="162" y1="142" x2="148" y2="142" stroke="#00E5FF" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="162" y1="142" x2="148" y2="142" stroke="#FFFFFF" stroke-width="1" stroke-linecap="round"/>
+
+  <!-- Right Elbow Nav Beacon (Hero Lens Flare) -->
+  <circle cx="212" cy="118" r="12" fill="url(#beaconBloom)"/>
+  <circle cx="212" cy="118" r="5" fill="#FFFFFF" stroke="#00E5FF" stroke-width="2"/>
+  <circle cx="212" cy="118" r="2" fill="#00E5FF"/>
+  <line x1="198" y1="118" x2="226" y2="118" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="212" y1="104" x2="212" y2="132" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Right Status LED at tip -->
+  <circle cx="184" cy="186" r="2.5" fill="#FFB300"/>
+
+  <!-- ======================================================== -->
+  <!-- 4. CENTRAL DOCKED SPACE PROBE (SONDA SPAZIALE IN BAIA) -->
+  <!-- ======================================================== -->
+  <!-- Umbilical Tether Cable (Ceiling to Probe) -->
+  <line x1="128" y1="60" x2="128" y2="82" stroke="#00E5FF" stroke-width="2.5" stroke-dasharray="3 3"/>
+  <circle cx="128" cy="82" r="2.5" fill="#FFFFFF" stroke="#00E5FF" stroke-width="1.2"/>
+
+  <!-- High-Gain Antenna / Sensor Mast (Top of Probe) -->
+  <path d="M 114 74 C 114 64 142 64 142 74" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <line x1="128" y1="68" x2="128" y2="56" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="128" cy="55" r="3" fill="#00E5FF"/>
+
+  <!-- Left Solar Wing Panel -->
+  <g>
+    <line x1="108" y1="142" x2="94" y2="142" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+    <rect x="68" y="124" width="40" height="36" rx="3" fill="url(#solarPanelGrad)" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Cyan Photovoltaic Grid -->
+    <line x1="88" y1="125" x2="88" y2="159" stroke="#00E5FF" stroke-width="1.2"/>
+    <line x1="70" y1="136" x2="106" y2="136" stroke="#00E5FF" stroke-width="1.2"/>
+    <line x1="70" y1="148" x2="106" y2="148" stroke="#00E5FF" stroke-width="1.2"/>
+  </g>
+
+  <!-- Right Solar Wing Panel -->
+  <g>
+    <line x1="148" y1="142" x2="162" y2="142" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+    <rect x="148" y="124" width="40" height="36" rx="3" fill="url(#solarPanelGrad)" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Cyan Photovoltaic Grid -->
+    <line x1="168" y1="125" x2="168" y2="159" stroke="#00E5FF" stroke-width="1.2"/>
+    <line x1="150" y1="136" x2="186" y2="136" stroke="#00E5FF" stroke-width="1.2"/>
+    <line x1="150" y1="148" x2="186" y2="148" stroke="#00E5FF" stroke-width="1.2"/>
+  </g>
+
+  <!-- Probe Cyber Hull (Faceted Hexagonal Fuselage) -->
+  <polygon points="128,82 148,98 148,154 128,174 108,154 108,98" 
+           fill="url(#probeHullGrad)" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+
+  <!-- Structural Seams & Armor Paneling -->
+  <line x1="108" y1="114" x2="148" y2="114" stroke="#00E5FF" stroke-width="1.5" opacity="0.85"/>
+  <line x1="108" y1="136" x2="148" y2="136" stroke="#00E5FF" stroke-width="1.5" opacity="0.85"/>
+  <line x1="128" y1="84" x2="128" y2="114" stroke="#00E5FF" stroke-width="1.2" opacity="0.6"/>
+
+  <!-- Multi-Spectral Optical Sensor Lens (Central Hero Eye) -->
+  <circle cx="128" cy="125" r="15" fill="url(#beaconBloom)"/>
+  <circle cx="128" cy="125" r="8" fill="#0B132B" stroke="#00E5FF" stroke-width="2"/>
+  <circle cx="128" cy="125" r="4" fill="#00E5FF"/>
+  <circle cx="129.5" cy="123.5" r="1.5" fill="#FFFFFF"/>
+
+  <!-- Targeting Reticle Crosshair around Eye -->
+  <line x1="128" y1="107" x2="128" y2="113" stroke="#00E5FF" stroke-width="1.2"/>
+  <line x1="128" y1="137" x2="128" y2="143" stroke="#00E5FF" stroke-width="1.2"/>
+  <line x1="110" y1="125" x2="116" y2="125" stroke="#00E5FF" stroke-width="1.2"/>
+  <line x1="140" y1="125" x2="146" y2="125" stroke="#00E5FF" stroke-width="1.2"/>
+
+  <!-- Ion Propulsion Thruster Bell (Bottom) -->
+  <polygon points="122,174 134,174 130,184 126,184" fill="#131B2E" stroke="#00E5FF" stroke-width="1.5"/>
+  <!-- Ion Plasma Glow Plume -->
+  <polygon points="126,184 130,184 128,196" fill="#00E5FF" opacity="0.9"/>
+  <line x1="128" y1="184" x2="128" y2="198" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/>
+</svg>

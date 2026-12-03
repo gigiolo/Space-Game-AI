@@ -23,15 +23,53 @@ public class ResearchTierHeaderUI : MonoBehaviour
     // Salviamo l'indice del tier per quando facciamo il refresh
     public int TierIndex { get; private set; } 
 
+    private int _lastMissingUpgrades = -999;
+    private int _lastUnlockedState = -1; // -1: non init, 0: locked, 1: unlocked
+    private bool _isCustomHeader = false;
+
+    public void SetupCustom(string title, string status = "")
+    {
+        _isCustomHeader = true;
+        TierIndex = -1;
+        if (titleText != null)
+        {
+            titleText.text = title;
+            titleText.raycastTarget = false;
+        }
+        if (statusText != null)
+        {
+            statusText.text = status;
+            statusText.raycastTarget = false;
+        }
+        if (statusIcon != null)
+        {
+            statusIcon.gameObject.SetActive(false);
+        }
+        if (canvasGroup != null)
+        {
+            canvasGroup.alpha = 1f;
+        }
+        gameObject.SetActive(true);
+    }
+
     public void Setup(int tier)
     {
+        _isCustomHeader = false;
         TierIndex = tier;
-        if (titleText != null) titleText.text = $"Livello di conoscenza {tier}";
+        if (titleText != null) 
+        {
+            titleText.text = $"Livello di conoscenza {tier}";
+            titleText.raycastTarget = false;
+        }
+        if (statusText != null) statusText.raycastTarget = false;
+        if (statusIcon != null) statusIcon.raycastTarget = false;
+
         RefreshUI();
     }
 
     public void RefreshUI()
     {
+        if (_isCustomHeader) return;
         if (ResearchManager.Instance == null) return;
 
         // --- 1. LOGICA DI VISIBILITA' ---
@@ -50,38 +88,45 @@ public class ResearchTierHeaderUI : MonoBehaviour
 
         // --- 2. AGGIORNAMENTO TESTI, ICONE E COLORI ---
         bool isUnlocked = ResearchManager.Instance.IsTierUnlocked(TierIndex);
-        int missingUpgrades = ResearchManager.Instance.UpgradesNeededForTier(TierIndex);
+        int missingUpgrades = isUnlocked ? 0 : ResearchManager.Instance.UpgradesNeededForTier(TierIndex);
+        int currentState = isUnlocked ? 1 : 0;
 
-        if (isUnlocked)
+        if (currentState != _lastUnlockedState || missingUpgrades != _lastMissingUpgrades)
         {
-            // SBLOCCATO
-            if (statusText != null) statusText.text = ""; 
-            
-            if (statusIcon != null)
-            {
-                statusIcon.sprite = unlockedIcon;
-                statusIcon.color = unlockedColor; // Applica il colore per lo stato sbloccato
-                statusIcon.gameObject.SetActive(true); 
-            }
-        }
-        else
-        {
-            // BLOCCATO
-            if (statusText != null) statusText.text = $"<color=red>{missingUpgrades} upgrade necessari</color>";
-            
-            if (statusIcon != null)
-            {
-                statusIcon.sprite = lockedIcon;
-                statusIcon.color = lockedColor; // Applica il colore rosso (o quello scelto nell'Inspector)
-                statusIcon.gameObject.SetActive(true); 
-            }
-        }
+            _lastUnlockedState = currentState;
+            _lastMissingUpgrades = missingUpgrades;
 
-        // --- 3. EFFETTO VISIVO (SCURIMENTO) ---
-        // Scurisce l'header se è bloccato
-        if (canvasGroup != null)
-        {
-            canvasGroup.alpha = isUnlocked ? 1f : 0.6f;
+            if (isUnlocked)
+            {
+                // SBLOCCATO
+                if (statusText != null && statusText.text != "") statusText.text = ""; 
+                
+                if (statusIcon != null)
+                {
+                    if (statusIcon.sprite != unlockedIcon) statusIcon.sprite = unlockedIcon;
+                    if (statusIcon.color != unlockedColor) statusIcon.color = unlockedColor;
+                    if (!statusIcon.gameObject.activeSelf) statusIcon.gameObject.SetActive(true); 
+                }
+
+                if (canvasGroup != null && canvasGroup.alpha != 1f)
+                    canvasGroup.alpha = 1f;
+            }
+            else
+            {
+                // BLOCCATO
+                string missingStr = $"<color=red>{missingUpgrades} upgrade necessari</color>";
+                if (statusText != null && statusText.text != missingStr) statusText.text = missingStr;
+                
+                if (statusIcon != null)
+                {
+                    if (statusIcon.sprite != lockedIcon) statusIcon.sprite = lockedIcon;
+                    if (statusIcon.color != lockedColor) statusIcon.color = lockedColor;
+                    if (!statusIcon.gameObject.activeSelf) statusIcon.gameObject.SetActive(true); 
+                }
+
+                if (canvasGroup != null && canvasGroup.alpha != 0.6f)
+                    canvasGroup.alpha = 0.6f;
+            }
         }
     }
 }

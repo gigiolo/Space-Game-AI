@@ -74,6 +74,11 @@ public class InfoPopupManager : MonoBehaviour
         popupPanel.transform.SetAsLastSibling();
         
         popupPanel.SetActive(true);
+
+        if (TutorialManager.Instance != null)
+        {
+            TutorialManager.Instance.NotifyInfoButtonUsed();
+        }
     }
 
     public void ClosePopup()

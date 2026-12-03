@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 05_res_t2_prod
   title: Processori Quantici
-  description: Aumenta la produzione globale (+50% per livello).
-  icon: {fileID: 0}
+  description: Aumenta la produzione di energia del +50%
+  icon: {fileID: 21300000, guid: 5eb874e20efe31ae502996942503a95b, type: 3}
   costType: 0
   tier: 2
   type: 1

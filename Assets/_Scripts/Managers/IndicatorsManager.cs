@@ -16,6 +16,9 @@ public class IndicatorsManager : MonoBehaviour
     // Cache per evitare ricerche continue e gestire il timer
     private Transform _currentSpaceship;
     private float _shipIndicatorTimer = 0f;
+    private LaunchSiteVisuals _cachedLaunchSite;
+    private float _launchSiteLookupCooldown = 0f;
+    private float _shipLookupCooldown = 0f;
     
     // Per il Launch Site usiamo un "Dummy"
     private GameObject _launchSiteDummy;
@@ -37,7 +40,17 @@ public class IndicatorsManager : MonoBehaviour
             return;
         }
 
-        var visualScript = FindFirstObjectByType<LaunchSiteVisuals>();
+        if (_cachedLaunchSite == null)
+        {
+            _launchSiteLookupCooldown -= Time.deltaTime;
+            if (_launchSiteLookupCooldown <= 0f)
+            {
+                _launchSiteLookupCooldown = 0.5f;
+                _cachedLaunchSite = FindFirstObjectByType<LaunchSiteVisuals>();
+            }
+        }
+
+        var visualScript = _cachedLaunchSite;
 
         // Check Validità
         if (visualScript == null || visualScript.GetCurrentWorldPosition() == Vector3.zero)
@@ -67,6 +80,10 @@ public class IndicatorsManager : MonoBehaviour
         // --- FASE A: Cerca una nuova nave se non ne stiamo tracciando una ---
         if (_currentSpaceship == null)
         {
+            _shipLookupCooldown -= Time.deltaTime;
+            if (_shipLookupCooldown > 0f) return;
+            _shipLookupCooldown = 0.35f;
+
             // 1. Cerca Nave in Atterraggio
             var landingShip = FindFirstObjectByType<SpaceshipLanding>();
             if (landingShip != null)

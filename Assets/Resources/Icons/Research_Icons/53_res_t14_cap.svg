@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Absolute Event Horizon -->
+  <!-- Outer Cosmic Glow -->
+  <circle cx="128" cy="128" r="94" stroke="#00E5FF" stroke-width="2.5" stroke-dasharray="6 8" fill="none"/>
+  <!-- Razor Thin Gold Horizon Ring -->
+  <circle cx="128" cy="128" r="74" fill="#030508" stroke="#FFB300" stroke-width="4.5"/>
+  <!-- Inner Absolute Void (No light escapes) -->
+  <circle cx="128" cy="128" r="70" fill="#000000"/>
+  <!-- Gravitational Lensing Halo -->
+  <path d="M60 80 Q 128 50 196 80" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M60 176 Q 128 206 196 176" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" fill="none"/>
+</svg>

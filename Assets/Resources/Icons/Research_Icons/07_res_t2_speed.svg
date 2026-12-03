@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Swarm Formation Arrow -->
+  <!-- Lead Drone -->
+  <polygon points="176,128 128,104 140,128 128,152" fill="#00E5FF" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <circle cx="146" cy="128" r="3.5" fill="#FFB300"/>
+  <!-- Top Flank Drone -->
+  <polygon points="124,72 84,52 94,72 84,92" fill="#0B132B" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="112,72 88,60 94,72 88,84" fill="#00E5FF"/>
+  <!-- Bottom Flank Drone -->
+  <polygon points="124,184 84,164 94,184 84,204" fill="#0B132B" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="112,184 88,172 94,184 88,196" fill="#00E5FF"/>
+  <!-- Trailing Replicator Nodes -->
+  <polygon points="72,128 44,112 52,128 44,144" fill="#0B132B" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="52" cy="128" r="2.5" fill="#FFB300"/>
+  <!-- Speed Dash Lines -->
+  <line x1="184" y1="128" x2="228" y2="128" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="134" y1="72" x2="168" y2="72" stroke="#00E5FF" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="134" y1="184" x2="168" y2="184" stroke="#00E5FF" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

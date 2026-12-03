@@ -68,11 +68,14 @@ public class SpaceshipItem
                 finalCost = startValue + (info.costFactor * levelsBeyondManual);
         }
 
-        // --- APPLICAZIONE BONUS TEORIA: Sconto Veicoli e Viaggi ---
-        double discount = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.SpacecraftAndTravelDiscount) : 0;
-        discount = System.Math.Min(discount, 0.99);
+        // --- APPLICAZIONE BONUS TEORIA: Sconto Veicoli e Viaggi (Modello Asintotico) ---
+        double discountBonus = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.SpacecraftAndTravelDiscount) : 0;
+        if (discountBonus > 0)
+        {
+            finalCost = finalCost / (1.0 + discountBonus);
+        }
         
-        return finalCost * (1.0 - discount);
+        return finalCost;
     }
 
     public bool IsMaxed() => info.maxLevel > 0 && currentLevel >= info.maxLevel;

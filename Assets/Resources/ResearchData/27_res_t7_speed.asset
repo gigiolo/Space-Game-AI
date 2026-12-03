@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 27_res_t7_speed
   title: Forgia di Materia Oscura
   description: Accelera la generazione passiva di Emitter.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: f1fdac0a141ba8a444fb9d71ba986ccd, type: 3}
   costType: 0
   tier: 7
   type: 0

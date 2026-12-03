@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Quantum Entangled Double Helix / Infinity Bridge -->
+  <path d="M52 128 C52 88 92 88 128 128 C164 168 204 168 204 128 C204 88 164 88 128 128 C92 168 52 168 52 128 Z" stroke="#FFFFFF" stroke-width="5" fill="none"/>
+  <path d="M52 128 C52 100 92 100 128 128 C164 156 204 156 204 128 C204 100 164 100 128 128 C92 156 52 156 52 128 Z" stroke="#00E5FF" stroke-width="2.5" fill="none"/>
+  <!-- Entangled Twin Qubits -->
+  <circle cx="68" cy="128" r="14" fill="#0B132B" stroke="#00E5FF" stroke-width="3.5"/>
+  <circle cx="68" cy="128" r="6" fill="#FFB300"/>
+  <circle cx="188" cy="128" r="14" fill="#0B132B" stroke="#00E5FF" stroke-width="3.5"/>
+  <circle cx="188" cy="128" r="6" fill="#FFB300"/>
+  <circle cx="128" cy="128" r="5" fill="#FFFFFF"/>
+</svg>

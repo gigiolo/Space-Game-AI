@@ -94,6 +94,10 @@ public class UIPopupEffect : MonoBehaviour
             if (waitTime > 0) yield return new WaitForSecondsRealtime(waitTime); 
         }
 
+        // Aspetta almeno 1 frame con alpha = 0 per consentire a eventuali ContentSizeFitter
+        // e LayoutGroup di stabilizzare le dimensioni prima dell'inizio dell'animazione grafica
+        yield return null;
+
         float timer = 0f;
         while (timer < openDuration)
         {

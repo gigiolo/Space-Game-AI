@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_InterstellarBlackHole_Raymarched
+  m_Shader: {fileID: 4800000, guid: 1f90a801bc432101deca718290ab4005, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 0
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap:
+    RenderType: Transparent
+  disabledShaderPasses:
+  - MOTIONVECTORS
+  - SHADOWCASTER
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _BackgroundDistortion: 0.63
+    - _ChromaticAberration: 0.0024
+    - _DiskInnerRadius: 1.55
+    - _DiskOpacity: 1.8
+    - _DiskOuterRadius: 5.2
+    - _DopplerStrength: 1.35
+    - _EdgeFeather: 0.279
+    - _EmissionIntensity: 2.2
+    - _EventHorizonRadius: 1
+    - _GravityDeflection: 1.5
+    - _MaxRaySteps: 48
+    - _PhotonRingIntensity: 4.5
+    - _PhotonRingSharpness: 68
+    - _RotationSpeed: 1.25
+    - _TurbulenceScale: 2.5
+    - _TurbulenceSpeed: 1
+    m_Colors:
+    - _CoreColor: {r: 3, g: 2.7, b: 2.2, a: 1}
+    - _DustColor: {r: 0.05, g: 0.02, b: 0.01, a: 1}
+    - _MidColor: {r: 2.2, g: 1.15, b: 0.25, a: 1}
+    - _OuterColor: {r: 1.5, g: 0.42, b: 0.05, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -1,5 +1,6 @@
 // --- File: _Scripts\MenuNotificationController.cs ---
 using UnityEngine;
+using UnityEngine.Serialization;
 using BreakInfinity;
 using System.Collections;
 
@@ -9,8 +10,9 @@ public class MenuNotificationController : MonoBehaviour
     [Tooltip("Trascina qui l'oggetto con lo script AttentionPulseEffect del bottone Ricerca.")]
     public AttentionPulseEffect researchButtonEffect;
 
-    [Tooltip("Trascina qui l'oggetto con lo script AttentionPulseEffect del bottone Navi Spaziali.")]
-    public AttentionPulseEffect spaceshipButtonEffect;
+    [FormerlySerializedAs("spaceshipButtonEffect")]
+    [Tooltip("Trascina qui l'oggetto con lo script AttentionPulseEffect del bottone Artefatti / Teorie.")]
+    public AttentionPulseEffect artifactsButtonEffect;
 
     [Tooltip("Trascina qui l'oggetto con lo script AttentionPulseEffect del bottone Planet Status (in alto a sinistra).")]
     public AttentionPulseEffect planetButtonEffect; 
@@ -39,7 +41,7 @@ public class MenuNotificationController : MonoBehaviour
         while (true)
         {
             CheckResearchAvailability();
-            CheckSpaceshipAvailability();
+            CheckArtifactsAvailability();
             CheckPlanetAvailability(); 
             CheckHangarAvailability(); // <--- NUOVO
             yield return wait;
@@ -72,79 +74,81 @@ public class MenuNotificationController : MonoBehaviour
         researchButtonEffect.SetActive(canAffordAny);
     }
 
-    // --- LOGICA NAVI ---
-    private void CheckSpaceshipAvailability()
+    // --- LOGICA ARTEFATTI / TEORIE ---
+    private void CheckArtifactsAvailability()
     {
-        if (spaceshipButtonEffect == null || SpaceshipManager.Instance == null || GameManager.Instance == null) return;
+        if (artifactsButtonEffect == null || DroneManager.Instance == null || GameManager.Instance == null) return;
 
-        if (SpaceshipManager.Instance.menuPanel != null && SpaceshipManager.Instance.menuPanel.activeSelf)
+        if (ArtifactsMenuUI.Instance != null && ArtifactsMenuUI.Instance.IsMenuOpen)
         {
-            spaceshipButtonEffect.SetActive(false);
+            artifactsButtonEffect.SetActive(false);
             return;
         }
 
-        bool canAffordAny = false;
-        BigDouble currentEnergy = GameManager.Instance.CurrentEnergy;
-        BigDouble currentIridium = GameManager.Instance.PureIridium;
+        bool hasArtifactsAction = false;
+        var allTheories = DroneManager.Instance.allTheories;
+        var theoryDb = DroneManager.Instance.theoryDatabase;
+        var activeTheoryIDs = DroneManager.Instance.activeTheoryIDs;
+        bool hasFreeMatrixSlot = activeTheoryIDs != null && activeTheoryIDs.Count < DroneManager.Instance.maxActiveTheories;
 
-        foreach (var ship in SpaceshipManager.Instance.fleet)
+        if (allTheories != null && theoryDb != null)
         {
-            if (ship.IsMaxed()) continue;
+            BigDouble currentIridium = GameManager.Instance.PureIridium;
 
-            BigDouble cost = ship.GetCost();
-            
-            if (ship.info.currencyType == SpaceshipCurrency.Energy)
+            for (int i = 0; i < allTheories.Count; i++)
             {
-                if (currentEnergy >= cost)
+                var theory = allTheories[i];
+                if (theory == null || !theoryDb.TryGetValue(theory.id, out var state)) continue;
+
+                // 1. Teorizzabile o potenziabile (dati sufficienti + Iridio Puro sufficiente)
+                if (state.level < PhysicalTheorySO.MAX_LEVEL)
                 {
-                    canAffordAny = true;
+                    int requiredData = theory.GetDataRequiredForLevel(state.level);
+                    BigDouble requiredIridium = theory.GetIridiumCostForLevel(state.level);
+                    if (state.accumulatedData >= requiredData && currentIridium >= requiredIridium)
+                    {
+                        hasArtifactsAction = true;
+                        break;
+                    }
+                }
+                // 2. Al livello massimo con dati convertibili in Iridio Puro
+                else if (state.accumulatedData > 0)
+                {
+                    hasArtifactsAction = true;
                     break;
                 }
-            }
-            else // Pure Iridium
-            {
-                if (currentIridium >= cost)
+
+                // 3. Teoria già sbloccata ma non equipaggiata con almeno uno slot libero nella Matrice
+                if (state.level > 0 && hasFreeMatrixSlot && activeTheoryIDs != null && !activeTheoryIDs.Contains(theory.id))
                 {
-                    canAffordAny = true;
+                    hasArtifactsAction = true;
                     break;
                 }
             }
         }
 
-        spaceshipButtonEffect.SetActive(canAffordAny);
+        artifactsButtonEffect.SetActive(hasArtifactsAction);
     }
 
     // --- LOGICA PIANETA ---
     private void CheckPlanetAvailability()
     {
-        // Se non abbiamo assegnato l'effetto, usciamo
         if (planetButtonEffect == null || PlanetManager.Instance == null) return;
 
-        // 1. Se il popup del pianeta è già aperto, spegni l'effetto (non serve più attirare l'attenzione)
         if (planetPopupPanel != null && planetPopupPanel.activeSelf)
         {
             planetButtonEffect.SetActive(false);
             return;
         }
 
-        // 2. Se stiamo già preparando o viaggiando, non pulsare (l'azione è già in corso)
-        if (PlanetManager.Instance.isPreparingForLaunch || PlanetManager.Instance.isTraveling)
+        if (InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit)
         {
             planetButtonEffect.SetActive(false);
             return;
         }
 
-        // 3. Controlla se abbiamo raggiunto il valore target
-        PlanetData currentData = PlanetManager.Instance.GetCurrentPlanetData();
-        if (currentData == null) return;
-
-        BigDouble currentValue = PlanetManager.Instance.CalculatePlanetValue();
-        BigDouble requiredValue = currentData.requiredPlanetValue;
-
-        // Attiva l'effetto SOLO se abbiamo superato la soglia richiesta
-        bool isReadyToLaunch = currentValue >= requiredValue;
-
-        planetButtonEffect.SetActive(isReadyToLaunch);
+        bool isReadyForWormhole = PlanetManager.Instance.IsPreparationComplete();
+        planetButtonEffect.SetActive(isReadyForWormhole);
     }
 
     // --- NUOVO: LOGICA HANGAR ---
@@ -152,6 +156,13 @@ public class MenuNotificationController : MonoBehaviour
     {
         // Se manca il riferimento o il manager, usciamo
         if (hangarButtonEffect == null || DroneManager.Instance == null) return;
+
+        // Se il pannello dell'hangar è già aperto, spegni l'effetto
+        if (HangarUI.Instance != null && HangarUI.Instance.IsMenuOpen)
+        {
+            hangarButtonEffect.SetActive(false);
+            return;
+        }
 
         bool hasCompletedDrones = false;
 

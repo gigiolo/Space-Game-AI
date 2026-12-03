@@ -46,6 +46,8 @@ public class AsteroidManager : MonoBehaviour
 
     private void Update()
     {
+        if (!CanSpawnAsteroids()) return;
+
         _spawnTimer -= Time.deltaTime;
         if (_spawnTimer <= 0)
         {
@@ -53,6 +55,24 @@ public class AsteroidManager : MonoBehaviour
             ResetTimer();
         }
         HandleInput();
+    }
+
+    private bool CanSpawnAsteroids()
+    {
+        if (TutorialManager.Instance != null)
+        {
+            if (TutorialManager.Instance.disableTutorial || !TutorialManager.Instance.enabled)
+                return true;
+
+            return TutorialManager.Instance.CurrentStep == FTUEStep.Completed;
+        }
+
+        if (GameManager.Instance != null)
+        {
+            return GameManager.Instance.IsTutorialCompleted;
+        }
+
+        return true;
     }
 
     private void ResetTimer()
@@ -114,6 +134,11 @@ public class AsteroidManager : MonoBehaviour
         AsteroidEvent newAsteroid = Instantiate(asteroidPrefab, transform);
         newAsteroid.Setup(worldStart, worldEnd, controlPoint, chosenSpeed, OnAsteroidDespawn);
         _spawnedAsteroids.Add(newAsteroid);
+
+        if (TutorialManager.Instance != null)
+        {
+            TutorialManager.Instance.NotifyAsteroidSpawned();
+        }
     }
 
     private void HandleInput()
@@ -124,9 +149,10 @@ public class AsteroidManager : MonoBehaviour
             if (mainCamera == null) return;
 
             Ray ray = mainCamera.ScreenPointToRay(Input.mousePosition);
-            if (Physics.Raycast(ray, out RaycastHit hit))
+            if (Physics.Raycast(ray, out RaycastHit hit, 200f) || Physics.SphereCast(ray, 0.35f, out hit, 200f))
             {
-                AsteroidEvent asteroid = hit.collider.GetComponent<AsteroidEvent>();
+                AsteroidEvent asteroid = hit.collider.GetComponentInParent<AsteroidEvent>();
+                if (asteroid == null) asteroid = hit.collider.GetComponent<AsteroidEvent>();
                 if (asteroid != null) asteroid.OnHit();
             }
         }

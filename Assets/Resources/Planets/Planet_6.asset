@@ -13,19 +13,21 @@ MonoBehaviour:
   m_Name: Planet_6
   m_EditorClassIdentifier: Assembly-CSharp::PlanetData
   planetName: Planet_6
-  planetIcon: {fileID: 0}
+  planetIcon: {fileID: 21300000, guid: da62a6ed9554df44186c781e0ab279a4, type: 3}
   sceneName: Scene_planet6
-  planetThemeMusic: {fileID: 8300000, guid: b12b4a8eca7737542aa8c58dacb13298, type: 3}
+  planetThemeMusic: {fileID: 8300000, guid: 9493048862fafda4a9bbe2ea667fd4a9, type: 3}
   visualData: {fileID: 11400000, guid: ff861b77fe5acbe46bfdc5041580fafd, type: 2}
   travelDistance:
-    mantissa: 1
-    exponent: 0
+    mantissa: 5
+    exponent: 4
   requiredPlanetValue:
     mantissa: 1
-    exponent: 47
+    exponent: 40
   productionMultiplier:
     mantissa: 5
-    exponent: 5
+    exponent: 4
   balanceFactor:
     mantissa: 1
     exponent: 0
+  autoCalculateCapacity: 0
+  maxPlanetaryCapacity: 50000

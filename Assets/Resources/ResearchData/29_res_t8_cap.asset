@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 29_res_t8_cap
   title: Colonizzazione di Ammassi
   description: Aumenta il limite di Emitter (+100 per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 58633dd91eb0a79b0f506b97e2aaed8c, type: 3}
   costType: 0
   tier: 8
   type: 0

@@ -9,11 +9,15 @@ public class PlanetManager : MonoBehaviour
 {
     public static PlanetManager Instance { get; private set; }
 
-    public event Action OnLaunchPrepStarted;
     public event Action OnTravelStarted;
+    public event Action OnPlanetChanged;
 
     [Header("Planet Configuration")]
     public List<PlanetData> planets;
+
+    [Header("Audio Settings")]
+    [Tooltip("Se attivo (default), riproduce la colonna sonora specifica del pianeta assegnata nei dati del pianeta (PlanetData).")]
+    [SerializeField] private bool playPlanetThemeMusic = true;
 
     [HideInInspector] public int currentPlanetIndex = 0;
 
@@ -38,8 +42,17 @@ public class PlanetManager : MonoBehaviour
         UpdatePlanetMusic();
     }
 
-    private void UpdatePlanetMusic()
+    public void UpdatePlanetMusic()
     {
+        if (!playPlanetThemeMusic)
+        {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.StopMusic();
+            }
+            return;
+        }
+
         var currentData = GetCurrentPlanetData();
         if (currentData != null && AudioManager.Instance != null && currentData.planetThemeMusic != null)
         {
@@ -49,8 +62,7 @@ public class PlanetManager : MonoBehaviour
 
     private void Update()
     {
-        if (isPreparingForLaunch) UpdateLaunchPreparation();
-        if (isTraveling) UpdateTravel();
+        // Il salto planetario ora avviene tramite Wormhole diretto senza fasi di preparazione o attesa di crociera.
     }
 
     public PlanetData GetCurrentPlanetData()
@@ -65,29 +77,17 @@ public class PlanetManager : MonoBehaviour
         return null;
     }
 
-    private double CalculateTheoreticalDuration()
-    {
-        PlanetData destination = GetNextPlanetData();
-        if (destination == null || destination.travelDistance <= 0) return 3.0f; 
+    public double GetTotalTravelDuration() => 0.0;
 
-        BigDouble speed = 0;
-        if (SpaceshipManager.Instance != null) speed = SpaceshipManager.Instance.GetTotalSpaceshipSpeed();
-        if (speed <= 0) speed = 10; 
-
-        BigDouble durationBig = destination.travelDistance / speed;
-        return durationBig.ToDouble(); 
-    }
-
-    public double GetTotalTravelDuration()
-    {
-        if (isTraveling && currentLockedDuration > 0) return currentLockedDuration;
-        return CalculateTheoreticalDuration();
-    }
+    /// <summary>
+    /// Calcola l'Energy Production Value attuale (indipendente dalla penalità termica).
+    /// </summary>
+    public BigDouble CalculateEnergyProductionValue() => CalculatePlanetValue();
 
     public BigDouble CalculatePlanetValue()
     {
         if (GameManager.Instance == null) return 0;
-        BigDouble currentEnergyProduction = GameManager.Instance.EffectiveStableIncomePerSec;
+        BigDouble currentEnergyProduction = GameManager.Instance.NominalStableIncomePerSec;
         BigDouble maxEmitters = GameManager.Instance.EmitterCap;
         if (maxEmitters <= 0) maxEmitters = 1;
         BigDouble balanceFactor = GetCurrentPlanetData()?.balanceFactor ?? 1;
@@ -96,122 +96,213 @@ public class PlanetManager : MonoBehaviour
         return currentEnergyProduction * maxEmitters * balanceFactor;
     }
 
-    public BigDouble GetLaunchEnergyRequirement()
+    /// <summary>
+    /// Restituisce la percentuale (0.0f a 1.0f) di completamento/colonizzazione del pianeta attuale
+    /// basata sull'Energy Production Value raggiunto rispetto a quello richiesto per attivare il Wormhole.
+    /// </summary>
+    public float GetPlanetColonizationProgress()
     {
-        if (GameManager.Instance == null) return 0;
+        if ((InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit) || isTraveling || pendingLanding) return 1.0f;
 
-        if (isPreparingForLaunch && lockedLaunchRequirement > 0)
-        {
-            return lockedLaunchRequirement;
-        }
+        PlanetData currentPlanet = GetCurrentPlanetData();
+        if (currentPlanet == null || GetNextPlanetData() == null) return 0f;
 
-        BigDouble baseReq = GameManager.Instance.EffectiveStableIncomePerSec * 60;
-        
-        // --- APPLICAZIONE BONUS TEORIA: Sconto Veicoli e Viaggi ---
-        double discount = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.SpacecraftAndTravelDiscount) : 0;
-        discount = System.Math.Min(discount, 0.99);
+        BigDouble req = currentPlanet.GetRequiredPlanetValue();
+        if (req <= 0) return 0f;
 
-        return baseReq * (1.0 - discount);
+        BigDouble currentVal = CalculatePlanetValue();
+        if (currentVal <= 0) return 0f;
+
+        double ratio = (currentVal / req).ToDouble();
+        return Mathf.Clamp01((float)ratio);
     }
 
-    private void UpdateLaunchPreparation()
+    public BigDouble GetLaunchEnergyRequirement() => 0;
+
+    public bool IsPreparationComplete()
     {
-        BigDouble energyRequirement = GetLaunchEnergyRequirement();
-        
-        if (energyRequirement <= 0) 
-        {
-            isPreparingForLaunch = false;
-            return;
-        }
+        if (isTraveling || (InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit)) return false;
+        PlanetData currentPlanet = GetCurrentPlanetData();
+        PlanetData nextPlanet = GetNextPlanetData();
+        if (currentPlanet == null || nextPlanet == null) return false;
 
-        BigDouble energyToConsume = GameManager.Instance.EffectiveIncomePerSec * Time.deltaTime;
-        BigDouble remainingEnergy = energyRequirement - launchPreparationProgress;
-        
-        if (energyToConsume > remainingEnergy) energyToConsume = remainingEnergy;
-        energyToConsume = BigDouble.Min(energyToConsume, GameManager.Instance.CurrentEnergy);
-
-        if (GameManager.Instance.TrySpend(energyToConsume))
-        {
-            launchPreparationProgress += energyToConsume;
-        }
-
-        if (launchPreparationProgress >= energyRequirement * 0.9999f) 
-        {
-            launchPreparationProgress = energyRequirement;
-            isPreparingForLaunch = false;
-            lockedLaunchRequirement = 0; 
-        }
-    }
-
-    private void UpdateTravel()
-    {
-        TimeSpan travelTime = DateTime.UtcNow - travelStartTime;
-        if (travelTime.TotalSeconds >= GetTotalTravelDuration()) CompleteTravel();
+        BigDouble req = currentPlanet.GetRequiredPlanetValue();
+        return req > 0 && CalculatePlanetValue() >= req;
     }
 
     public void StartLaunchPreparation()
     {
-        if (isPreparingForLaunch || isTraveling) return;
+        // Obsoleto: l'attivazione del Wormhole è diretta una volta raggiunto Energy Production Value.
+    }
 
-        PlanetData currentPlanet = GetCurrentPlanetData();
-        if (currentPlanet == null || CalculatePlanetValue() < currentPlanet.requiredPlanetValue) return;
+    private bool _isTravelLaunchTransitioning = false;
 
-        isPreparingForLaunch = true;
-        launchPreparationProgress = 0;
-        
-        lockedLaunchRequirement = GetLaunchEnergyRequirement();
-        if (lockedLaunchRequirement <= 0) lockedLaunchRequirement = 100;
-        
-        GameManager.Instance.SaveGame();
-        OnLaunchPrepStarted?.Invoke();
+    /// <summary>
+    /// Determina se il giocatore si trova attualmente nella visuale della Mappa Olografica 3D (a schermo intero o in transizione).
+    /// </summary>
+    public bool IsPlayerInHoloMap()
+    {
+        if (PlanetOrbitCamera.Instance != null && (PlanetOrbitCamera.Instance.IsInHoloMapMode || PlanetOrbitCamera.Instance.IsTransitioningHoloMap))
+        {
+            return true;
+        }
+        if (HolographicMap3DController.Instance != null && (HolographicMap3DController.Instance.IsFullscreen || HolographicMap3DController.Instance.IsReturningToPlanet))
+        {
+            return true;
+        }
+        return false;
     }
 
     public void StartInterplanetaryTravel()
     {
-        if (isTraveling || isPreparingForLaunch) return;
+        if (isTraveling || _isTravelLaunchTransitioning) return;
+        if (!IsPreparationComplete()) return;
 
-        isTraveling = true;
-        currentLockedDuration = CalculateTheoreticalDuration();
-        travelStartTime = DateTime.UtcNow;
-        GameManager.Instance.SaveGame();
+        if (InterplanetaryTransitManager.Instance != null)
+        {
+            InterplanetaryTransitManager.Instance.RequestTransitLaunch();
+            return;
+        }
+
+        // Fallback diretto nel caso raro in cui InterplanetaryTransitManager non sia presente
+        if (IsPlayerInHoloMap())
+        {
+            _isTravelLaunchTransitioning = true;
+            ReturnToPlanetBeforeTravel(() =>
+            {
+                _isTravelLaunchTransitioning = false;
+                CompleteTravel();
+            });
+            return;
+        }
+
+        CompleteTravel();
+    }
+
+    private void ReturnToPlanetBeforeTravel(Action onComplete)
+    {
+        PlanetOrbitCamera.IsInputBlocked = true;
+
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.CloseAllMenusExcept(null);
+            if (UIManager.Instance.planetTravelPanel != null)
+            {
+                UIManager.Instance.planetTravelPanel.SetActive(false);
+            }
+        }
+
+        PlanetStatusPopup planetPopup = FindFirstObjectByType<PlanetStatusPopup>(FindObjectsInactive.Include);
+        if (planetPopup != null)
+        {
+            planetPopup.ClosePopup();
+            if (planetPopup.contentPanel != null)
+            {
+                planetPopup.contentPanel.SetActive(false);
+            }
+        }
+
+        SectorDetailPopup sectorPopup = FindFirstObjectByType<SectorDetailPopup>(FindObjectsInactive.Include);
+        if (sectorPopup != null && sectorPopup.gameObject.activeInHierarchy)
+        {
+            sectorPopup.Close(false);
+        }
+
+        if (PlanetOrbitCamera.Instance != null && (PlanetOrbitCamera.Instance.IsInHoloMapMode || PlanetOrbitCamera.Instance.IsTransitioningHoloMap))
+        {
+            PlanetOrbitCamera.Instance.StartTransitionFromHoloMap(restoreMainHUD: false, onComplete: () =>
+            {
+                onComplete?.Invoke();
+            });
+        }
+        else if (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen)
+        {
+            HolographicMap3DController.Instance.ReturnToPlanet(restoreMainHUD: false, onComplete: () =>
+            {
+                onComplete?.Invoke();
+            });
+        }
+        else
+        {
+            onComplete?.Invoke();
+        }
+    }
+
+    private void ExecuteActualTravelLaunch()
+    {
+        if (InterplanetaryTransitManager.Instance != null && !InterplanetaryTransitManager.Instance.InTransit)
+        {
+            InterplanetaryTransitManager.Instance.ProceedWithTransitLaunch();
+            return;
+        }
+
+        CompleteTravel();
+    }
+
+    public void NotifyTravelStarted()
+    {
         OnTravelStarted?.Invoke();
     }
 
     public void CompleteTravel()
     {
+        if (InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit)
+        {
+            InterplanetaryTransitManager.Instance.CompleteTransit();
+            return;
+        }
+
         isTraveling = false;
         currentLockedDuration = 0; 
         isPreparingForLaunch = false;
         launchPreparationProgress = 0;
         lockedLaunchRequirement = 0;
         currentPlanetIndex++;
-        UpdatePlanetMusic();
-        pendingLanding = true;
 
         if (planets == null || currentPlanetIndex >= planets.Count)
         {
-            currentPlanetIndex = (planets != null) ? planets.Count - 1 : 0;
+            currentPlanetIndex = (planets != null && planets.Count > 0) ? planets.Count - 1 : 0;
+            UpdatePlanetMusic();
+            pendingLanding = false;
+            OnPlanetChanged?.Invoke();
             return;
         }
 
+        UpdatePlanetMusic();
+        pendingLanding = false;
+
         PlanetData nextPlanet = GetCurrentPlanetData();
-        string nextSceneName = nextPlanet.sceneName;
 
         GameManager.Instance.PerformPlanetChangeReset();
-        GameManager.Instance.OverrideEmitterCount(0);
+        GameManager.Instance.OverrideEmitterCount(GameManager.GetInitialEmitterCountForPlanet(currentPlanetIndex));
+
+        PlanetGenerator generator = FindFirstObjectByType<PlanetGenerator>(FindObjectsInactive.Include);
+        if (generator != null && nextPlanet != null && nextPlanet.visualData != null)
+        {
+            generator.Generate(nextPlanet.visualData);
+        }
 
         if (GameManager.Instance.planetVisuals != null) GameManager.Instance.planetVisuals.ResetVisuals();
-        
-        GameManager.Instance.SaveGame();
 
-        if (SceneFader.Instance != null)
+        if (InterplanetaryTransitManager.Instance != null)
         {
-            SceneFader.Instance.SetLoadingInfo(nextPlanet.planetName, nextPlanet.planetIcon);
-            SceneFader.Instance.FadeAndLoadScene(nextSceneName, null);
+            InterplanetaryTransitManager.Instance.SyncCurrentPlanetVisualsInScene();
         }
-        else
+        InterplanetaryTransitManager.SyncBuiltStationVisuals();
+
+        if (StationBonuses.Instance != null)
         {
-            UnityEngine.SceneManagement.SceneManager.LoadScene(nextSceneName);
+            StationBonuses.Instance.ApplyAllBonuses();
         }
+
+        OnPlanetChanged?.Invoke();
+
+        GameManager.Instance.ForceUIUpdate();
+        GameManager.Instance.SaveGame();
+    }
+
+    public void NotifyPlanetChanged()
+    {
+        OnPlanetChanged?.Invoke();
     }
 }

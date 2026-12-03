@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Kinetic Overload Lightning Body (Dark tech fill with crisp white outline) -->
+  <polygon points="138,24 88,124 124,124 118,232 168,120 132,120" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Inner Neon Cyan Energy Core -->
+  <polygon points="136,52 102,120 126,120 122,204 154,124 130,124" fill="#00E5FF" opacity="0.9"/>
+  <!-- Minimal White Energy Filament -->
+  <polyline points="135,62 114,120 140,120 123,192" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Central Overload Gold Core -->
+  <polygon points="128,114 136,122 128,130 120,122" fill="#FFB300"/>
+  <!-- Kinetic Overload Pulses -->
+  <path d="M78 94 A 64 64 0 0 1 178 94" stroke="#00E5FF" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 6" fill="none"/>
+  <path d="M78 162 A 64 64 0 0 0 178 162" stroke="#00E5FF" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 6" fill="none"/>
+  <circle cx="128" cy="128" r="98" stroke="#FFB300" stroke-width="1.5" stroke-dasharray="4 12" opacity="0.5"/>
+  <!-- Energy Sparks -->
+  <circle cx="58" cy="74" r="3.5" fill="#FFB300"/>
+  <circle cx="198" cy="74" r="3.5" fill="#FFB300"/>
+  <circle cx="58" cy="182" r="3.5" fill="#FFB300"/>
+  <circle cx="198" cy="182" r="3.5" fill="#FFB300"/>
+</svg>

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 36_res_t10_prod
   title: Generatore di Entropia
   description: Moltiplica ESPONENZIALMENTE la produzione (x3).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 62a540490f6b6f7830d40be3cfa897e1, type: 3}
   costType: 0
   tier: 10
   type: 1
@@ -26,6 +26,6 @@ MonoBehaviour:
   baseCost:
     mantissa: 1
     exponent: 37
-  costFactor: 4
+  costFactor: 2.5
   maxLevel: 5
   manualCosts: []

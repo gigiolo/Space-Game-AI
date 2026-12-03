@@ -14,16 +14,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlanetVisualData
   resolution: 4
   radius: 1
-  albedoMap: {fileID: 2800000, guid: 225494c2ffe3e445ab0aa1b3f6a661f2, type: 3}
+  albedoMap: {fileID: 2800000, guid: 6a1678d5d757f7f4e81b27f18e5f6beb, type: 3}
   normalMap: {fileID: 0}
   emissionMap: {fileID: 0}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
+  hasSpecularGlint: 1
+  specularMask: {fileID: 2800000, guid: 24fa641ef51547a1bd2735f2f85f3f42, type: 3}
+  specularIntensity: 2
+  specularSmoothness: 0.94
+  specularColor: {r: 1, g: 0.98, b: 0.95, a: 1}
   hasAtmosphere: 1
-  atmosphereColor: {r: 0.6392157, g: 0.8352942, b: 0.86274517, a: 1}
-  atmosphereHeight: 1
-  fresnelPower: 6
-  hasClouds: 0
-  cloudTexture: {fileID: 0}
-  cloudColor: {r: 1, g: 1, b: 1, a: 0.9}
-  cloudHeight: 1.03
-  cloudRotationSpeed: -5
+  atmosphereColor: {r: 0.2, g: 0.88, b: 0.92, a: 0.95}
+  sunsetColor: {r: 1, g: 0.55, b: 0.35, a: 1}
+  atmosphereHeight: 1.028
+  fresnelPower: 3.8
+  surfaceHazeIntensity: 0.75
+  surfaceHazePower: 3
+  hasClouds: 1
+  cloudTexture: {fileID: 2800000, guid: 8c9fa4d95ca2bc945a29965c8fd0277f, type: 3}
+  cloudColor: {r: 0.95, g: 0.98, b: 1, a: 0.55}
+  cloudDensity: 0.35
+  cloudHeight: 1.008
+  cloudRotationSpeed: 0.6
+  cloudShadowIntensity: 0.4
+  cloudShadowOffset: 0.012

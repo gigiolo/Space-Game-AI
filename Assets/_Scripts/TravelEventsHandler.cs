@@ -4,15 +4,18 @@ using System;
 
 public class TravelEventsHandler : MonoBehaviour
 {
-    // Usiamo l'ID 100 per differenziarlo dai regali giornalieri (ID 200) o droni (4000)
+    // Usiamo l'ID 100 per differenziarlo da droni (4000) o offline (300)
     private const int TRAVEL_NOTIF_ID = 100;
 
     private void Start()
     {
-        // Ci iscriviamo all'evento: appena la nave parte, programmiamo la notifica
+        // Appena il giocatore avvia l'app (è online), cancelliamo subito eventuali notifiche pendenti
+        CancelTravelNotification();
+
+        // Se la flotta arriva o cambia pianeta mentre il giocatore è dentro al gioco, puliamo la notifica
         if (PlanetManager.Instance != null)
         {
-            PlanetManager.Instance.OnTravelStarted += ScheduleTravelNotification;
+            PlanetManager.Instance.OnPlanetChanged += CancelTravelNotification;
         }
     }
 
@@ -21,7 +24,7 @@ public class TravelEventsHandler : MonoBehaviour
         // Pulizia dei riferimenti agli eventi quando l'oggetto viene distrutto
         if (PlanetManager.Instance != null)
         {
-            PlanetManager.Instance.OnTravelStarted -= ScheduleTravelNotification;
+            PlanetManager.Instance.OnPlanetChanged -= CancelTravelNotification;
         }
     }
 
@@ -29,55 +32,32 @@ public class TravelEventsHandler : MonoBehaviour
     {
         if (pauseStatus)
         {
-            // L'app va in background: programmiamo (o aggiorniamo) la notifica
+            // L'app va in background (giocatore offline): programmiamo la notifica per l'orario di arrivo
             ScheduleTravelNotification();
         }
         else 
         {
-            // L'app torna attiva: cancelliamo la notifica pendente
-            if(LocalNotificationController.Instance != null) 
-                LocalNotificationController.Instance.CancelNotification(TRAVEL_NOTIF_ID);
+            // L'app torna attiva in primo piano (giocatore online): cancelliamo la notifica di sistema
+            CancelTravelNotification();
         }
     }
 
     private void OnApplicationQuit()
     {
+        // L'app si chiude (giocatore offline): programmiamo la notifica
         ScheduleTravelNotification();
+    }
+
+    public void CancelTravelNotification()
+    {
+        if (LocalNotificationController.Instance != null)
+        {
+            LocalNotificationController.Instance.CancelNotification(TRAVEL_NOTIF_ID);
+        }
     }
 
     public void ScheduleTravelNotification()
     {
-        // Controlli di sicurezza
-        if (PlanetManager.Instance == null || LocalNotificationController.Instance == null) return;
-
-        // Se non è in corso alcun viaggio, si interrompe l'esecuzione
-        if (!PlanetManager.Instance.isTraveling) return;
-
-        DateTime startTimeUTC = PlanetManager.Instance.travelStartTime;
-        double durationSeconds = PlanetManager.Instance.GetTotalTravelDuration();
-        
-        // Calcolo del momento dell'arrivo in UTC
-        DateTime arrivalTimeUTC = startTimeUTC.AddSeconds(durationSeconds);
-
-        // Calcolo del tempo rimanente effettivo
-        TimeSpan timeRemaining = arrivalTimeUTC - DateTime.UtcNow;
-
-        // Se il tempo rimanente è positivo, il viaggio è ancora in corso
-        if (timeRemaining.TotalSeconds > 0)
-        {
-            // Conversione nell'orario locale del dispositivo
-            DateTime localArrivalTime = DateTime.Now.Add(timeRemaining);
-
-            string planetName = PlanetManager.Instance.GetNextPlanetData()?.planetName ?? "nuovo pianeta";
-
-            LocalNotificationController.Instance.ScheduleNotification(
-                "Arrivo a Destinazione! 🚀",
-                $"La tua flotta è atterrata su {planetName}. Vieni a colonizzarlo!",
-                localArrivalTime,
-                TRAVEL_NOTIF_ID 
-            );
-            
-            Debug.Log($"[Notifica Viaggio] Programmata per le (Ora Locale): {localArrivalTime}");
-        }
+        // Obsoleto: con il salto Wormhole istantaneo non esistono più viaggi a tempo offline.
     }
 }

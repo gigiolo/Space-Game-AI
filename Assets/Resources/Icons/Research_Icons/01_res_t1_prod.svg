@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Nanobot Micro-Drone Body -->
+  <polygon points="128,48 196,168 60,168" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/>
+  <polygon points="128,78 174,158 82,158" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Central Quantum Nanite Core -->
+  <circle cx="128" cy="132" r="16" fill="#0B132B" stroke="#00E5FF" stroke-width="3"/>
+  <circle cx="128" cy="132" r="7" fill="#FFB300"/>
+  <!-- Nanite Injector Probes -->
+  <line x1="128" y1="48" x2="128" y2="24" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="128" cy="20" r="3.5" fill="#00E5FF"/>
+  <line x1="60" y1="168" x2="38" y2="186" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="34" cy="190" r="3.5" fill="#00E5FF"/>
+  <line x1="196" y1="168" x2="218" y2="186" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="222" cy="190" r="3.5" fill="#00E5FF"/>
+  <!-- Data Beams / Micro-circuits -->
+  <line x1="128" y1="116" x2="128" y2="82" stroke="#FFFFFF" stroke-width="2.5"/>
+  <line x1="114" y1="140" x2="86" y2="156" stroke="#FFFFFF" stroke-width="2.5"/>
+  <line x1="142" y1="140" x2="170" y2="156" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="128" cy="80" r="2.5" fill="#FFB300"/>
+  <circle cx="84" cy="158" r="2.5" fill="#FFB300"/>
+  <circle cx="172" cy="158" r="2.5" fill="#FFB300"/>
+</svg>

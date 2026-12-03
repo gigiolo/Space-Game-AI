@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 04_res_t2_cap
   title: Cupole Geodetiche
-  description: Aumenta massicciamente il limite degli Emitter.
-  icon: {fileID: 0}
+  description: Numero di Emitter +5
+  icon: {fileID: 21300000, guid: b7c05749865ccf3f5f30d815c726ef59, type: 3}
   costType: 0
   tier: 2
   type: 0

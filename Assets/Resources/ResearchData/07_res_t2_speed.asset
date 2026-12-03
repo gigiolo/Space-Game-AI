@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 07_res_t2_speed
   title: Sciame Replicante
-  description: "Aumenta la velocit\xE0 con cui si generano nuovi Emitter."
-  icon: {fileID: 0}
+  description: "Aumenta la velocit\xE0 con cui si generano nuovi Emitter del +20%"
+  icon: {fileID: 21300000, guid: e1023e66ecd24e5299592e229f71df44, type: 3}
   costType: 0
   tier: 2
   type: 0

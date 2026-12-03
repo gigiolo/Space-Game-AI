@@ -22,6 +22,10 @@ public class PlanetProgressRing : MonoBehaviour
     // Riferimenti interni
     private Image _ringImage;
     private float _currentFill = 0f;
+    private float _targetFill = 0f;
+    private bool _isReady = false;
+    private float _evalTimer = 0f;
+    private const float EVAL_INTERVAL = 0.15f;
 
     private void Awake()
     {
@@ -33,57 +37,61 @@ public class PlanetProgressRing : MonoBehaviour
         // Reset iniziale
         _ringImage.fillAmount = 0f;
         if (readyIndicatorObj) readyIndicatorObj.SetActive(false);
+        _evalTimer = EVAL_INTERVAL; // Forza valutazione al primo frame
     }
 
     private void Update()
     {
-        // 1. Controlli di sicurezza
         if (PlanetManager.Instance == null) return;
 
-        // 2. Recupero Dati
-        PlanetData currentPlanet = PlanetManager.Instance.GetCurrentPlanetData();
-        
-        // Se non c'è un pianeta o siamo all'ultimo, barra piena o vuota a scelta
-        if (currentPlanet == null) 
+        _evalTimer += Time.deltaTime;
+        if (_evalTimer >= EVAL_INTERVAL)
         {
-            _ringImage.fillAmount = 0f;
-            return;
+            _evalTimer = 0f;
+
+            PlanetData currentPlanet = PlanetManager.Instance.GetCurrentPlanetData();
+            PlanetData nextPlanet = PlanetManager.Instance.GetNextPlanetData();
+
+            if (currentPlanet == null || nextPlanet == null)
+            {
+                float fallbackFill = (currentPlanet != null) ? 1f : 0f;
+                _ringImage.fillAmount = fallbackFill;
+                _currentFill = fallbackFill;
+                _targetFill = fallbackFill;
+                _ringImage.color = (currentPlanet != null) ? readyColor : progressColor;
+                if (readyIndicatorObj && readyIndicatorObj.activeSelf) readyIndicatorObj.SetActive(false);
+                return;
+            }
+
+            BigDouble currentValue = PlanetManager.Instance.CalculatePlanetValue();
+            BigDouble requiredValue = currentPlanet.GetRequiredPlanetValue();
+
+            float targetFill = 0f;
+            if (requiredValue > 0)
+            {
+                double ratio = (currentValue / requiredValue).ToDouble();
+                targetFill = Mathf.Clamp01((float)ratio);
+            }
+
+            _targetFill = targetFill;
+            _isReady = targetFill >= 1.0f;
+
+            Color targetColor = _isReady ? readyColor : progressColor;
+            if (_ringImage.color != targetColor)
+            {
+                _ringImage.color = targetColor;
+            }
+
+            if (readyIndicatorObj && readyIndicatorObj.activeSelf != _isReady)
+            {
+                readyIndicatorObj.SetActive(_isReady);
+            }
         }
 
-        // 3. Calcolo Progresso (Current / Required)
-        // Usiamo ToDouble() perché BigDouble / BigDouble restituisce un BigDouble, 
-        // ma fillAmount vuole un float.
-        BigDouble currentValue = PlanetManager.Instance.CalculatePlanetValue();
-        BigDouble requiredValue = currentPlanet.requiredPlanetValue;
-
-        float targetFill = 0f;
-
-        if (requiredValue > 0)
+        if (Mathf.Abs(_currentFill - _targetFill) > 0.0005f)
         {
-            // Dividiamo e convertiamo in float. Clampiamo a 1 per non rompere la UI.
-            double ratio = (currentValue / requiredValue).ToDouble();
-            targetFill = (float)ratio;
-            if (targetFill > 1f) targetFill = 1f;
-        }
-
-        // 4. Animazione Fluida (Lerp)
-        _currentFill = Mathf.Lerp(_currentFill, targetFill, Time.deltaTime * smoothSpeed);
-        _ringImage.fillAmount = _currentFill;
-
-        // 5. Gestione Colori e Stati
-        bool isReady = targetFill >= 1.0f;
-
-        if (isReady)
-        {
-            _ringImage.color = readyColor;
-            if (readyIndicatorObj && !readyIndicatorObj.activeSelf) 
-                readyIndicatorObj.SetActive(true);
-        }
-        else
-        {
-            _ringImage.color = progressColor;
-            if (readyIndicatorObj && readyIndicatorObj.activeSelf) 
-                readyIndicatorObj.SetActive(false);
+            _currentFill = Mathf.Lerp(_currentFill, _targetFill, Time.deltaTime * smoothSpeed);
+            _ringImage.fillAmount = _currentFill;
         }
     }
 }

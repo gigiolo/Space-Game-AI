@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Central Sun / Star -->
+  <circle cx="128" cy="128" r="36" fill="#FFB300" stroke="#FFFFFF" stroke-width="4.5"/>
+  <circle cx="128" cy="128" r="22" fill="#FFFFFF"/>
+  <!-- Swarm Orbits -->
+  <circle cx="128" cy="128" r="66" stroke="#00E5FF" stroke-width="2" stroke-dasharray="6 6" fill="none"/>
+  <circle cx="128" cy="128" r="92" stroke="#00E5FF" stroke-width="2" stroke-dasharray="6 6" fill="none"/>
+  <!-- Swarm Collector Hex Panels -->
+  <polygon points="128,52 136,57 136,66 128,71 120,66 120,57" fill="#0B132B" stroke="#00E5FF" stroke-width="2.5"/>
+  <polygon points="128,185 136,190 136,199 128,204 120,199 120,190" fill="#0B132B" stroke="#00E5FF" stroke-width="2.5"/>
+  <polygon points="56,124 64,129 64,138 56,143 48,138 48,129" fill="#0B132B" stroke="#00E5FF" stroke-width="2.5"/>
+  <polygon points="200,124 208,129 208,138 200,143 192,138 192,129" fill="#0B132B" stroke="#00E5FF" stroke-width="2.5"/>
+  <!-- Diagonal Panels -->
+  <polygon points="78,78 85,82 85,90 78,94 71,90 71,82" fill="#0B132B" stroke="#00E5FF" stroke-width="2"/>
+  <polygon points="178,78 185,82 185,90 178,94 171,90 171,82" fill="#0B132B" stroke="#00E5FF" stroke-width="2"/>
+  <polygon points="78,178 85,182 85,190 78,194 71,190 71,182" fill="#0B132B" stroke="#00E5FF" stroke-width="2"/>
+  <polygon points="178,178 185,182 185,190 178,194 171,190 171,182" fill="#0B132B" stroke="#00E5FF" stroke-width="2"/>
+</svg>

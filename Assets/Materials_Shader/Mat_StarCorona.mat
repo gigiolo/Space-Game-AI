@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_StarCorona
+  m_Shader: {fileID: 4800000, guid: e8a94511d7c34b6fa72d8e09f51a2340, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3010
+  stringTagMap:
+    RenderType: Transparent
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _CoronaIntensity: 1
+    - _CrossAngle: 0
+    - _CrossIntensity: 3.6
+    - _CrossLengthFalloff: 0.85
+    - _CrossSharpness: 21
+    - _FramingDamping: 0.3
+    - _MaxOutputLuma: 10
+    - _OverallIntensity: 1
+    - _PlanetOcclusionEnabled: 0
+    - _PlanetRadius: 1
+    - _RayAngleOffset: 1.9148563
+    - _RayCount: 16
+    - _RayIntensity: 2.2
+    - _RayLengthDynamics: 0.2
+    - _RaySharpness: 5
+    - _RotationSpeed: 0
+    - _StarRadius: 0.5
+    - _StreakIntensity: 2.8
+    - _StreakLengthFalloff: 0.85
+    - _StreakSharpness: 30
+    - _SunDiskVisibility: 1
+    m_Colors:
+    - _CoreColor: {r: 3.5, g: 3.8, b: 4.2, a: 1}
+    - _CoronaColor: {r: 1.8, g: 2, b: 2.4, a: 1}
+    - _CrossColor: {r: 3, g: 3.2, b: 3.8, a: 1}
+    - _PlanetCenterWS: {r: 0, g: 0, b: 0, a: 0}
+    - _RaysColor: {r: 2.2, g: 2.5, b: 3, a: 1}
+    - _StreakColor: {r: 2.5, g: 2.8, b: 3.4, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
+--- !u!114 &8759911958847285029
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
+  version: 10

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c4e12fa89b2447eb591a2de9401bf11, type: 3}
+  m_Name: ProbeEvent_GravitationalSlingshot
+  m_EditorClassIdentifier: Assembly-CSharp::ProbeFlightEventSO
+  eventId: event_slingshot
+  eventTitle: Fionda Gravitazionale Inerziale
+  logDescription: La sonda ha intercettato un gradiente gravitazionale favorevole lungo il perielio. L'effetto fionda ha accelerato la traiettoria orbitale, comprimendo i tempi di transito previsti.
+  durationMultiplier: 0.7
+  iridiumMultiplier: 1
+  bonusScanSteps: 0
+  probabilityWeight: 1.2
+  eventIcon: {fileID: 0}
+

@@ -30,5 +30,21 @@ public enum ResearchTarget
     LogisticsCapacity,
     EmitterProductionSpeed,
     ClickProductionPercent, // Aggiunto per futuri usi
-    StorageCapacity         // <--- AGGIUNTO (Fix Errore CS0117)
+    StorageCapacity,        // <--- AGGIUNTO (Fix Errore CS0117)
+    CoolingCapacity         // Dissipazione termica / Radiatori
+}
+
+public enum DroneMissionType
+{
+    Exploration,
+    Colonization,
+    Research
+}
+
+public enum SectorCelestialType
+{
+    StandardBody,    // Asteroide, Luna, Pianeta roccioso
+    GasGiant,        // Gigante gassoso
+    RemoteStar,      // Stella remota (Sfera di Dyson & Wormhole)
+    Singularity      // Buco nero / Pozzo gravitazionale (Dilatazione temporale)
 }

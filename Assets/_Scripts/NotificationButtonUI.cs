@@ -7,6 +7,7 @@ public class NotificationButtonUI : MonoBehaviour
 {
     [Header("UI References")]
     public Image iconImage;
+    public Image ringImage;
     public Button myButton;
     public GameObject adsBadge;
 
@@ -20,12 +21,129 @@ public class NotificationButtonUI : MonoBehaviour
     private LayoutElement _layoutElement;
     private float _originalHeight;
 
+    public NotificationData Data => _data;
+    public bool IsExiting => _isExiting;
+
+    private void Awake()
+    {
+        EnsureReferences();
+    }
+
+    public void EnsureReferences()
+    {
+        if (iconImage == null)
+        {
+            Transform t = transform.Find("Icon_Img");
+            if (t != null) iconImage = t.GetComponent<Image>();
+            if (iconImage == null)
+            {
+                foreach (var img in GetComponentsInChildren<Image>(true))
+                {
+                    if (img.gameObject != gameObject && !img.name.ToLower().Contains("ring") && !img.name.ToLower().Contains("bg") && !img.name.ToLower().Contains("background"))
+                    {
+                        iconImage = img;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (ringImage == null)
+        {
+            Transform t = transform.Find("Ring");
+            if (t != null) ringImage = t.GetComponent<Image>();
+            if (ringImage == null)
+            {
+                foreach (var img in GetComponentsInChildren<Image>(true))
+                {
+                    if (img.name.ToLower().Contains("ring"))
+                    {
+                        ringImage = img;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (myButton == null)
+        {
+            myButton = GetComponent<Button>();
+        }
+
+        if (adsBadge == null)
+        {
+            Transform t = transform.Find("AdsBadge");
+            if (t != null) adsBadge = t.gameObject;
+        }
+    }
+
+    public void Dismiss()
+    {
+        if (_isExiting) return;
+        _isExiting = true;
+        if (myButton != null) myButton.interactable = false;
+        StopAllCoroutines();
+        StartCoroutine(PopOutAndDestroyRoutine());
+    }
+
     public void Setup(NotificationData data)
     {
         _data = data;
+        EnsureReferences();
 
-        if (iconImage != null && data.icon != null) iconImage.sprite = data.icon;
+        NotificationCategoryStyle style = NotificationManager.Instance != null 
+            ? NotificationManager.Instance.GetCategoryStyle(data.category) 
+            : null;
+
+        // 1. Icona specifica della notifica / categoria
+        Sprite finalIcon = data.icon;
+        if (finalIcon == null && style != null)
+        {
+            finalIcon = style.defaultIcon;
+        }
+        if (finalIcon == null && NotificationManager.Instance != null)
+        {
+            finalIcon = NotificationManager.Instance.GetCategoryIcon(data.category);
+        }
+
+        if (iconImage != null && finalIcon != null)
+        {
+            iconImage.sprite = finalIcon;
+            data.icon = finalIcon;
+        }
+
         if (adsBadge != null) adsBadge.SetActive(data.isAds);
+
+        // 2. Colori dell'anello e dell'icona per categoria (default viola attuale #BC13FE)
+        Color targetRingColor = data.customRingColor ?? (style != null ? style.ringColor : NotificationManager.DEFAULT_PURPLE);
+        Color targetIconColor = data.customIconColor ?? (style != null ? style.iconColor : NotificationManager.DEFAULT_PURPLE);
+
+        if (ringImage != null)
+        {
+            ringImage.color = targetRingColor;
+            var themed = ringImage.GetComponent<ThemedUIElement>();
+            if (themed != null) Destroy(themed);
+        }
+
+        if (iconImage != null)
+        {
+            iconImage.color = targetIconColor;
+            var themed = iconImage.GetComponent<ThemedUIElement>();
+            if (themed != null) Destroy(themed);
+        }
+
+        // 3. Aggiorna effetti dinamici al click e pulse con i nuovi colori
+        var invertEffect = GetComponent<ColorInvertEffect>();
+        if (invertEffect != null)
+        {
+            invertEffect.RefreshBaseColors();
+        }
+
+        var pulseEffect = GetComponent<AttentionPulseEffect>();
+        if (pulseEffect != null)
+        {
+            pulseEffect.RefreshBaseColors();
+        }
 
         myButton.onClick.RemoveAllListeners();
         myButton.onClick.AddListener(OnClick);
@@ -80,26 +198,37 @@ public class NotificationButtonUI : MonoBehaviour
         transform.localScale = Vector3.one;
     }
 
-    // --- USCITA (Scala + Altezza Layout) ---
+    // --- USCITA (Riavvolgimento Animazione Entrata + Altezza Layout) ---
     private IEnumerator PopOutAndDestroyRoutine()
     {
         float timer = 0f;
         Vector3 startScale = transform.localScale;
 
-        while (timer < popOutDuration)
+        // Fase 1: Riavvolgimento verso peakScale (1.0 -> 1.2) per ricreare specularmente l'effetto elastico di entrata
+        float expandDuration = popOutDuration * 0.35f;
+        while (timer < expandDuration)
         {
             timer += Time.unscaledDeltaTime;
-            float t = timer / popOutDuration;
-            
-            // Usiamo una curva morbida
-            float smoothT = Mathf.SmoothStep(0, 1, t); 
+            float t = Mathf.SmoothStep(0, 1, timer / expandDuration);
+            transform.localScale = Vector3.Lerp(startScale, Vector3.one * peakScale, t);
+            yield return null;
+        }
 
-            // 1. Riduciamo la pallina visivamente
-            transform.localScale = Vector3.Lerp(startScale, Vector3.zero, smoothT);
+        // Fase 2: Ritiro completo verso lo zero con contrazione dell'altezza nel layout
+        timer = 0f;
+        float shrinkDuration = popOutDuration * 0.65f;
+        Vector3 currentPeak = transform.localScale;
 
-            // 2. Riduciamo lo spazio fisico occupato
-            // IMPORTANTE: Questo funziona solo se "Control Child Size (Height)" è ATTIVO nel Layout Group
-            float currentHeight = Mathf.Lerp(_originalHeight, 0, smoothT);
+        while (timer < shrinkDuration)
+        {
+            timer += Time.unscaledDeltaTime;
+            float t = Mathf.SmoothStep(0, 1, timer / shrinkDuration);
+
+            // 1. Riduciamo la scala a zero (esatto rewind)
+            transform.localScale = Vector3.Lerp(currentPeak, Vector3.zero, t);
+
+            // 2. Riduciamo lo spazio fisico occupato nel container
+            float currentHeight = Mathf.Lerp(_originalHeight, 0, t);
             _layoutElement.preferredHeight = currentHeight;
             _layoutElement.minHeight = currentHeight;
 

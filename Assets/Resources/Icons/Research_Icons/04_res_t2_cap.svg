@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Ground Baseline -->
+  <line x1="28" y1="200" x2="228" y2="200" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Geodesic Dome Outer Arch -->
+  <path d="M48 200 A 80 80 0 0 1 208 200 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Triangular Strut Grid -->
+  <line x1="128" y1="120" x2="128" y2="200" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="128" y1="120" x2="88" y2="200" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="128" y1="120" x2="168" y2="200" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="128" y1="120" x2="56" y2="168" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="128" y1="120" x2="200" y2="168" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="56" y1="168" x2="88" y2="200" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="200" y1="168" x2="168" y2="200" stroke="#00E5FF" stroke-width="2.5"/>
+  <line x1="88" y1="160" x2="168" y2="160" stroke="#00E5FF" stroke-width="2.5"/>
+  <!-- Pressurized Atmosphere Nodes -->
+  <circle cx="128" cy="120" r="5" fill="#FFB300"/>
+  <circle cx="56" cy="168" r="4" fill="#FFB300"/>
+  <circle cx="200" cy="168" r="4" fill="#FFB300"/>
+  <circle cx="128" cy="160" r="4" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Black Hole Singularity Sphere -->
+  <circle cx="128" cy="128" r="34" fill="#05070C" stroke="#FFFFFF" stroke-width="4"/>
+  <!-- Accretion Disk (Tilted) -->
+  <ellipse cx="128" cy="128" rx="98" ry="30" stroke="#FFB300" stroke-width="4.5" transform="rotate(-15 128 128)" fill="none"/>
+  <ellipse cx="128" cy="128" rx="84" ry="22" stroke="#00E5FF" stroke-width="2.5" transform="rotate(-15 128 128)" fill="none"/>
+  <!-- Relativistic Bipolar Jets -->
+  <line x1="128" y1="94" x2="128" y2="22" stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round"/>
+  <polygon points="128,14 121,30 135,30" fill="#00E5FF"/>
+  <line x1="128" y1="162" x2="128" y2="234" stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round"/>
+  <polygon points="128,242 121,226 135,226" fill="#00E5FF"/>
+  <circle cx="128" cy="128" r="8" fill="#FFB300"/>
+</svg>

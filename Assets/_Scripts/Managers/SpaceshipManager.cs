@@ -35,21 +35,7 @@ public class SpaceshipManager : MonoBehaviour
         if (menuPanel) 
         {
             menuPanel.SetActive(false);
-            
-            // --- REGISTRAZIONE MENU ---
-            if (UIManager.Instance != null)
-                UIManager.Instance.RegisterMenu(menuPanel);
         }
-        
-        if (fleet == null || fleet.Count == 0) 
-        {
-            InitializeDatabase();
-        }
-        
-        InitializeUI();
-
-        if (GameManager.Instance)
-            GameManager.Instance.OnEconomyUpdated += RefreshAllSlots;
     }
 
     private void OnDestroy()
@@ -60,36 +46,14 @@ public class SpaceshipManager : MonoBehaviour
 
     public BigDouble GetTotalSpaceshipSpeed()
     {
-        BigDouble total = 0;
-        foreach (var ship in fleet)
-        {
-            total += ship.GetCurrentSpeed();
-        }
-        return total;
+        return 0;
     }
 
     public void ToggleMenu()
     {
         if (menuPanel)
         {
-            bool opening = !menuPanel.activeSelf;
-            
-            if (!opening)
-            {
-                // CHIUSURA
-                UIPopupEffect effect = menuPanel.GetComponent<UIPopupEffect>();
-                if (effect != null) effect.Close();
-                else menuPanel.SetActive(false);
-            }
-            else
-            {
-                // APERTURA - Chiudi gli altri!
-                if (UIManager.Instance != null)
-                    UIManager.Instance.CloseAllMenusExcept(menuPanel);
-
-                menuPanel.SetActive(true);
-                RefreshAllSlots();
-            }
+            menuPanel.SetActive(false);
         }
     }
 
@@ -109,15 +73,33 @@ public class SpaceshipManager : MonoBehaviour
     public void LoadFleetLevels(List<ResearchSaveData> savedData)
     {
         InitializeDatabase(); 
-        foreach (var ship in fleet) ship.currentLevel = 0;
-
-        if (savedData != null)
+        if (fleet != null)
         {
+            foreach (var ship in fleet) if (ship != null) ship.currentLevel = 0;
+        }
+
+        if (savedData != null && savedData.Count > 0)
+        {
+            int loadedCount = 0;
             foreach (var saved in savedData)
             {
-                var item = fleet.Find(x => x.info.id == saved.id);
-                if (item != null) item.currentLevel = saved.level;
+                if (saved == null || string.IsNullOrEmpty(saved.id)) continue;
+                var item = fleet.Find(x => x != null && x.info != null && string.Equals(x.info.id?.Trim(), saved.id.Trim(), System.StringComparison.OrdinalIgnoreCase));
+                if (item != null)
+                {
+                    item.currentLevel = saved.level;
+                    loadedCount++;
+                }
+                else
+                {
+                    Debug.LogWarning($"<color=yellow>[SpaceshipManager]</color> Nave salvata con ID '{saved.id}' (Liv. {saved.level}) non trovata nella flotta.");
+                }
             }
+            Debug.Log($"<color=green>[SpaceshipManager]</color> Caricate {loadedCount}/{savedData.Count} navi della flotta.");
+        }
+        else
+        {
+            Debug.Log("<color=grey>[SpaceshipManager]</color> Nessuna nave presente nei dati di salvataggio (livello 0).");
         }
         RefreshAllSlots();
     }
@@ -159,6 +141,7 @@ public class SpaceshipManager : MonoBehaviour
             ship.currentLevel++;
             RefreshAllSlots();
             GameManager.Instance.ForceUIUpdate();
+            GameManager.Instance.SaveGame();
         }
     }
 

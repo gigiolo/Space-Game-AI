@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_PlanetaryRing_Uranus
+  m_Shader: {fileID: 4800000, guid: 8f51a4c9b2e34d708812c3456789abcd, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _SHADOWENABLED_ON
+  - _USEPROCEDURALBANDS_ON
+  m_LightmapFlags: 0
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 1
+  m_CustomRenderQueue: 3030
+  stringTagMap: {}
+  disabledShaderPasses:
+  - MOTIONVECTORS
+  - SHADOWCASTER
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AmbientIntensity: 0.05
+    - _BandContrast: 0.85
+    - _BandFrequency: 52
+    - _CassiniDepth: 0.02
+    - _CassiniPosition: 0.72
+    - _CassiniWidth: 0.025
+    - _EdgeFeather: 0.025
+    - _EnckePosition: 0.88
+    - _EnckeWidth: 0.008
+    - _ForwardScatterExponent: 5
+    - _ForwardScatterStrength: 1.7
+    - _InnerRadius: 1.55
+    - _NoiseScale: 160
+    - _OuterRadius: 1.95
+    - _ParticulateNoise: 0.3
+    - _PlanetRadius: 1
+    - _RingDensity: 0.85
+    - _ShadowEnabled: 1
+    - _ShadowSoftness: 0.03
+    - _SunIntensity: 2.2
+    - _TextureContribution: 0
+    - _UseProceduralBands: 1
+    m_Colors:
+    - _BaseColor: {r: 0.65, g: 0.82, b: 0.92, a: 0.75}
+    - _ForwardScatterTint: {r: 0.8, g: 0.92, b: 1, a: 1}
+    - _InnerColor: {r: 0.5, g: 0.7, b: 0.85, a: 0.5}
+    - _OuterColor: {r: 0.68, g: 0.85, b: 0.95, a: 0.7}
+    - _PlanetPosition: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadowColor: {r: 0.01, g: 0.015, b: 0.03, a: 1}
+    - _StarPosition: {r: 0, g: 0, b: 0, a: 0}
+    - _SunDirection: {r: 0, g: 0, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

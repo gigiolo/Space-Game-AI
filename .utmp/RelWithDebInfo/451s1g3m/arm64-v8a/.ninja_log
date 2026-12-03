@@ -26,3 +26,12 @@
 75	6276	7989712533988002	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	4b459c65865b859a
 250	6378	7989712535039546	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	cc41adc62a787486
 6379	6867	7989712539997526	C:/Users/giova/Space_game/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/451s1g3m/obj/arm64-v8a/libgame.so	8f2a3cd694adca47
+140	19703	8018256067220327	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	b6515facd7777742
+72	19708	8018256067409541	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	ed78183911d34657
+103	19714	8018256067235601	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	6b4bd13409af544b
+156	19778	8018256068403333	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	ad68e2bb323056ad
+87	19872	8018256069301175	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	68b03beb4609c851
+122	20386	8018256074542648	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	3ea2343f2520cf24
+174	20594	8018256076697552	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	cc41adc62a787486
+48	20620	8018256076864952	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	4b459c65865b859a
+20621	21176	8018256082351616	C:/Users/giova/Space_game/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/451s1g3m/obj/arm64-v8a/libgame.so	8f2a3cd694adca47

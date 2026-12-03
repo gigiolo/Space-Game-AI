@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- FULL 360° ORBITAL RING STATION ICON -->
+  <defs>
+    <radialGradient id="planetGrad" cx="120" cy="120" r="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A2E5A"/>
+      <stop offset="60%" stop-color="#0B132B"/>
+      <stop offset="100%" stop-color="#040816"/>
+    </radialGradient>
+    <linearGradient id="ringHullGradComp" x1="40" y1="90" x2="216" y2="166" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#243354"/>
+      <stop offset="50%" stop-color="#0E162C"/>
+      <stop offset="100%" stop-color="#060A16"/>
+    </linearGradient>
+    <linearGradient id="blueGlowGrad" x1="40" y1="90" x2="216" y2="166" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0055FF"/>
+      <stop offset="30%" stop-color="#00D4FF"/>
+      <stop offset="70%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#0066FF"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="rotate(-22 128 128)">
+    <!-- BACK HALF OF ORBITAL RING (BEHIND PLANET) -->
+    <!-- Outer Back Ring Rim -->
+    <path d="M 38 128 A 90 38 0 0 1 218 128" stroke="#FFFFFF" stroke-width="3" opacity="0.45"/>
+    <path d="M 44 128 A 84 34 0 0 1 212 128" stroke="#0055FF" stroke-width="4" opacity="0.5"/>
+    <path d="M 44 128 A 84 34 0 0 1 212 128" stroke="#00E5FF" stroke-width="1.5" stroke-dasharray="8 6" opacity="0.6"/>
+
+    <!-- CENTRAL PLANETARY BODY -->
+    <circle cx="128" cy="128" r="44" fill="url(#planetGrad)" stroke="#FFFFFF" stroke-width="3.5"/>
+    <!-- Atmosphere Rim Glow -->
+    <circle cx="128" cy="128" r="44" stroke="#00E5FF" stroke-width="2" opacity="0.8"/>
+    <!-- Planetary Grid / Equator -->
+    <ellipse cx="128" cy="128" rx="44" ry="18" stroke="#00E5FF" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.45"/>
+    <!-- Central Research Hub / Polar Core -->
+    <circle cx="128" cy="128" r="7" fill="#0B132B" stroke="#00E5FF" stroke-width="2"/>
+    <circle cx="128" cy="128" r="3" fill="#FFB300"/>
+
+    <!-- RADIAL SPACE ELEVATORS / TRANSIT SPOKES -->
+    <line x1="128" y1="84" x2="128" y2="92" stroke="#FFFFFF" stroke-width="2.5"/>
+    <line x1="128" y1="164" x2="128" y2="172" stroke="#FFFFFF" stroke-width="2.5"/>
+    <line x1="84" y1="128" x2="42" y2="128" stroke="#00E5FF" stroke-width="2" stroke-dasharray="3 3"/>
+    <line x1="172" y1="128" x2="214" y2="128" stroke="#00E5FF" stroke-width="2" stroke-dasharray="3 3"/>
+
+    <!-- FRONT HALF OF ORBITAL RING (IN FRONT OF PLANET) -->
+    <!-- Solid Armored Body -->
+    <!-- Band between rx=94, ry=40 and rx=80, ry=32 -->
+    <path d="M 34 128 A 94 40 0 0 0 222 128 L 210 128 A 82 33 0 0 1 46 128 Z" 
+          fill="url(#ringHullGradComp)" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+
+    <!-- Luminous Blue Energy Channel -->
+    <path d="M 40 128 A 88 36 0 0 0 216 128" stroke="#0055FF" stroke-width="6" opacity="0.6"/>
+    <path d="M 40 128 A 88 36 0 0 0 216 128" stroke="url(#blueGlowGrad)" stroke-width="3.5"/>
+    <path d="M 42 128 A 88 36 0 0 0 214 128" stroke="#FFFFFF" stroke-width="1.5"/>
+    <path d="M 38 128 A 91 38 0 0 0 218 128" stroke="#00E5FF" stroke-width="1.5" stroke-dasharray="10 4"/>
+
+    <!-- Ring Hull Seams / Bulkheads -->
+    <line x1="72" y1="147" x2="77" y2="157" stroke="#FFFFFF" stroke-width="2"/>
+    <line x1="102" y1="158" x2="104" y2="168" stroke="#FFFFFF" stroke-width="2"/>
+    <line x1="154" y1="158" x2="152" y2="168" stroke="#FFFFFF" stroke-width="2"/>
+    <line x1="184" y1="147" x2="179" y2="157" stroke="#FFFFFF" stroke-width="2"/>
+
+    <!-- GLOWING NODE BEACONS (MATCHING 3D SCREENSHOT) -->
+    <!-- Left Junction Beacon -->
+    <circle cx="58" cy="140" r="5" fill="#FFFFFF" stroke="#00E5FF" stroke-width="2"/>
+    <circle cx="58" cy="140" r="2" fill="#00E5FF"/>
+    <!-- Center Apex Beacon -->
+    <circle cx="128" cy="167" r="7" fill="#FFFFFF" stroke="#00E5FF" stroke-width="2.5"/>
+    <circle cx="128" cy="167" r="3" fill="#00E5FF"/>
+    <!-- Right Junction Beacon -->
+    <circle cx="198" cy="140" r="5" fill="#FFFFFF" stroke="#00E5FF" stroke-width="2"/>
+    <circle cx="198" cy="140" r="2" fill="#00E5FF"/>
+
+    <!-- STAGGERED EXTENSION RAILS AT FLANKS (MATCHING 3D MODEL) -->
+    <!-- Left Staggered Rails -->
+    <path d="M 28 126 A 98 42 0 0 0 46 142" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+    <path d="M 22 128 A 104 44 0 0 0 38 138" stroke="#00E5FF" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+    <!-- Right Staggered Rails -->
+    <path d="M 228 126 A 98 42 0 0 1 210 142" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+    <path d="M 234 128 A 104 44 0 0 1 218 138" stroke="#00E5FF" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+  </g>
+
+  <!-- HUD Telemetry Elements -->
+  <line x1="24" y1="36" x2="48" y2="36" stroke="#00E5FF" stroke-width="1.5"/>
+  <line x1="24" y1="36" x2="24" y2="48" stroke="#00E5FF" stroke-width="1.5"/>
+  <circle cx="48" cy="36" r="2" fill="#FFB300"/>
+
+  <line x1="232" y1="220" x2="208" y2="220" stroke="#00E5FF" stroke-width="1.5"/>
+  <line x1="232" y1="220" x2="232" y2="208" stroke="#00E5FF" stroke-width="1.5"/>
+  <circle cx="208" cy="220" r="2" fill="#FFB300"/>
+</svg>

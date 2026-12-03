@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Inverse Thermodynamic Hourglass -->
+  <polygon points="56,44 200,44 144,128 200,212 56,212 112,128" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Lower Chamber: Ordered Perfect Crystal -->
+  <polygon points="128,162 148,188 128,206 108,188" fill="#00E5FF" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="128" cy="188" r="4" fill="#FFB300"/>
+  <!-- Upper Chamber: Dispersing Quantum Particles -->
+  <circle cx="128" cy="74" r="4" fill="#FFB300"/>
+  <circle cx="106" cy="62" r="3" fill="#00E5FF"/>
+  <circle cx="150" cy="62" r="3" fill="#00E5FF"/>
+  <circle cx="94" cy="86" r="3" fill="#00E5FF"/>
+  <circle cx="162" cy="86" r="3" fill="#00E5FF"/>
+  <!-- Singularity Valve -->
+  <circle cx="128" cy="128" r="6" fill="#FFFFFF"/>
+</svg>

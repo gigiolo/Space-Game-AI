@@ -122,6 +122,13 @@ public class LandingSequenceController : MonoBehaviour
             targetPos = (mainCamera.transform.position + mainCamera.transform.forward * 10f).normalized * planetRadius;
         }
 
+        // Calcolo posizione ideale: trova terraferma su pianeti con maschera o quota orbitale per gassosi
+        if (planetVisuals != null)
+        {
+            Vector3 dirFromPlanet = (targetPos - planetVisuals.transform.position).normalized;
+            targetPos = planetVisuals.GetIdealLandingPosition(dirFromPlanet);
+        }
+
         // 3. Spawna la Nave
         if (spaceshipPrefab != null)
         {

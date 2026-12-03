@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using Random = System.Random;
 
@@ -169,6 +169,26 @@ namespace BreakInfinity
             }
 
             return result;
+        }
+
+        public static bool TryParse(string value, out BigDouble result)
+        {
+            result = Zero;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            try
+            {
+                result = Parse(value);
+                return !IsNaN(result);
+            }
+            catch
+            {
+                result = Zero;
+                return false;
+            }
         }
 
         public double ToDouble()

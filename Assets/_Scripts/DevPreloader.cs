@@ -20,6 +20,12 @@ public class DevPreloader : MonoBehaviour
             // Istanzio il Prefab Unico (che contiene GameManager, UI, EventSystem, ecc.)
             if (coreSystemsPrefab) 
             {
+                var existingEventSystem = FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>();
+                if (existingEventSystem != null)
+                {
+                    existingEventSystem.gameObject.SetActive(false);
+                    Destroy(existingEventSystem.gameObject);
+                }
                 Instantiate(coreSystemsPrefab);
             }
             else

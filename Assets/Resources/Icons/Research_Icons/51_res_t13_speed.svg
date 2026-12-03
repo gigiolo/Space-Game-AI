@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Cosmic DNA Synthetic Double Helix -->
+  <path d="M84 40 Q 128 88 172 128 T 84 216" stroke="#FFFFFF" stroke-width="4.5" fill="none"/>
+  <path d="M172 40 Q 128 88 84 128 T 172 216" stroke="#00E5FF" stroke-width="4.5" fill="none"/>
+  <!-- Base Pairs / Quantum Rungs -->
+  <line x1="98" y1="62" x2="158" y2="62" stroke="#FFB300" stroke-width="3"/>
+  <line x1="86" y1="102" x2="170" y2="102" stroke="#FFB300" stroke-width="3"/>
+  <line x1="86" y1="154" x2="170" y2="154" stroke="#FFB300" stroke-width="3"/>
+  <line x1="98" y1="194" x2="158" y2="194" stroke="#FFB300" stroke-width="3"/>
+  <!-- Spontaneous Mutation Nodes -->
+  <circle cx="128" cy="62" r="5" fill="#FFFFFF"/>
+  <circle cx="128" cy="128" r="8" fill="#FFB300"/>
+  <circle cx="128" cy="194" r="5" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f8e71c9bfa045f47aa4d25c2391e888, type: 3}
+  m_Name: Sector_U_T3_02
+  m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
+  id: Sector_U_T3_02
+  targetName: Fenditura Gravitazionale
+  description: 'Distorsione relativistica locale che comprime il tessuto spazio-temporale e libera immensi flussi di energia.'
+  icon: {fileID: 21300000, guid: 5539ac42be341a6449d04fd2e146b37a, type: 3}
+  celestialType: 0
+  kinematicType: 0
+  heliocentricOrbitRelation: 0
+  isExternalOrbit: 0
+  enableSelfRotation: 0
+  selfRotationSpeed: 0
+  associatedPlanetIndex: -1
+  tierDistanceLevel: 3
+  distanceLightYears: 1.25
+  orbitAngleDegrees: 195
+  hasEllipticalOrbit: 1
+  overrideSemiMajorAxis: 0
+  overrideEccentricity: -1
+  overrideInclinationDegrees: -999
+  customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
+  fixedEnergyCost: 50000000
+  durationSeconds: 420
+  requiredScans: 5
+  minDataDrops: 1
+  maxDataDrops: 3
+  theoryPool:
+  - theory: {fileID: 11400000, guid: fb082f1e65478b9479598b57adedaf99, type: 2}
+    dropWeight: 45
+  - theory: {fileID: 11400000, guid: abf123a7ff181e146b1db302ce0b1484, type: 2}
+    dropWeight: 35
+  - theory: {fileID: 11400000, guid: fadb9916a57c377488b035ba94fb50cd, type: 2}
+    dropWeight: 20
+  exclusiveTheoryReward: {fileID: 0}
+  potentialTheories: []
+  minIridiumPerScan: 42
+  maxIridiumPerScan: 80
+  passiveIridiumPerHour: 65
+  minEnergyPerScan: 0
+  maxEnergyPerScan: 0
+  unlockedStoryChapter: {fileID: 0}
+  requiredColonizationProbes: 5
+  colonizationEnergyCost: 150000000
+  colonizationIridiumCost: 25
+  localEnergyPerSec: 3500
+  autonomousOutpostRangeLightYears: 0.5
+  colonyShipmentIntervalMinutes: 10
+  colonyShipmentIridiumAmount: 22
+  timeDilationSimulatedHours: 4
+  opensWormholeOnDysonCompletion: 0

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Radiator Heat Fins Array -->
+  <line x1="128" y1="28" x2="128" y2="228" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+  <rect x="120" y="24" width="16" height="208" rx="4" fill="#131B2E" stroke="#FFFFFF" stroke-width="3"/>
+  <!-- Left Fins -->
+  <path d="M120 60 L48 44 L48 76 L120 92 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <line x1="56" y1="58" x2="112" y2="70" stroke="#00E5FF" stroke-width="2"/>
+  <path d="M120 112 L48 96 L48 128 L120 144 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <line x1="56" y1="110" x2="112" y2="122" stroke="#00E5FF" stroke-width="2"/>
+  <path d="M120 164 L48 148 L48 180 L120 196 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <line x1="56" y1="162" x2="112" y2="174" stroke="#00E5FF" stroke-width="2"/>
+  <!-- Right Fins -->
+  <path d="M136 60 L208 44 L208 76 L136 92 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <line x1="200" y1="58" x2="144" y2="70" stroke="#00E5FF" stroke-width="2"/>
+  <path d="M136 112 L208 96 L208 128 L136 144 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <line x1="200" y1="110" x2="144" y2="122" stroke="#00E5FF" stroke-width="2"/>
+  <path d="M136 164 L208 148 L208 180 L136 196 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <line x1="200" y1="162" x2="144" y2="174" stroke="#00E5FF" stroke-width="2"/>
+  <!-- Thermal Core Nodes -->
+  <circle cx="128" cy="76" r="4.5" fill="#FFB300"/>
+  <circle cx="128" cy="128" r="4.5" fill="#FFB300"/>
+  <circle cx="128" cy="180" r="4.5" fill="#FFB300"/>
+</svg>

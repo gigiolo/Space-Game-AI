@@ -92,8 +92,17 @@ public static class GameBalanceManifesto
       essere premiante. Per raddoppiare i Nodi, il giocatore deve viaggiare o resettare, non "farmare" 
       a vuoto sul muro di fine Tier.
 
-    7. ALTRE REGOLE
-    - Nessuna ricerca che aumenta la durata dei guadagni offline (questo sarà un contenuto a pagamento)
+    7. REGOLE DELLO STOCCAGGIO E GUADAGNI OFFLINE (GIOCO PREMIUM)
+    ----------------------------------------------------------------------------------------------------
+    - Regola della Base Rispettosa (8 Ore): La capacità base degli accumulatori/condensatori parte da 8 ore 
+      (28.800 secondi) a piena efficienza passiva (100% offline production ratio), rispettando il tempo del giocatore.
+      
+    - Regola della Progressione Tecnologica (24-48 Ore): Le ricerche di stoccaggio e le teorie dei droni 
+      espandono i banchi di condensatori fino a traguardi di 24-48 ore (+2h/+4h per livello), 
+      premiando la progressione in-game senza alcuna microtransazione.
+      
+    - Regola del Cutoff di Sicurezza: Superata la capienza massima, i circuiti di sicurezza arrestano 
+      la raccolta energetica (hard cutoff al 100%) per evitare sovraccarichi alla griglia planetaria.
 
     ====================================================================================================
     */

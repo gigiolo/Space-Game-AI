@@ -14,16 +14,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlanetVisualData
   resolution: 4
   radius: 1
-  albedoMap: {fileID: 2800000, guid: cce2301743d2141678f7423df467472c, type: 3}
+  albedoMap: {fileID: 2800000, guid: 40fd5dfcdc918d847845633a08d39967, type: 3}
   normalMap: {fileID: 0}
   emissionMap: {fileID: 0}
   tintColor: {r: 1, g: 1, b: 1, a: 1}
+  hasSpecularGlint: 0
+  specularMask: {fileID: 0}
+  specularIntensity: 0
+  specularSmoothness: 0.5
+  specularColor: {r: 1, g: 0.98, b: 0.95, a: 1}
   hasAtmosphere: 1
-  atmosphereColor: {r: 0.7725491, g: 0.6156863, b: 0.40784317, a: 1}
-  atmosphereHeight: 1
-  fresnelPower: 8
+  atmosphereColor: {r: 0.95, g: 0.35, b: 0.12, a: 0.95}
+  sunsetColor: {r: 1, g: 0.75, b: 0.2, a: 1}
+  atmosphereHeight: 1.025
+  fresnelPower: 4.2
+  surfaceHazeIntensity: 0.85
+  surfaceHazePower: 3.2
   hasClouds: 0
   cloudTexture: {fileID: 0}
   cloudColor: {r: 1, g: 1, b: 1, a: 0.9}
+  cloudDensity: 0.5
   cloudHeight: 1.03
   cloudRotationSpeed: -5
+  cloudShadowIntensity: 0.45
+  cloudShadowOffset: 0.012

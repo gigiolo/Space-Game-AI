@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Isometric Self-Replicating Crystal Matrix -->
+  <!-- Center Main Cube -->
+  <polygon points="128,72 168,95 168,142 128,165 88,142 88,95" fill="#0B132B" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"/>
+  <line x1="128" y1="165" x2="128" y2="118" stroke="#FFFFFF" stroke-width="3"/>
+  <line x1="128" y1="118" x2="88" y2="95" stroke="#FFFFFF" stroke-width="3"/>
+  <line x1="128" y1="118" x2="168" y2="95" stroke="#FFFFFF" stroke-width="3"/>
+  <!-- Replicated Child Cubes (Offshoot vectors) -->
+  <polygon points="68,44 92,58 92,86 68,100 44,86 44,58" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5"/>
+  <polygon points="188,44 212,58 212,86 188,100 164,86 164,58" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5"/>
+  <polygon points="128,176 152,190 152,218 128,232 104,218 104,190" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5"/>
+  <!-- Replication Flow Nodes -->
+  <circle cx="128" cy="118" r="5" fill="#FFB300"/>
+  <circle cx="68" cy="72" r="3.5" fill="#FFB300"/>
+  <circle cx="188" cy="72" r="3.5" fill="#FFB300"/>
+  <circle cx="128" cy="204" r="3.5" fill="#FFB300"/>
+</svg>

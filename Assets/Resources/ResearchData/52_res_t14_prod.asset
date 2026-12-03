@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 52_res_t14_prod
   title: Il Fine Ultimo
   description: Moltiplica ESPONENZIALMENTE la produzione (x5).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 9dcf25d9868e6608072503fb09da18e1, type: 3}
   costType: 0
   tier: 14
   type: 1

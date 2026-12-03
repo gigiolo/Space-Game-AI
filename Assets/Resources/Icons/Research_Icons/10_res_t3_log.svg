@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Wormhole Hourglass Throat -->
+  <path d="M48 48 C96 96 96 160 48 208 L208 208 C160 160 160 96 208 48 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Singularity Throat Rings -->
+  <ellipse cx="128" cy="128" rx="20" ry="10" fill="#FFB300" stroke="#FFFFFF" stroke-width="2.5"/>
+  <ellipse cx="128" cy="94" rx="42" ry="14" stroke="#00E5FF" stroke-width="3" fill="none"/>
+  <ellipse cx="128" cy="162" rx="42" ry="14" stroke="#00E5FF" stroke-width="3" fill="none"/>
+  <!-- Event Inflow / Logistics Stream -->
+  <line x1="128" y1="28" x2="128" y2="76" stroke="#00E5FF" stroke-width="3" stroke-linecap="round"/>
+  <line x1="128" y1="180" x2="128" y2="228" stroke="#00E5FF" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="128" cy="28" r="3.5" fill="#00E5FF"/>
+  <circle cx="128" cy="228" r="3.5" fill="#00E5FF"/>
+</svg>

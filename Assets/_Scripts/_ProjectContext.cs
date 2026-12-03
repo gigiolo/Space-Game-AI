@@ -52,11 +52,6 @@ Sviluppare **"Space Inc."**, un videogioco Mobile (Android/iOS) di tipo **Idle/C
     * Supporta costi manuali (primi livelli) e curve esponenziali/lineari (livelli infiniti).
     * Reset dei livelli al cambio pianeta.
 
-* **`DailyGiftManager`:**
-    * Gestisce premi giornalieri (28 giorni ciclici definiti in `DailyRewardSO`).
-    * Logica temporale basata su `DateTime` e "Logical Day" (reset alle 03:00 AM).
-    * Integra notifiche visive.
-
 * **`NotificationManager` & `RewardNotificationManager`:**
     * Sistema centralizzato per popup e banner laterali (`NotificationButtonUI`).
     * `RewardNotificationManager`: Genera premi "Energy Bonus" periodici basati sulla produzione attuale.
@@ -82,9 +77,10 @@ Supporta un sistema ibrido stile "Egg Inc":
 1.  **Manual List:** I primi livelli hanno costi fissi definiti a mano.
 2.  **Automatic Curve:** Dopo la lista manuale, usa `Base * (Factor ^ LevelsBeyondManual)`.
 
-### C. Offline Calculation
-* Max Tempo Offline: `7200s (2h)` base + Bonus Ricerca.
-* Capacità Accumulo: Se il giocatore sta via più del tempo massimo, guadagna solo fino al cap ("Batteries Died").
+### C. Offline Calculation (Modello Premium)
+* Max Tempo Offline: `28800s (8h)` base + Bonus Ricerca (+2h / 7200s per livello) e Teorie Droni (fino a 24-48h).
+* Efficienza Offline: 100% dell'income passivo stabile (`offlineProductionRatio = 1.0`).
+* Capacità Accumulo: Al raggiungimento del 100% della capienza dei condensatori, interviene l'hard cutoff di sicurezza della rete ("Capacità degli accumulatori esaurita dopo X ore di produzione").
 
 ---
 
@@ -94,7 +90,6 @@ Struttura JSON complessa che include:
 * **Progressione:** `ScientificNodes` (Prestigio), `CurrentPlanetIndex`.
 * **Stato Viaggio:** `isPreparingForLaunch`, `launchPreparationProgress`, `lockedLaunchRequirement`.
 * **Visual:** `cityLightPositions` (Lista stringhe coordinate luci pianeta).
-* **Daily:** Timestamp ultimo claim, indice giorno corrente.
 
 ---
 
@@ -150,8 +145,8 @@ Usa questi riferimenti esatti per evitare errori di compilazione.
 
 ### PLANET MANAGER (Singleton: PlanetManager.Instance)
 - Dati: `GetCurrentPlanetData()` -> restituisce `PlanetData` (SO).
-- Stato: `isPreparingForLaunch` (bool), `isTraveling` (bool).
-- Metodi: `StartLaunchPreparation()`.
+- Stato: `isPreparingForLaunch` (bool), `isTraveling` (bool), `launchPreparationProgress` (BigDouble), `lockedLaunchRequirement` (BigDouble).
+- Metodi: `StartLaunchPreparation()`, `IsPreparationComplete()`, `GetLaunchEnergyRequirement()`, `StartInterplanetaryTravel()`.
 
 ### UTILS & MATH
 - BigDouble: Usare `BigDouble` per tutto.

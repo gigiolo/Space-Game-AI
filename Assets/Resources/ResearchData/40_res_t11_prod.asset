@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 40_res_t11_prod
   title: Sintesi di Universi Paralleli
   description: Aumenta la produzione globale (+10000% per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 97948b786d3e195bd4f40c532468cfff, type: 3}
   costType: 0
   tier: 11
   type: 1

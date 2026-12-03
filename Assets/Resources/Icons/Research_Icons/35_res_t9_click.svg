@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- 3D Deformed Spacetime Grid -->
+  <path d="M32 90 Q 128 150 224 90" stroke="#00E5FF" stroke-width="3" fill="none"/>
+  <path d="M32 128 Q 128 200 224 128" stroke="#00E5FF" stroke-width="3.5" fill="none"/>
+  <path d="M32 166 Q 128 230 224 166" stroke="#00E5FF" stroke-width="3" fill="none"/>
+  <line x1="68" y1="78" x2="68" y2="182" stroke="#FFFFFF" stroke-width="2.5" opacity="0.6"/>
+  <line x1="188" y1="78" x2="188" y2="182" stroke="#FFFFFF" stroke-width="2.5" opacity="0.6"/>
+  <!-- Deep Gravity Convergence Well (Finger Tap Point) -->
+  <circle cx="128" cy="164" r="18" fill="#0B132B" stroke="#FFB300" stroke-width="4"/>
+  <circle cx="128" cy="164" r="6" fill="#FFFFFF"/>
+  <line x1="128" y1="40" x2="128" y2="136" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="128,146 122,130 134,130" fill="#FFFFFF"/>
+</svg>

@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Mat_Atmosphere_Base
-  m_Shader: {fileID: -6465566751694194690, guid: a82fb6eca61bd0e4bb1ebb3907997d02, type: 3}
+  m_Shader: {fileID: 4800000, guid: 4e2828abcc371f466d3397194788e6ec, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -16,34 +16,34 @@ Material:
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses:
-  - MOTIONVECTORS
+  m_CustomRenderQueue: 3020
+  stringTagMap:
+    RenderType: Transparent
+  disabledShaderPasses: []
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs:
-    - unity_Lightmaps:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_LightmapsInd:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_ShadowMasks:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
+    m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _FresnelPower: 4
-    - _QueueControl: 0
+    - _AtmosphereHeight: 1.028
+    - _AtmosphereIntensity: 1.25
+    - _DensityFalloff: 3.5
+    - _FresnelPower: 3.5
+    - _NightAmbient: 0
+    - _QueueControl: 1
     - _QueueOffset: 0
-    - _XRMotionVectorsPass: 1
+    - _SunHaloIntensity: 0.5
+    - _SunHaloPower: 8
+    - _SunsetIntensity: 1.1
+    - _TerminatorBias: -0.08
+    - _TerminatorSoftness: 0.35
     m_Colors:
-    - _BaseColor: {r: 0.5056603, g: 1.525339, b: 4, a: 1}
+    - _BaseColor: {r: 0.7294118, g: 0.35686275, b: 0.2392157, a: 0.95}
+    - _PlanetPosition: {r: 0, g: 0, b: 0, a: 0}
+    - _SunColor: {r: 1, g: 0.95, b: 0.85, a: 1}
+    - _SunDirection: {r: 0, g: 0, b: 0, a: 0}
+    - _SunsetColor: {r: 1, g: 0.45, b: 0.2, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &8759911958847285027

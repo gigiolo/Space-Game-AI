@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 28_res_t8_prod
   title: Estrai-Buchi Neri
   description: Aumenta la produzione globale (+2500% per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: fe5f7a82f3c231c3cab65a226a3b7b87, type: 3}
   costType: 0
   tier: 8
   type: 1

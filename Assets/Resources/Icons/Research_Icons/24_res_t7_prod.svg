@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Cosmic Superstring Filament Reactor -->
+  <!-- Clamping Electrodes -->
+  <polygon points="32,64 74,96 74,160 32,192" fill="#131B2E" stroke="#FFFFFF" stroke-width="4"/>
+  <polygon points="224,64 182,96 182,160 224,192" fill="#131B2E" stroke="#FFFFFF" stroke-width="4"/>
+  <!-- Vibrating Cosmic String -->
+  <path d="M74 128 Q 102 70 128 128 T 182 128" stroke="#00E5FF" stroke-width="4.5" fill="none"/>
+  <path d="M74 128 Q 102 186 128 128 T 182 128" stroke="#FFB300" stroke-width="3" fill="none" opacity="0.8"/>
+  <line x1="74" y1="128" x2="182" y2="128" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="4 4"/>
+  <!-- High Harmonic Nodes -->
+  <circle cx="128" cy="128" r="8" fill="#FFFFFF" stroke="#00E5FF" stroke-width="2.5"/>
+</svg>

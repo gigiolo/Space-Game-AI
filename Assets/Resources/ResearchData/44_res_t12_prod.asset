@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 44_res_t12_prod
   title: "Assimilazione della Realt\xE0"
   description: Aumenta la produzione globale (+25000% per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 970bd4daa38d320cbe1c5495c9a44feb, type: 3}
   costType: 0
   tier: 12
   type: 1

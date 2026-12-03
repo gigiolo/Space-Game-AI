@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 37_res_t10_cap
   title: Punto Omega
   description: Aumenta il limite di Emitter (+125 per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 2e729ecdc0dca4cbabb00cfdb98354af, type: 3}
   costType: 0
   tier: 10
   type: 0

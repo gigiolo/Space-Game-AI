@@ -4,7 +4,7 @@ using System;
 
 public class DroneEventsHandler : MonoBehaviour
 {
-    // ID base univoco per evitare conflitti con Viaggi (100), Regali (200) o Offline (300)
+    // ID base univoco per evitare conflitti con Viaggi (100) o Offline (300)
     private const int BASE_DRONE_NOTIF_ID = 4000;
 
     private void Start()
@@ -47,9 +47,10 @@ public class DroneEventsHandler : MonoBehaviour
                 // 3. FIX: Convertiamo in ora LOCALE aggiungendo il tempo mancante al fuso orario del telefono
                 DateTime localDeliveryTime = DateTime.Now.Add(timeRemaining);
 
+                string targetName = drone.targetData != null ? drone.targetData.targetName : "Settore";
                 LocalNotificationController.Instance.ScheduleNotification(
                     "Sonda Rientrata! 🛰️",
-                    $"La spedizione {drone.missionData.missionName} ha completato l'analisi. Raccogli i dati!",
+                    $"La spedizione {targetName} ha completato l'analisi. Raccogli i dati!",
                     localDeliveryTime,
                     BASE_DRONE_NOTIF_ID + drone.slotIndex
                 );

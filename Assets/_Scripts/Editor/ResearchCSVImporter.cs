@@ -144,5 +144,8 @@ public class ResearchCSVImporter : EditorWindow
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
         Debug.Log($"<color=green>SUCCESS!</color> Importate {importedCount} ricerche.");
+
+        // Collega automaticamente le icone alle nuove ricerche create
+        ResearchIconLinker.LinkAllIcons();
     }
 }

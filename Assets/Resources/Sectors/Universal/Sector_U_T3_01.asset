@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f8e71c9bfa045f47aa4d25c2391e888, type: 3}
+  m_Name: Sector_U_T3_01
+  m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
+  id: Sector_U_T3_01
+  targetName: Eco di Supernova Primordiale
+  description: Resti espansi di una stella antichissima. Le sonde devono penetrare onde di shock cariche di isotopi pesanti.
+  icon: {fileID: 21300000, guid: b1ea6a67e3740b341a83611df393bb1c, type: 3}
+  celestialType: 0
+  kinematicType: 0
+  heliocentricOrbitRelation: 0
+  isExternalOrbit: 0
+  enableSelfRotation: 0
+  selfRotationSpeed: 0
+  associatedPlanetIndex: -1
+  tierDistanceLevel: 3
+  distanceLightYears: 0.72
+  orbitAngleDegrees: 75
+  hasEllipticalOrbit: 1
+  overrideSemiMajorAxis: 0
+  overrideEccentricity: -1
+  overrideInclinationDegrees: -999
+  customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
+  fixedEnergyCost: 15000000
+  durationSeconds: 300
+  requiredScans: 4
+  minDataDrops: 1
+  maxDataDrops: 3
+  theoryPool:
+  - theory: {fileID: 11400000, guid: 728d7ddb5721b344595e109c9679f797, type: 2}
+    dropWeight: 55
+  - theory: {fileID: 11400000, guid: 07127b030544b5245be5b267abe87405, type: 2}
+    dropWeight: 45
+  exclusiveTheoryReward: {fileID: 0}
+  potentialTheories: []
+  minIridiumPerScan: 28
+  maxIridiumPerScan: 52
+  passiveIridiumPerHour: 48
+  minEnergyPerScan: 0
+  maxEnergyPerScan: 0
+  unlockedStoryChapter: {fileID: 0}
+  requiredColonizationProbes: 5
+  colonizationEnergyCost: 45000000
+  colonizationIridiumCost: 20
+  localEnergyPerSec: 1800
+  autonomousOutpostRangeLightYears: 0.5
+  colonyShipmentIntervalMinutes: 10
+  colonyShipmentIridiumAmount: 16
+  timeDilationSimulatedHours: 4
+  opensWormholeOnDysonCompletion: 0

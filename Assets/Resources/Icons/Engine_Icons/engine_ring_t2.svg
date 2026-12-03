@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- TIER 2: RESONANT PLASMA RING -->
+  <defs>
+    <linearGradient id="plumeGradT2" x1="128" y1="170" x2="128" y2="244" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="25%" stop-color="#00E5FF" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ringBodyGrad2" x1="60" y1="44" x2="196" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2F54"/>
+      <stop offset="50%" stop-color="#0B132B"/>
+      <stop offset="100%" stop-color="#060A14"/>
+    </linearGradient>
+  </defs>
+
+  <!-- REINFORCED DOCKING INTERFACE (TOP) -->
+  <path d="M100 56 L128 26 L156 56 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Central Heavy Locking Piston -->
+  <rect x="114" y="16" width="28" height="18" rx="3" fill="#131B2E" stroke="#00E5FF" stroke-width="2.5"/>
+  <circle cx="128" cy="25" r="3.5" fill="#FFB300"/>
+  <!-- Lateral Hydraulic Buffer Arms -->
+  <line x1="94" y1="62" x2="74" y2="40" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="162" y1="62" x2="182" y2="40" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="74" cy="40" r="3.5" fill="#FFB300"/>
+  <circle cx="182" cy="40" r="3.5" fill="#FFB300"/>
+  <!-- Power Coupler Lines -->
+  <line x1="102" y1="36" x2="114" y2="36" stroke="#00E5FF" stroke-width="2"/>
+  <line x1="142" y1="36" x2="154" y2="36" stroke="#00E5FF" stroke-width="2"/>
+
+  <!-- SECONDARY OUTER STABILIZATION RING -->
+  <circle cx="128" cy="112" r="66" stroke="#00E5FF" stroke-width="2" stroke-dasharray="8 6" opacity="0.7"/>
+
+  <!-- MAIN PROPULSION RING (TORUS) -->
+  <circle cx="128" cy="112" r="58" fill="url(#ringBodyGrad2)" stroke="#FFFFFF" stroke-width="4.5"/>
+  <circle cx="128" cy="112" r="52" stroke="#00E5FF" stroke-width="2" opacity="0.9"/>
+  <!-- Inner Aperture / Station Axis -->
+  <circle cx="128" cy="112" r="34" fill="#060A14" stroke="#FFFFFF" stroke-width="3.5"/>
+  <!-- Energized Plasma Conduit Track -->
+  <circle cx="128" cy="112" r="43" stroke="#00E5FF" stroke-width="3.5"/>
+  <circle cx="128" cy="112" r="43" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="6 8"/>
+
+  <!-- 4 DIAGONAL MAGNETIC ACCELERATOR COILS -->
+  <!-- Top-Left Coil -->
+  <rect x="76" y="60" width="16" height="12" rx="3" transform="rotate(-45 84 66)" fill="#131B2E" stroke="#FFB300" stroke-width="2.5"/>
+  <circle cx="84" cy="66" r="2.5" fill="#00E5FF"/>
+  <!-- Top-Right Coil -->
+  <rect x="164" y="60" width="16" height="12" rx="3" transform="rotate(45 172 66)" fill="#131B2E" stroke="#FFB300" stroke-width="2.5"/>
+  <circle cx="172" cy="66" r="2.5" fill="#00E5FF"/>
+  <!-- Bottom-Left Coil -->
+  <rect x="76" y="148" width="16" height="12" rx="3" transform="rotate(45 84 154)" fill="#131B2E" stroke="#FFB300" stroke-width="2.5"/>
+  <circle cx="84" cy="154" r="2.5" fill="#00E5FF"/>
+  <!-- Bottom-Right Coil -->
+  <rect x="164" y="148" width="16" height="12" rx="3" transform="rotate(-45 172 154)" fill="#131B2E" stroke="#FFB300" stroke-width="2.5"/>
+  <circle cx="172" cy="154" r="2.5" fill="#00E5FF"/>
+
+  <!-- LATERAL DOCKING PYLONS -->
+  <rect x="58" y="105" width="14" height="14" rx="2" fill="#131B2E" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="65" cy="112" r="3" fill="#FFB300"/>
+  <rect x="184" y="105" width="14" height="14" rx="2" fill="#131B2E" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="191" cy="112" r="3" fill="#FFB300"/>
+
+  <!-- TRIPLE THRUSTER MANIFOLD (BOTTOM) -->
+  <path d="M96 166 L160 166 L154 182 L102 182 Z" fill="#0B132B" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Center Main Thruster -->
+  <path d="M120 182 L116 196 L140 196 L136 182 Z" fill="#131B2E" stroke="#00E5FF" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Left Vector Thruster -->
+  <path d="M102 180 L96 192 L110 192 L110 180 Z" fill="#131B2E" stroke="#00E5FF" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Right Vector Thruster -->
+  <path d="M146 180 L146 192 L160 192 L154 180 Z" fill="#131B2E" stroke="#00E5FF" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- TRIPLE PLASMA PLUMES -->
+  <!-- Center High-Thrust Plume -->
+  <polygon points="117,196 139,196 128,244" fill="url(#plumeGradT2)"/>
+  <polygon points="121,196 135,196 128,220" fill="#FFFFFF"/>
+  <!-- Left Plume -->
+  <polygon points="97,192 109,192 101,224" fill="url(#plumeGradT2)" opacity="0.8"/>
+  <!-- Right Plume -->
+  <polygon points="147,192 159,192 155,224" fill="url(#plumeGradT2)" opacity="0.8"/>
+
+  <!-- PLASMA FOCUS CORE IN CENTER APERTURE -->
+  <circle cx="128" cy="112" r="8" fill="#131B2E" stroke="#00E5FF" stroke-width="2"/>
+  <circle cx="128" cy="112" r="4" fill="#FFB300"/>
+</svg>

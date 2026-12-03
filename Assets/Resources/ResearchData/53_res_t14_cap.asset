@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 53_res_t14_cap
   title: Orizzonte degli Eventi
   description: Aumenta il limite di Emitter (+250 per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 5c679a4ac739b1990721e830bba8ad6e, type: 3}
   costType: 0
   tier: 14
   type: 0

@@ -47,9 +47,32 @@ public class ResearchDefinition : ScriptableObject
         BigDouble calculationBase = manualCosts.Count > 0 ? manualCosts[manualCosts.Count - 1] : baseCost;
         int levelsBeyond = manualCosts.Count > 0 ? currentLevel - (manualCosts.Count - 1) : currentLevel;
         
+        BigDouble finalCost;
         if (costCurve == CostCurve.Exponential)
-            return calculationBase * BigDouble.Pow(costFactor, levelsBeyond);
+        {
+            double effectiveFactor = costFactor;
+            if (GameManager.Instance != null && GameManager.Instance.globalResearchGrowthRateMultiplier > 0)
+            {
+                double netGrowth = System.Math.Max(0.001, (double)costFactor - 1.0);
+                effectiveFactor = 1.0 + (netGrowth * GameManager.Instance.globalResearchGrowthRateMultiplier);
+            }
+            finalCost = calculationBase * BigDouble.Pow(effectiveFactor, levelsBeyond);
+        }
         else
-            return calculationBase + (costFactor * levelsBeyond);
+        {
+            double effectiveFactor = costFactor;
+            if (GameManager.Instance != null && GameManager.Instance.globalResearchGrowthRateMultiplier > 0)
+            {
+                effectiveFactor *= GameManager.Instance.globalResearchGrowthRateMultiplier;
+            }
+            finalCost = calculationBase + (effectiveFactor * levelsBeyond);
+        }
+
+        if (GameManager.Instance != null && GameManager.Instance.globalResearchCostMultiplier > 0)
+        {
+            finalCost *= GameManager.Instance.globalResearchCostMultiplier;
+        }
+
+        return finalCost;
     }
 }

@@ -1,26 +1,22 @@
+// --- File: _Scripts\SpaceshipFlight.cs ---
 using UnityEngine;
 using System.Collections;
 
 public class SpaceshipFlight : MonoBehaviour
 {
     [Header("Traiettoria (Timing)")]
-    [Tooltip("Secondi di volo perpendicolare prima di iniziare a curvare. Tienilo basso (0.2 - 0.5) per evitare l'effetto 'ascensore'.")]
+    [Tooltip("Secondi di volo perpendicolare prima di iniziare a curvare.")]
     public float verticalDuration = 0.5f; 
 
     [Tooltip("Quanto tempo impiega per completare la virata verso lo spazio profondo.")]
     public float curveDuration = 5.0f;
     
-    [Tooltip("Definisce la morbidezza della virata. ASSE X = Tempo (0 a 1), ASSE Y = Angolo (0=Su, 1=Spazio). Assicurati che inizi e finisca dolce.")]
+    [Tooltip("Definisce la morbidezza della virata.")]
     public AnimationCurve turnCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
 
     [Header("Controllo Velocità")]
-    [Tooltip("Velocità al momento del decollo.")]
     public float startSpeed = 2.0f;
-
-    [Tooltip("Velocità massima raggiunta alla fine.")]
     public float endSpeed = 25.0f;
-
-    [Tooltip("Come accelera la nave nel tempo totale di vita. (0 = StartSpeed, 1 = EndSpeed).")]
     public AnimationCurve accelerationCurve = AnimationCurve.Linear(0, 0, 1, 1);
 
     [Header("Visuals")]
@@ -28,11 +24,19 @@ public class SpaceshipFlight : MonoBehaviour
     public float fadeDuration = 3f;
     public MeshRenderer[] shipRenderers;
 
-    public void Launch(Vector3 startPos, Vector3 surfaceNormal)
+    private Vector3 _inheritedDrift = Vector3.zero;
+
+    public void Launch(Vector3 startPos, Vector3 surfaceNormal, Vector3 driftVelocity = default)
     {
         transform.position = startPos;
-        // Allinea la nave alla normale (punta in alto rispetto al terreno)
-        transform.rotation = Quaternion.LookRotation(surfaceNormal, Vector3.up);
+        Vector3 safeUp = Vector3.up;
+        if (Mathf.Abs(Vector3.Dot(surfaceNormal.normalized, safeUp)) > 0.95f)
+        {
+            safeUp = Vector3.forward;
+        }
+        transform.rotation = Quaternion.LookRotation(surfaceNormal, safeUp);
+        
+        _inheritedDrift = driftVelocity;
         
         StartCoroutine(FlightRoutine(surfaceNormal));
     }
@@ -41,76 +45,100 @@ public class SpaceshipFlight : MonoBehaviour
     {
         float timer = 0f;
         
-        // --- CALCOLO DIREZIONE SPAZIO PROFONDO ---
-        // Generiamo una direzione completamente casuale a 360°
-        Vector3 targetSpaceDir = Random.onUnitSphere;
+        // --- 1. CALCOLO VETTORE RADIALE (Fuga dal pianeta) ---
+        // Vogliamo allontanarci sempre dal centro del mondo (0,0,0) sul piano orizzontale
+        Vector3 outwardDir = transform.position;
+        outwardDir.y = 0f; 
+        if (outwardDir == Vector3.zero) outwardDir = Vector3.forward;
+        outwardDir.Normalize();
+
+        // --- 2. TRAIETTORIA A VENTAGLIO ---
+        // Invece di una direzione totalmente casuale a 360°, partiamo da quella radiale
+        // e aggiungiamo una variazione laterale per farle aprire a ventaglio.
+        Vector3 randomOffset = new Vector3(Random.Range(-1f, 1f), 0f, Random.Range(-1f, 1f)).normalized;
         
-        // 1. Evitiamo che la nave scavi nel terreno (deve puntare in su, nel cielo)
-        // Se il "Dot Product" è minore di 0.3, significa che sta puntando parallelamente al suolo o verso il basso.
-        if (Vector3.Dot(targetSpaceDir, upDir) < 0.3f)
+        // Il fattore 0.8f determina quanto è ampio il ventaglio (0 = dritto, 1 = largo)
+        Vector3 targetSpaceDir = (outwardDir + randomOffset * 0.8f).normalized;
+
+        // Failsafe: Se la sonda sta puntando troppo di lato, forziamo l'uscita
+        if (Vector3.Dot(targetSpaceDir, outwardDir) < 0.3f)
         {
-            // La spingiamo forzatamente verso l'alto
-            targetSpaceDir = (targetSpaceDir + upDir * 2f).normalized;
+            targetSpaceDir = outwardDir;
         }
 
-        // 2. ANTI-CLIPPING CAMERA (La magia che cercavamo)
-        // Se la nave sta per caso puntando dritta in faccia al giocatore, la facciamo deviare.
+        // --- 3. ANTI-CLIPPING CAMERA CORRETTO ---
         if (Camera.main != null)
         {
             Vector3 camForward = Camera.main.transform.forward;
-            // Un dot product vicino a -1 significa che i vettori si scontrano frontalmente
-            if (Vector3.Dot(targetSpaceDir, camForward) < -0.2f)
+            camForward.y = 0f; 
+            camForward.Normalize();
+            
+            // Se la sonda sta venendo dritta in faccia alla telecamera...
+            if (Vector3.Dot(targetSpaceDir, camForward) < -0.4f)
             {
-                // Aggiungiamo il vettore "in avanti" della telecamera, spingendo la rotta verso lo sfondo
-                targetSpaceDir = (targetSpaceDir + camForward).normalized;
+                // ...la deviamo LATERALMENTE (destra o sinistra) e MAI in avanti!
+                Vector3 camRight = Camera.main.transform.right;
+                camRight.y = 0f;
+                camRight.Normalize();
+                
+                float randomSign = (Random.value > 0.5f) ? 1f : -1f;
+                targetSpaceDir = (targetSpaceDir + camRight * randomSign * 1.5f).normalized;
             }
         }
 
+        // Anti-degenerazione Slerp: Se targetSpaceDir è quasi opposto a upDir, deviamo leggermente
+        if (Vector3.Dot(upDir.normalized, targetSpaceDir.normalized) < -0.95f)
+        {
+            Vector3 cross = Vector3.Cross(upDir, Vector3.up).normalized;
+            if (cross == Vector3.zero) cross = Vector3.Cross(upDir, Vector3.forward).normalized;
+            targetSpaceDir = (targetSpaceDir + cross * 0.5f).normalized;
+        }
+
+        // --- 4. ESECUZIONE VOLO ---
         while (timer < lifeTime)
         {
             timer += Time.deltaTime;
             
-            // 1. GESTIONE VELOCITA' (Basata sul tempo totale di vita)
             float normalizedTime = Mathf.Clamp01(timer / lifeTime);
             float speedMultiplier = accelerationCurve.Evaluate(normalizedTime);
             float currentSpeed = Mathf.Lerp(startSpeed, endSpeed, speedMultiplier);
 
-            // 2. GESTIONE TRAIETTORIA
             Vector3 currentDirection;
 
-            // Fase A: Brevissimo decollo verticale (per staccarsi da terra in sicurezza)
             if (timer < verticalDuration)
             {
                 currentDirection = upDir;
             }
-            // Fase B: Virata Graduale verso lo spazio profondo
             else if (timer < verticalDuration + curveDuration)
             {
                 float timeInCurve = timer - verticalDuration;
                 float t = Mathf.Clamp01(timeInCurve / curveDuration);
-                
                 float curveT = turnCurve.Evaluate(t);
-
-                // SLERP: Ruota gradualmente il vettore da SU verso la direzione spaziale
                 currentDirection = Vector3.Slerp(upDir, targetSpaceDir, curveT);
             }
-            // Fase C: Crociera (Spazio profondo raggiunto)
             else
             {
                 currentDirection = targetSpaceDir;
             }
 
-            // 3. APPLICAZIONE FISICA
             if (currentDirection != Vector3.zero)
             {
-                Quaternion targetRot = Quaternion.LookRotation(currentDirection);
+                Vector3 safeLookUp = Vector3.up;
+                if (Mathf.Abs(Vector3.Dot(currentDirection.normalized, safeLookUp)) > 0.95f)
+                {
+                    safeLookUp = Vector3.forward;
+                }
+                Quaternion targetRot = Quaternion.LookRotation(currentDirection, safeLookUp);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 10f);
             }
 
-            // Muovi in avanti alla velocità calcolata
-            transform.position += transform.forward * currentSpeed * Time.deltaTime;
+            // Cancellazione graduale della deriva per stabilizzare il volo
+            float driftCancelProgress = Mathf.Clamp01(timer / (verticalDuration + curveDuration));
+            Vector3 currentDrift = Vector3.Lerp(_inheritedDrift, Vector3.zero, driftCancelProgress);
 
-            // 4. DISSOLVENZA FINALE
+            Vector3 forwardMovement = transform.forward * currentSpeed;
+            transform.position += (forwardMovement + currentDrift) * Time.deltaTime;
+
             if (timer >= lifeTime - fadeDuration)
             {
                 StartFadeOut((lifeTime - timer) / fadeDuration);
@@ -124,10 +152,26 @@ public class SpaceshipFlight : MonoBehaviour
 
     private void StartFadeOut(float alpha)
     {
-        // Riduce la scala come fallback
         transform.localScale = Vector3.one * alpha;
-        
-        // Riduce l'alpha per i materiali che lo supportano
+
+        TrailRenderer[] trails = GetComponentsInChildren<TrailRenderer>();
+        foreach (var tr in trails)
+        {
+            if (tr == null) continue;
+            tr.emitting = false;
+            foreach (var mat in tr.materials)
+            {
+                if (mat.HasProperty("_BaseColor"))
+                {
+                    Color c = mat.GetColor("_BaseColor"); c.a = alpha; mat.SetColor("_BaseColor", c);
+                }
+                if (mat.HasProperty("_Intensity"))
+                {
+                    mat.SetFloat("_Intensity", mat.GetFloat("_Intensity") * alpha);
+                }
+            }
+        }
+
         foreach (var rend in shipRenderers)
         {
             if (rend == null) continue;
@@ -135,15 +179,11 @@ public class SpaceshipFlight : MonoBehaviour
             {
                 if (mat.HasProperty("_BaseColor")) 
                 {
-                    Color c = mat.GetColor("_BaseColor");
-                    c.a = alpha;
-                    mat.SetColor("_BaseColor", c);
+                    Color c = mat.GetColor("_BaseColor"); c.a = alpha; mat.SetColor("_BaseColor", c);
                 }
                 else if (mat.HasProperty("_Color"))
                 {
-                    Color c = mat.color;
-                    c.a = alpha;
-                    mat.color = c;
+                    Color c = mat.color; c.a = alpha; mat.color = c;
                 }
             }
         }

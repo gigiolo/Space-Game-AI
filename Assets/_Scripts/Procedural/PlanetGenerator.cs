@@ -14,10 +14,38 @@ public class PlanetGenerator : MonoBehaviour
 
     // Riferimenti agli oggetti generati
     private GameObject _surfaceObj;
+    private MeshRenderer _surfaceRenderer;
     private GameObject _atmosphereObj;
-    private GameObject _cloudsObj; // <--- NUOVO
+    private MeshRenderer _atmosphereRenderer;
+    private GameObject _cloudsObj;
+    private MeshRenderer _cloudsRenderer;
+    private Transform _cachedSunLight;
+    private float _lightSearchTimer = 1.0f;
     
     private PlanetVisualData _currentData;
+
+    public float CurrentRadius => _currentData != null ? _currentData.radius : 1.0f;
+    public Transform SurfaceTransform => _surfaceObj != null ? _surfaceObj.transform : null;
+
+    private PlanetPopulationVisuals FindPopulationVisuals()
+    {
+        var pop = GetComponent<PlanetPopulationVisuals>();
+        if (pop != null) return pop;
+        if (transform.parent != null)
+        {
+            return transform.parent.GetComponentInChildren<PlanetPopulationVisuals>(true);
+        }
+        return null;
+    }
+
+    // Cache MaterialPropertyBlock riutilizzabili per azzerare totalmente il Garbage Collector in Update()
+    private MaterialPropertyBlock _surfaceMpb;
+    private MaterialPropertyBlock _atmosphereMpb;
+    private MaterialPropertyBlock _cloudsMpb;
+
+    private static readonly int SunDirID = Shader.PropertyToID("_SunDirection");
+    private static readonly int PlanetPosID = Shader.PropertyToID("_PlanetPosition");
+    private static readonly int CloudRotOffsetID = Shader.PropertyToID("_CloudRotationOffset");
 
     private void Start()
     {
@@ -30,13 +58,72 @@ public class PlanetGenerator : MonoBehaviour
                 if (planetData != null && planetData.visualData != null)
                 {
                     Generate(planetData.visualData);
+                    return;
                 }
             }
+
+            // Fallback per test rapidi in Play Mode se PlanetManager non è presente nella scena
+            if (editorPreviewData != null) Generate(editorPreviewData);
         }
         else
         {
             // In Editor Mode, usiamo i dati di preview
             if (editorPreviewData != null) Generate(editorPreviewData);
+        }
+    }
+
+    private void Update()
+    {
+        // Aggiorna l'illuminazione solare su superficie, nuvole e atmosfera in tempo reale a ZERO allocazioni GC
+        if (_surfaceRenderer != null || _cloudsRenderer != null || _atmosphereRenderer != null)
+        {
+            if (_cachedSunLight == null)
+            {
+                _lightSearchTimer += Time.deltaTime;
+                if (_lightSearchTimer >= 1.0f)
+                {
+                    _lightSearchTimer = 0f;
+                    var pop = FindPopulationVisuals();
+                    if (pop != null && pop.sunLight != null) _cachedSunLight = pop.sunLight;
+                    else
+                    {
+                        var l = FindFirstObjectByType<Light>();
+                        if (l != null && l.type == LightType.Directional) _cachedSunLight = l.transform;
+                    }
+                }
+            }
+
+            if (_cachedSunLight != null)
+            {
+                Vector3 sunDir = -_cachedSunLight.forward;
+                Vector3 planetPos = transform.position;
+
+                if (_surfaceRenderer != null && _surfaceMpb != null)
+                {
+                    _surfaceMpb.SetVector(SunDirID, sunDir);
+                    _surfaceMpb.SetVector(PlanetPosID, planetPos);
+                    if (_cloudsObj != null)
+                    {
+                        float cloudUOffset = _cloudsObj.transform.localEulerAngles.y * (1f / 360f);
+                        _surfaceMpb.SetFloat(CloudRotOffsetID, cloudUOffset);
+                    }
+                    _surfaceRenderer.SetPropertyBlock(_surfaceMpb);
+                }
+
+                if (_cloudsRenderer != null && _cloudsMpb != null)
+                {
+                    _cloudsMpb.SetVector(SunDirID, sunDir);
+                    _cloudsMpb.SetVector(PlanetPosID, planetPos);
+                    _cloudsRenderer.SetPropertyBlock(_cloudsMpb);
+                }
+
+                if (_atmosphereRenderer != null && _atmosphereMpb != null)
+                {
+                    _atmosphereMpb.SetVector(SunDirID, sunDir);
+                    _atmosphereMpb.SetVector(PlanetPosID, planetPos);
+                    _atmosphereRenderer.SetPropertyBlock(_atmosphereMpb);
+                }
+            }
         }
     }
 
@@ -58,10 +145,11 @@ public class PlanetGenerator : MonoBehaviour
     [ContextMenu("Force Regenerate")]
     public void Regenerate()
     {
+        IcosphereCreator.ClearCache();
         if (editorPreviewData != null) Generate(editorPreviewData);
     }
 
-    private void Generate(PlanetVisualData data)
+    public void Generate(PlanetVisualData data)
     {
         _currentData = data;
 
@@ -78,43 +166,86 @@ public class PlanetGenerator : MonoBehaviour
             else DestroyImmediate(child);
         }
 
-        // 2. CREAZIONE MESH (Singola mesh condivisa per Surface e Atmo)
-        Mesh planetMesh = IcosphereCreator.Create(data.resolution);
+        // 2. CREAZIONE MESH (Singola mesh condivisa per Surface e Atmo; aumenta la tassellazione per i pianeti giganti)
+        int effectiveResolution = data.resolution;
+        if (data.radius >= 5.0f) effectiveResolution = Mathf.Max(effectiveResolution, 6);
+        else if (data.radius >= 2.5f) effectiveResolution = Mathf.Max(effectiveResolution, 5);
+        Mesh planetMesh = IcosphereCreator.Create(effectiveResolution);
 
         // 3. LAYER SUPERFICIE
         _surfaceObj = CreateLayer("Proc_Surface", data.radius, planetMesh, baseSurfaceMaterial);
-        ApplySurfaceProps(_surfaceObj.GetComponent<MeshRenderer>(), data);
+        _surfaceRenderer = _surfaceObj.GetComponent<MeshRenderer>();
+        ApplySurfaceProps(_surfaceRenderer, data);
+
+        // Sincronizza l'eventuale SphereCollider sul nodo del pianeta in modo che corrisponda al raggio reale
+        SphereCollider planetCollider = GetComponent<SphereCollider>();
+        if (planetCollider == null && transform.parent != null)
+        {
+            planetCollider = transform.parent.GetComponent<SphereCollider>();
+        }
+        if (planetCollider != null && data.radius > 0.05f)
+        {
+            planetCollider.radius = data.radius;
+        }
 
         // 4. LAYER ATMOSFERA
         if (data.hasAtmosphere)
         {
-            float atmoRadius = data.radius * data.atmosphereHeight;
+            float atmoHeight = Mathf.Max(data.atmosphereHeight, 1.01f);
+            float atmoRadius = data.radius * atmoHeight;
             _atmosphereObj = CreateLayer("Proc_Atmosphere", atmoRadius, planetMesh, baseAtmosphereMaterial);
-            ApplyAtmosphereProps(_atmosphereObj.GetComponent<MeshRenderer>(), data);
+            _atmosphereRenderer = _atmosphereObj.GetComponent<MeshRenderer>();
+            ApplyAtmosphereProps(_atmosphereRenderer, data);
+
+            if (_atmosphereRenderer != null)
+            {
+                _atmosphereRenderer.sortingOrder = 20; // Atmosfera sopra a tutto
+            }
+        }
+        else
+        {
+            _atmosphereObj = null;
+            _atmosphereRenderer = null;
         }
 
-        // 5. LAYER NUVOLE (NUOVO)
-        if (data.hasClouds && baseCloudMaterial != null)
+        // 5. LAYER NUVOLE
+        if (data.hasClouds && data.cloudTexture != null && baseCloudMaterial != null)
         {
-            // Le nuvole usano la stessa sfera, leggermente più grande della superficie ma sotto l'atmosfera
-            float cloudRadius = data.radius * data.cloudHeight;
+            // Le nuvole usano la stessa sfera, leggermente sopra la superficie ma sotto l'atmosfera
+            float cloudHeight = Mathf.Max(data.cloudHeight, 1.004f);
+            float cloudRadius = data.radius * cloudHeight;
             _cloudsObj = CreateLayer("Proc_Clouds", cloudRadius, planetMesh, baseCloudMaterial);
-            ApplyCloudProps(_cloudsObj.GetComponent<MeshRenderer>(), data);
+            _cloudsRenderer = _cloudsObj.GetComponent<MeshRenderer>();
+            ApplyCloudProps(_cloudsRenderer, data);
+
+            // IMPORTANTE: sortingOrder = 12 posiziona le nuvole SOPRA la rete di emitter (10), linee (5) e città (2)
+            if (_cloudsRenderer != null)
+            {
+                _cloudsRenderer.sortingOrder = 12;
+            }
 
             // Aggiungiamo il componente Rotator per farle girare indipendentemente
             var cloudRotator = _cloudsObj.AddComponent<Rotator>();
-            // Configurazione rotazione (Solo asse Y per simulare venti)
-            // Nota: Assicurati che il tuo script Rotator supporti Vector3. 
-            // Se supporta solo float, adatta questa riga o usa cloudRotator.rotationSpeed = data.cloudRotationSpeed;
             cloudRotator.rotationSpeed = new Vector3(0, data.cloudRotationSpeed, 0); 
         }
+        else
+        {
+            _cloudsObj = null;
+            _cloudsRenderer = null;
+        }
 
-        // 6. INTEGRAZIONE LUCI CITTÀ (Sistema esistente)
-        var popVisuals = GetComponent<PlanetPopulationVisuals>();
+        // 6. INTEGRAZIONE LUCI CITTÀ & RETE ORBITALE
+        var popVisuals = FindPopulationVisuals();
         if (popVisuals != null)
         {
-            popVisuals.surfaceRadius = data.radius;
+            popVisuals.ApplyPlanetVisualData(data);
             if (Application.isPlaying) popVisuals.RefreshLights();
+        }
+
+        // 7. SINCRONIZZAZIONE OCCLUSIONE SOLARE CON IL RAGGIO REALE DEL PIANETA
+        if (SolarExposureAdapter.Instance != null)
+        {
+            SolarExposureAdapter.Instance.SyncPlanetRadiusFromScene();
         }
     }
 
@@ -133,6 +264,10 @@ public class PlanetGenerator : MonoBehaviour
         var mr = obj.AddComponent<MeshRenderer>();
         mr.sharedMaterial = mat;
 
+        // Disabilita ombre su tutti i layer planetari per eliminare artefatti di shadow cascade / moiré
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+
         return obj;
     }
 
@@ -140,32 +275,164 @@ public class PlanetGenerator : MonoBehaviour
 
     private void ApplySurfaceProps(MeshRenderer r, PlanetVisualData d)
     {
-        MaterialPropertyBlock mpb = new MaterialPropertyBlock();
-        if (d.albedoMap) mpb.SetTexture("_BaseMap", d.albedoMap);
-        if (d.normalMap) mpb.SetTexture("_BumpMap", d.normalMap);
+        if (_surfaceMpb == null) _surfaceMpb = new MaterialPropertyBlock();
+        _surfaceMpb.Clear();
+
+        if (d.albedoMap) 
+        {
+            d.albedoMap.wrapMode = TextureWrapMode.Repeat;
+            _surfaceMpb.SetTexture("_BaseMap", d.albedoMap);
+        }
+        if (d.normalMap) 
+        {
+            d.normalMap.wrapMode = TextureWrapMode.Repeat;
+            _surfaceMpb.SetTexture("_BumpMap", d.normalMap);
+            _surfaceMpb.SetFloat("_BumpScale", 1f);
+        }
+        else
+        {
+            _surfaceMpb.SetFloat("_BumpScale", 0f);
+        }
         // Emission rimossa come da richiesta precedente, ma il codice rimane sicuro
         if (d.emissionMap) 
         {
-            mpb.SetTexture("_EmissionMap", d.emissionMap);
-            mpb.SetColor("_EmissionColor", Color.white);
+            d.emissionMap.wrapMode = TextureWrapMode.Repeat;
+            _surfaceMpb.SetTexture("_EmissionMap", d.emissionMap);
+            _surfaceMpb.SetColor("_EmissionColor", Color.white);
         }
-        mpb.SetColor("_BaseColor", d.tintColor);
-        r.SetPropertyBlock(mpb);
+        _surfaceMpb.SetColor("_BaseColor", d.tintColor);
+        _surfaceMpb.SetFloat("_PlanetRadius", Mathf.Max(0.1f, d.radius));
+        _surfaceMpb.SetFloat("_IsGasGiant", d.planetType == PlanetType.GasGiant ? 1f : 0f);
+
+        // Foschia atmosferica sul bordo (Aerial perspective)
+        float effectiveHaze = (d.hasAtmosphere) ? d.surfaceHazeIntensity : 0f;
+        _surfaceMpb.SetColor("_HazeColor", d.atmosphereColor);
+        _surfaceMpb.SetColor("_HazeSunsetColor", d.sunsetColor);
+        _surfaceMpb.SetFloat("_HazeIntensity", effectiveHaze);
+        _surfaceMpb.SetFloat("_HazePower", d.surfaceHazePower);
+
+        // Ombre proiettate dalle nuvole sulla superficie
+        if (d.hasClouds && d.cloudTexture != null)
+        {
+            d.cloudTexture.wrapMode = TextureWrapMode.Repeat;
+            _surfaceMpb.SetTexture("_CloudMap", d.cloudTexture);
+            _surfaceMpb.SetFloat("_CloudShadowIntensity", d.cloudShadowIntensity);
+            _surfaceMpb.SetFloat("_CloudShadowOffset", d.cloudShadowOffset);
+            _surfaceMpb.SetFloat("_CloudShadowCoverage", d.cloudDensity);
+        }
+        else
+        {
+            _surfaceMpb.SetFloat("_CloudShadowIntensity", 0f);
+        }
+
+        // Riflesso speculare solare (Specular Glint su Oceani / Ghiaccio)
+        if (d.hasSpecularGlint && d.specularIntensity > 0.001f)
+        {
+            _surfaceMpb.SetFloat("_HasSpecular", 1f);
+            _surfaceMpb.SetFloat("_SpecularIntensity", d.specularIntensity);
+            _surfaceMpb.SetFloat("_SpecularSmoothness", d.specularSmoothness);
+            _surfaceMpb.SetColor("_SpecularColor", d.specularColor);
+
+            if (d.specularMask != null)
+            {
+                d.specularMask.wrapMode = TextureWrapMode.Repeat;
+                _surfaceMpb.SetTexture("_SpecularMask", d.specularMask);
+                _surfaceMpb.SetFloat("_SpecularMaskMode", 0f);
+            }
+            else
+            {
+                _surfaceMpb.SetFloat("_SpecularMaskMode", 2f);
+            }
+        }
+        else
+        {
+            _surfaceMpb.SetFloat("_HasSpecular", 0f);
+            _surfaceMpb.SetFloat("_SpecularIntensity", 0f);
+        }
+
+        // Inizializza subito direzione luce solare se disponibile
+        if (_cachedSunLight == null)
+        {
+            var pop = FindPopulationVisuals();
+            if (pop != null && pop.sunLight != null) _cachedSunLight = pop.sunLight;
+            else
+            {
+                var l = FindFirstObjectByType<Light>();
+                if (l != null && l.type == LightType.Directional) _cachedSunLight = l.transform;
+            }
+        }
+        if (_cachedSunLight != null)
+        {
+            _surfaceMpb.SetVector(SunDirID, -_cachedSunLight.forward);
+            _surfaceMpb.SetVector(PlanetPosID, transform.position);
+        }
+
+        r.SetPropertyBlock(_surfaceMpb);
     }
 
     private void ApplyAtmosphereProps(MeshRenderer r, PlanetVisualData d)
     {
-        MaterialPropertyBlock mpb = new MaterialPropertyBlock();
-        mpb.SetColor("_BaseColor", d.atmosphereColor);
-        mpb.SetFloat("_FresnelPower", d.fresnelPower);
-        r.SetPropertyBlock(mpb);
+        if (_atmosphereMpb == null) _atmosphereMpb = new MaterialPropertyBlock();
+        _atmosphereMpb.Clear();
+
+        float atmoHeight = Mathf.Max(d.atmosphereHeight, 1.01f);
+        _atmosphereMpb.SetColor("_BaseColor", d.atmosphereColor);
+        _atmosphereMpb.SetColor("_SunsetColor", d.sunsetColor);
+        _atmosphereMpb.SetFloat("_FresnelPower", d.fresnelPower);
+        _atmosphereMpb.SetFloat("_AtmosphereHeight", atmoHeight);
+
+        // Inizializza subito la direzione della luce solare se disponibile
+        if (_cachedSunLight == null)
+        {
+            var pop = FindPopulationVisuals();
+            if (pop != null && pop.sunLight != null) _cachedSunLight = pop.sunLight;
+            else
+            {
+                var l = FindFirstObjectByType<Light>();
+                if (l != null && l.type == LightType.Directional) _cachedSunLight = l.transform;
+            }
+        }
+        if (_cachedSunLight != null)
+        {
+            _atmosphereMpb.SetVector(SunDirID, -_cachedSunLight.forward);
+            _atmosphereMpb.SetVector(PlanetPosID, transform.position);
+        }
+
+        r.SetPropertyBlock(_atmosphereMpb);
     }
 
     private void ApplyCloudProps(MeshRenderer r, PlanetVisualData d)
     {
-        MaterialPropertyBlock mpb = new MaterialPropertyBlock();
-        if (d.cloudTexture) mpb.SetTexture("_BaseMap", d.cloudTexture);
-        mpb.SetColor("_BaseColor", d.cloudColor);
-        r.SetPropertyBlock(mpb);
+        if (_cloudsMpb == null) _cloudsMpb = new MaterialPropertyBlock();
+        _cloudsMpb.Clear();
+
+        if (d.cloudTexture) 
+        {
+            d.cloudTexture.wrapMode = TextureWrapMode.Repeat;
+            _cloudsMpb.SetTexture("_BaseMap", d.cloudTexture);
+            _cloudsMpb.SetTexture("_MainTex", d.cloudTexture);
+        }
+        _cloudsMpb.SetColor("_BaseColor", d.cloudColor);
+        _cloudsMpb.SetColor("_CloudColor", d.cloudColor);
+        _cloudsMpb.SetFloat("_CloudCoverage", d.cloudDensity);
+
+        // Inizializza subito la direzione della luce solare se disponibile
+        if (_cachedSunLight == null)
+        {
+            var pop = FindPopulationVisuals();
+            if (pop != null && pop.sunLight != null) _cachedSunLight = pop.sunLight;
+            else
+            {
+                var l = FindFirstObjectByType<Light>();
+                if (l != null && l.type == LightType.Directional) _cachedSunLight = l.transform;
+            }
+        }
+        if (_cachedSunLight != null)
+        {
+            _cloudsMpb.SetVector(SunDirID, -_cachedSunLight.forward);
+            _cloudsMpb.SetVector(PlanetPosID, transform.position);
+        }
+
+        r.SetPropertyBlock(_cloudsMpb);
     }
 }

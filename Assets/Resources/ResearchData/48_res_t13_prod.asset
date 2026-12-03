@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 48_res_t13_prod
   title: Ascensione Energetica
   description: Aumenta la produzione globale (+50000% per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 8d81567a2b106569906a1a7c797e6ac8, type: 3}
   costType: 0
   tier: 13
   type: 1

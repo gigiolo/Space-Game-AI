@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 25_res_t7_cap
   title: Ingegneria Galattica
   description: Aumenta il limite di Emitter (+75 per livello).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 9330726feaaea1728533aa54bcb33141, type: 3}
   costType: 0
   tier: 7
   type: 0

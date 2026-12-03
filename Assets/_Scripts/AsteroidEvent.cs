@@ -23,6 +23,8 @@ public class AsteroidEvent : MonoBehaviour
     private bool _isInitialized = false;
     private bool _hasBeenHit = false; 
     private System.Action<AsteroidEvent> _onDespawnCallback;
+    private Vector3 _currentVelocityDir = Vector3.forward;
+    private Vector3 _tumbleAxis = Vector3.up;
 
     public void Setup(Vector3 start, Vector3 end, Vector3 curveControlPoint, float speed, System.Action<AsteroidEvent> onDespawn)
     {
@@ -39,11 +41,18 @@ public class AsteroidEvent : MonoBehaviour
         transform.position = _p0;
         transform.rotation = Quaternion.identity; 
         _hasBeenHit = false;
+        _tumbleAxis = Random.onUnitSphere;
 
         if (meshObject)
         {
             meshObject.SetActive(true);
             meshObject.transform.rotation = Random.rotation; 
+        }
+
+        RealisticAsteroidVisuals visuals = GetComponent<RealisticAsteroidVisuals>();
+        if (visuals != null)
+        {
+            visuals.SetupVisuals(isGolden);
         }
         
         _isInitialized = true;
@@ -67,13 +76,14 @@ public class AsteroidEvent : MonoBehaviour
         
         if (direction != Vector3.zero)
         {
+            _currentVelocityDir = direction;
             transform.rotation = Quaternion.LookRotation(direction);
         }
         
         transform.position = newPos;
 
         if (!_hasBeenHit && meshObject)
-            meshObject.transform.Rotate(Vector3.up, rotationSpeed * Time.deltaTime);
+            meshObject.transform.Rotate(_tumbleAxis, rotationSpeed * Time.deltaTime, Space.Self);
     }
 
     private Vector3 CalculateBezierPoint(float t, Vector3 p0, Vector3 p1, Vector3 p2)
@@ -95,6 +105,11 @@ public class AsteroidEvent : MonoBehaviour
 
         _hasBeenHit = true; 
 
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.RecordAsteroidDestroyed();
+        }
+
         GiveReward(); 
         PlayExplosion();
         
@@ -113,25 +128,53 @@ public class AsteroidEvent : MonoBehaviour
         BigDouble energyReward = GameManager.Instance.EffectiveIncomePerSec * rewardMultiplier;
         if (energyReward <= 0) energyReward = 10;
 
+        if (isGolden)
+        {
+            energyReward *= 5;
+        }
+
+        GameManager.Instance.AddEnergy(energyReward);
+
+        // I frammenti di iridio vengono prodotti solo dopo l'acquisto e il completamento del Magazzino Iridio
+        if (!OrbitalStationManager.IsIridiumVaultReady()) return;
+
         // Iridio Base
         int baseIridium = Random.Range(2, 11);
         
         // --- APPLICAZIONE BONUS TEORIA: Ricompensa Iridio ---
         float iridiumBonus = DroneManager.Instance != null ? (float)DroneManager.Instance.GetTheoryBonus(TheoryBonusType.AsteroidIridiumReward) : 0f;
-        int iridiumReward = Mathf.RoundToInt(baseIridium * (1f + iridiumBonus));
+        float globalIri = (GameManager.Instance != null && GameManager.Instance.globalIridiumYieldMultiplier > 0)
+            ? GameManager.Instance.globalIridiumYieldMultiplier
+            : 1f;
+        int iridiumReward = Mathf.RoundToInt(baseIridium * (1f + iridiumBonus) * globalIri);
 
         if (isGolden)
         {
-            energyReward *= 5;
             iridiumReward *= 2;
         }
 
-        GameManager.Instance.AddEnergy(energyReward);
-        GameManager.Instance.AddPureIridium(iridiumReward);
+        // Calcolo della direzione di movimento istantanea dell'asteroide
+        Vector3 asteroidDirection = _currentVelocityDir != Vector3.zero
+            ? _currentVelocityDir
+            : (transform.forward != Vector3.zero ? transform.forward : Vector3.forward);
 
-        if (UIManager.Instance != null)
+        // Generazione frammenti d'Iridio fisici/visivi che proseguono lungo la traiettoria dell'asteroide
+        int shardCount = Mathf.Clamp(iridiumReward, 3, 8);
+        int iridiumPerShard = Mathf.Max(1, iridiumReward / shardCount);
+        int remainder = iridiumReward % shardCount;
+
+        if (IridiumShardPool.Instance != null)
         {
-            UIManager.Instance.ShowPureIridiumFeedback(iridiumReward);
+            IridiumShardPool.Instance.SpawnShards(transform.position, asteroidDirection, shardCount, iridiumPerShard, remainder);
+        }
+        else
+        {
+            // Fallback diretto nel caso in cui l'Object Pool non sia presente
+            GameManager.Instance.AddPureIridium(iridiumReward);
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.ShowPureIridiumFeedback(iridiumReward);
+            }
         }
     }
 
@@ -140,6 +183,12 @@ public class AsteroidEvent : MonoBehaviour
         if (explosionVFX != null) 
         {
             explosionVFX.Play(true); 
+        }
+
+        // Impatto nel vuoto cosmico: Sub-Thump sordo, Ducking del suono e feedback aptico
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.TriggerAsteroidImpact();
         }
     }
 

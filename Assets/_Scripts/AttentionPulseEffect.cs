@@ -27,38 +27,96 @@ public class AttentionPulseEffect : MonoBehaviour
 
     // Stato interno
     private bool _shouldAnimate = false;
-    private bool _isSuppressed = false; // <--- NUOVO: Gestisce l'interruzione dal click
+    private bool _isSuppressed = false;
     private Coroutine _animationRoutine;
+    private bool _isInitialized = false;
     
     // Colori originali
-    private Color _colorDark;   // Colore dello sfondo
-    private Color _colorTheme;  // Colore dell'icona
+    private Color _colorDark = Color.black;   // Inizializzato a nero puro (alpha 1) di sicurezza
+    private Color _colorTheme = Color.white;  // Colore dell'icona
+
+    private void Awake()
+    {
+        EnsureInitialized();
+    }
 
     private void Start()
     {
-        if (backgroundImage == null) backgroundImage = GetComponent<Image>();
+        EnsureInitialized();
+    }
+
+    public void EnsureInitialized()
+    {
+        if (_isInitialized) return;
+
+        if (backgroundImage == null)
+        {
+            Transform bgChild = transform.Find("Background");
+            if (bgChild != null) backgroundImage = bgChild.GetComponent<Image>();
+            if (backgroundImage == null) backgroundImage = GetComponent<Image>();
+        }
         
         if (iconImage == null)
         {
-            foreach (var img in GetComponentsInChildren<Image>())
+            Transform iconChild = transform.Find("Icon_Img");
+            if (iconChild != null) iconImage = iconChild.GetComponent<Image>();
+            if (iconImage == null)
             {
-                if (img != backgroundImage)
+                foreach (var img in GetComponentsInChildren<Image>())
                 {
-                    iconImage = img;
-                    break;
+                    if (img != backgroundImage && img.gameObject != gameObject)
+                    {
+                        iconImage = img;
+                        break;
+                    }
                 }
             }
         }
 
-        if (backgroundImage) 
+        if (backgroundImage != null) 
         {
-            if (forcePureBlack)
+            if (forcePureBlack || backgroundImage.color.a < 0.1f)
+            {
                 _colorDark = Color.black;
+            }
             else
+            {
                 _colorDark = backgroundImage.color;
+                _colorDark.a = 1f; // Garantisce che non sia mai trasparente
+            }
+        }
+        else
+        {
+            _colorDark = Color.black;
         }
 
-        if (iconImage) _colorTheme = iconImage.color;
+        if (iconImage != null)
+        {
+            _colorTheme = iconImage.color;
+        }
+
+        _isInitialized = true;
+    }
+
+    public void RefreshBaseColors()
+    {
+        EnsureInitialized();
+        if (iconImage != null)
+        {
+            _colorTheme = iconImage.color;
+        }
+        if (backgroundImage != null)
+        {
+            if (forcePureBlack || backgroundImage.color.a < 0.1f)
+            {
+                _colorDark = Color.black;
+            }
+            else
+            {
+                _colorDark = backgroundImage.color;
+                _colorDark.a = 1f;
+            }
+        }
     }
 
     private void OnDisable()
@@ -71,6 +129,8 @@ public class AttentionPulseEffect : MonoBehaviour
 
     public void SetActive(bool isActive)
     {
+        EnsureInitialized();
+
         if (_shouldAnimate == isActive) return; 
 
         _shouldAnimate = isActive;
@@ -85,26 +145,32 @@ public class AttentionPulseEffect : MonoBehaviour
         }
         else
         {
-            if (_animationRoutine != null) StopCoroutine(_animationRoutine);
-            _animationRoutine = null;
+            if (_animationRoutine != null)
+            {
+                StopCoroutine(_animationRoutine);
+                _animationRoutine = null;
+            }
+            StopAllCoroutines();
             ResetColors();
         }
     }
 
-    // --- NUOVO: Metodo per sospendere visivamente la pulsazione ---
+    // --- Metodo per sospendere visivamente la pulsazione durante l'interazione ---
     public void Suppress(bool suppress)
     {
+        EnsureInitialized();
         _isSuppressed = suppress;
         if (suppress)
         {
-            // Forza i colori originali subito, così il ColorInvertEffect
-            // inizia la sua animazione partendo dai colori giusti, non sfumati.
             ResetColors();
         }
     }
 
     private void ResetColors()
     {
+        if (!_isInitialized) EnsureInitialized();
+
+        _colorDark.a = 1f;
         if (backgroundImage) backgroundImage.color = _colorDark;
         if (iconImage) iconImage.color = _colorTheme;
     }
@@ -115,7 +181,8 @@ public class AttentionPulseEffect : MonoBehaviour
         {
             for (int i = 0; i < pulseCount; i++)
             {
-                yield return StartCoroutine(SingleFlash());
+                if (!_shouldAnimate) break;
+                yield return SingleFlash();
             }
 
             if (!_isSuppressed) ResetColors();
@@ -132,15 +199,17 @@ public class AttentionPulseEffect : MonoBehaviour
         // FASE 1: Inversione
         while (timer < halfDuration)
         {
+            if (!_shouldAnimate || _isSuppressed)
+            {
+                ResetColors();
+                yield break;
+            }
+
             timer += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(timer / halfDuration);
 
-            // Modifica i colori SOLO se non stiamo cliccando il bottone
-            if (!_isSuppressed)
-            {
-                if (backgroundImage) backgroundImage.color = Color.Lerp(_colorDark, _colorTheme, t);
-                if (iconImage) iconImage.color = Color.Lerp(_colorTheme, _colorDark, t);
-            }
+            if (backgroundImage) backgroundImage.color = Color.Lerp(_colorDark, _colorTheme, t);
+            if (iconImage) iconImage.color = Color.Lerp(_colorTheme, _colorDark, t);
 
             yield return null;
         }
@@ -149,14 +218,17 @@ public class AttentionPulseEffect : MonoBehaviour
         timer = 0f;
         while (timer < halfDuration)
         {
+            if (!_shouldAnimate || _isSuppressed)
+            {
+                ResetColors();
+                yield break;
+            }
+
             timer += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(timer / halfDuration);
 
-            if (!_isSuppressed)
-            {
-                if (backgroundImage) backgroundImage.color = Color.Lerp(_colorTheme, _colorDark, t);
-                if (iconImage) iconImage.color = Color.Lerp(_colorDark, _colorTheme, t);
-            }
+            if (backgroundImage) backgroundImage.color = Color.Lerp(_colorTheme, _colorDark, t);
+            if (iconImage) iconImage.color = Color.Lerp(_colorDark, _colorTheme, t);
 
             yield return null;
         }

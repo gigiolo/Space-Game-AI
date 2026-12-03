@@ -1,0 +1,24 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+Built from '6000.3/staging' branch; Version is '6000.3.2f1 (a9779f353c9b) revision 11106207'; Using compiler version '194234433'; Build Type 'Release'
+OS: 'Windows 11  (10.0.26300) 64bit Core' Language: 'it' Physical Memory: 15741 MB
+[Licensing::IpcConnector] Connection to channel LicenseClient-giova refused
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1
+Date: 2026-11-19T17:24:09Z
+[Licensing::Module] Successfully launched the LicensingClient (PId: 18816)
+Assertion failed on expression: 'SUCCEEDED(hr)'
+Assertion failed on expression: 'wmiOpened'
+Assertion failed on expression: 'ERROR_SUCCESS == status'
+
+COMMAND LINE ARGUMENTS:
+C:\Program Files\Unity\Hub\Editor\6000.3.2f1\Editor\Unity.exe
+-quit
+-batchmode
+-projectPath
+c:\Users\giova\Space_game
+-executeMethod
+PhotorealisticStarVerificationTest.RunFullVerification
+-logFile
+test_star.log
+Successfully changed project path to: c:\Users\giova\Space_game
+C:/Users/giova/Space_game
+Exiting without the bug reporter. Application will terminate with return code 1

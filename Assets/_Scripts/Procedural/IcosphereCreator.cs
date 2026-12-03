@@ -3,9 +3,19 @@ using UnityEngine;
 
 public static class IcosphereCreator
 {
-    private struct TriangleIndices { public int v1, v2, v3; public TriangleIndices(int v1, int v2, int v3) { this.v1 = v1; this.v2 = v2; this.v3 = v3; } }
+    private struct TriangleIndices 
+    { 
+        public int v1, v2, v3; 
+        public TriangleIndices(int v1, int v2, int v3) { this.v1 = v1; this.v2 = v2; this.v3 = v3; } 
+    }
+
     private static Dictionary<long, int> middlePointIndexCache;
     private static Dictionary<int, Mesh> _meshCache = new Dictionary<int, Mesh>();
+
+    public static void ClearCache()
+    {
+        _meshCache.Clear();
+    }
 
     public static Mesh Create(int recursionLevel)
     {
@@ -17,7 +27,6 @@ public static class IcosphereCreator
         mesh.name = $"Icosphere_Res{recursionLevel}";
 
         List<Vector3> geometry = new List<Vector3>();
-        List<int> indices = new List<int>();
 
         float t = (1f + Mathf.Sqrt(5f)) / 2f;
 
@@ -58,26 +67,121 @@ public static class IcosphereCreator
             faces = faces2;
         }
 
-        foreach (var tri in faces) { indices.Add(tri.v1); indices.Add(tri.v2); indices.Add(tri.v3); }
-
-        mesh.vertices = geometry.ToArray();
-        mesh.triangles = indices.ToArray();
-
-        Vector2[] uv = new Vector2[geometry.Count];
+        // Calcolo UV di base per ogni vertice
+        Vector2[] baseUvs = new Vector2[geometry.Count];
         for (int i = 0; i < geometry.Count; i++)
         {
             Vector3 v = geometry[i];
-            uv[i] = new Vector2((Mathf.Atan2(v.x, v.z) / Mathf.PI + 1f) / 2f, Mathf.Asin(v.y) / Mathf.PI + 0.5f);
+            float u = (Mathf.Atan2(v.x, v.z) / Mathf.PI + 1f) * 0.5f;
+            float vCoord = Mathf.Asin(Mathf.Clamp(v.y, -1f, 1f)) / Mathf.PI + 0.5f;
+            baseUvs[i] = new Vector2(u, vCoord);
         }
-        mesh.uv = uv;
 
-        // --- ORDINE FONDAMENTALE ---
-        mesh.RecalculateNormals();  // 1. Calcola Normali
-        mesh.RecalculateTangents(); // 2. ORA calcola le Tangenti usando le Normali e le UV
+        // Risoluzione seam (cucitura texture a 360°) e poli (singolarità polari)
+        List<Vector3> finalVertices = new List<Vector3>(geometry);
+        List<Vector2> finalUvs = new List<Vector2>(baseUvs);
+        List<int> finalTriangles = new List<int>(faces.Count * 3);
+        Dictionary<long, int> duplicatedVertexCache = new Dictionary<long, int>();
+
+        foreach (var tri in faces)
+        {
+            int i1 = tri.v1;
+            int i2 = tri.v2;
+            int i3 = tri.v3;
+
+            Vector3 v1 = geometry[i1];
+            Vector3 v2 = geometry[i2];
+            Vector3 v3 = geometry[i3];
+
+            float u1 = baseUvs[i1].x;
+            float u2 = baseUvs[i2].x;
+            float u3 = baseUvs[i3].x;
+
+            bool isPole1 = (v1.x * v1.x + v1.z * v1.z) < 1e-6f;
+            bool isPole2 = (v2.x * v2.x + v2.z * v2.z) < 1e-6f;
+            bool isPole3 = (v3.x * v3.x + v3.z * v3.z) < 1e-6f;
+
+            // Rileva se il triangolo attraversa il seam (antimeridiano) tra i vertici non polari
+            bool crossesSeam = false;
+            int nonPoleCount = (isPole1 ? 0 : 1) + (isPole2 ? 0 : 1) + (isPole3 ? 0 : 1);
+
+            if (nonPoleCount == 2)
+            {
+                float uA = !isPole1 ? u1 : (!isPole2 ? u2 : u3);
+                float uB = !isPole3 ? u3 : (!isPole2 ? u2 : u1);
+                if (Mathf.Abs(uA - uB) > 0.5f) crossesSeam = true;
+            }
+            else if (nonPoleCount == 3)
+            {
+                if (Mathf.Abs(u1 - u2) > 0.5f || Mathf.Abs(u2 - u3) > 0.5f || Mathf.Abs(u3 - u1) > 0.5f)
+                    crossesSeam = true;
+            }
+
+            // Se attraversa il seam, i vertici con U < 0.5 continuano in avanti (u += 1.0)
+            if (crossesSeam)
+            {
+                if (!isPole1 && u1 < 0.5f) u1 += 1.0f;
+                if (!isPole2 && u2 < 0.5f) u2 += 1.0f;
+                if (!isPole3 && u3 < 0.5f) u3 += 1.0f;
+            }
+
+            // Se un vertice è esattamente sul polo, la sua coordinata U deve corrispondere alla media degli altri due vertici
+            if (isPole1) u1 = (u2 + u3) * 0.5f;
+            else if (isPole2) u2 = (u1 + u3) * 0.5f;
+            else if (isPole3) u3 = (u1 + u2) * 0.5f;
+
+            finalTriangles.Add(GetOrCreateVertex(i1, u1, baseUvs[i1].y, v1, baseUvs, finalVertices, finalUvs, duplicatedVertexCache));
+            finalTriangles.Add(GetOrCreateVertex(i2, u2, baseUvs[i2].y, v2, baseUvs, finalVertices, finalUvs, duplicatedVertexCache));
+            finalTriangles.Add(GetOrCreateVertex(i3, u3, baseUvs[i3].y, v3, baseUvs, finalVertices, finalUvs, duplicatedVertexCache));
+        }
+
+        mesh.indexFormat = finalVertices.Count > 65000
+            ? UnityEngine.Rendering.IndexFormat.UInt32
+            : UnityEngine.Rendering.IndexFormat.UInt16;
+        mesh.vertices = finalVertices.ToArray();
+        mesh.triangles = finalTriangles.ToArray();
+        mesh.uv = finalUvs.ToArray();
+
+        // Normali analitiche perfette per una sfera (v.normalized)
+        Vector3[] normals = new Vector3[finalVertices.Count];
+        for (int i = 0; i < finalVertices.Count; i++)
+        {
+            normals[i] = finalVertices[i].normalized;
+        }
+        mesh.normals = normals;
+
+        // Tangenti corrette calcolate sulle UV continue
+        mesh.RecalculateTangents();
         mesh.RecalculateBounds();
-        
+
         _meshCache[recursionLevel] = mesh;
         return mesh;
+    }
+
+    private static int GetOrCreateVertex(
+        int origIdx, 
+        float targetU, 
+        float targetV, 
+        Vector3 pos, 
+        Vector2[] baseUvs, 
+        List<Vector3> vertices, 
+        List<Vector2> uvs, 
+        Dictionary<long, int> cache)
+    {
+        if (Mathf.Abs(targetU - baseUvs[origIdx].x) < 1e-5f)
+            return origIdx;
+
+        int quantizedU = Mathf.RoundToInt(targetU * 10000f);
+        long key = ((long)origIdx << 32) ^ (long)(uint)quantizedU;
+
+        if (cache.TryGetValue(key, out int existingIndex))
+            return existingIndex;
+
+        int newIndex = vertices.Count;
+        vertices.Add(pos);
+        uvs.Add(new Vector2(targetU, targetV));
+        cache[key] = newIndex;
+        return newIndex;
     }
 
     private static int GetMiddlePoint(int p1, int p2, ref List<Vector3> vertices)

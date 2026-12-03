@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- Penrose Process Ergosphere Extractor -->
+  <circle cx="128" cy="128" r="40" fill="#05070C" stroke="#FFFFFF" stroke-width="4"/>
+  <!-- Ergosphere Oblate Boundary -->
+  <ellipse cx="128" cy="128" rx="80" ry="52" stroke="#FFB300" stroke-width="3.5" fill="none"/>
+  <!-- Infalling Negative Energy Particle -->
+  <path d="M48 60 Q 94 98 116 116" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="48" cy="60" r="4.5" fill="#00E5FF"/>
+  <!-- Escaping Ultra-Positive Energy Particle -->
+  <path d="M140 140 Q 164 162 216 196" stroke="#00E5FF" stroke-width="4.5" stroke-linecap="round"/>
+  <polygon points="216,196 200,194 210,180" fill="#00E5FF"/>
+  <circle cx="128" cy="128" r="8" fill="#FFB300"/>
+</svg>

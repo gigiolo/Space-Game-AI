@@ -13,6 +13,12 @@ public class SettingsUI : MonoBehaviour
     [SerializeField] private Toggle sfxToggle;
     [SerializeField] private Toggle notificationsToggle;
     [SerializeField] private Toggle adsToggle;
+    [Tooltip("Interruttore ON/OFF per la modalità Low Quality (30 FPS, grafica ottimizzata per tablet/entry-level)")]
+    [SerializeField] private Toggle lowQualityToggle;
+    [Tooltip("Interruttore ON/OFF per i suggerimenti guida del tutorial")]
+    [SerializeField] private Toggle tutorialHintsToggle;
+    [Tooltip("Pulsante opzionale per ripristinare tutte le guide contestuali")]
+    [SerializeField] private Button resetTutorialHintsButton;
 
     private bool _isOpenedByClick = false;
 
@@ -33,18 +39,51 @@ public class SettingsUI : MonoBehaviour
         bool isSfxOn = PlayerPrefs.GetInt("Setting_SFX", 1) == 1;
         bool isNotifOn = PlayerPrefs.GetInt("Setting_Notifications", 1) == 1;
         bool isAdsOn = PlayerPrefs.GetInt("Setting_Ads", 1) == 1;
+        bool isLowQualityOn = QualityManager.IsLowQuality;
+
+        // Auto-collegamento per lowQualityToggle se l'utente lo ha aggiunto nella gerarchia senza assegnare lo slot
+        if (lowQualityToggle == null && menuPanel != null)
+        {
+            var toggles = menuPanel.GetComponentsInChildren<Toggle>(true);
+            foreach (var t in toggles)
+            {
+                if (t != musicToggle && t != sfxToggle && t != notificationsToggle && t != adsToggle)
+                {
+                    string n = t.gameObject.name.ToLower();
+                    if (n.Contains("low") || n.Contains("quality"))
+                    {
+                        lowQualityToggle = t;
+                        break;
+                    }
+                }
+            }
+        }
 
         // --- 3. IMPOSTAZIONE GRAFICA INIZIALE ---
         if (musicToggle) musicToggle.SetIsOnWithoutNotify(isMusicOn);
         if (sfxToggle) sfxToggle.SetIsOnWithoutNotify(isSfxOn);
         if (notificationsToggle) notificationsToggle.SetIsOnWithoutNotify(isNotifOn);
         if (adsToggle) adsToggle.SetIsOnWithoutNotify(isAdsOn);
+        if (lowQualityToggle) lowQualityToggle.SetIsOnWithoutNotify(isLowQualityOn);
 
         // --- 4. ASSEGNAZIONE DEGLI EVENTI ---
         if (musicToggle) musicToggle.onValueChanged.AddListener(OnMusicToggled);
         if (sfxToggle) sfxToggle.onValueChanged.AddListener(OnSFXToggled);
         if (notificationsToggle) notificationsToggle.onValueChanged.AddListener(OnNotificationsToggled);
         if (adsToggle) adsToggle.onValueChanged.AddListener(OnAdsToggled);
+        if (lowQualityToggle) lowQualityToggle.onValueChanged.AddListener(OnLowQualityToggled);
+
+        // --- 5. GESTIONE SUGGERIMENTI TUTORIAL ---
+        bool isHintsOn = GameManager.Instance != null ? GameManager.Instance.AreTutorialHintsEnabled : (PlayerPrefs.GetInt("Setting_TutorialHints", 1) == 1);
+        if (tutorialHintsToggle)
+        {
+            tutorialHintsToggle.SetIsOnWithoutNotify(isHintsOn);
+            tutorialHintsToggle.onValueChanged.AddListener(OnTutorialHintsToggled);
+        }
+        if (resetTutorialHintsButton)
+        {
+            resetTutorialHintsButton.onClick.AddListener(OnResetTutorialHintsClicked);
+        }
     }
 
     // --- LOGICA APERTURA / CHIUSURA MENU ---
@@ -118,5 +157,43 @@ public class SettingsUI : MonoBehaviour
         PlayerPrefs.Save();
         
         Debug.Log($"[Settings] Pubblicità {(isOn ? "Attivate" : "Disattivate")}");
+    }
+
+    private void OnLowQualityToggled(bool isOn)
+    {
+        if (QualityManager.Instance != null)
+        {
+            QualityManager.Instance.SetLowQuality(isOn);
+        }
+        else
+        {
+            QualityManager.ApplyQualitySettings(isOn);
+        }
+
+        Debug.Log($"[Settings] Modalità Low Quality impostata su: {isOn}");
+    }
+
+    public void OnTutorialHintsToggled(bool isOn)
+    {
+        PlayerPrefs.SetInt("Setting_TutorialHints", isOn ? 1 : 0);
+        PlayerPrefs.Save();
+        if (TutorialManager.Instance != null)
+        {
+            TutorialManager.Instance.SetHintsEnabled(isOn);
+        }
+        else if (GameManager.Instance != null)
+        {
+            GameManager.Instance.AreTutorialHintsEnabled = isOn;
+            GameManager.Instance.SaveGame();
+        }
+        Debug.Log($"[Settings] Suggerimenti tutorial {(isOn ? "Attivati" : "Disattivati")}");
+    }
+
+    public void OnResetTutorialHintsClicked()
+    {
+        if (TutorialManager.Instance != null)
+        {
+            TutorialManager.Instance.ResetContextualTutorials();
+        }
     }
 }

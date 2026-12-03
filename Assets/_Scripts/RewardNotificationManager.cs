@@ -64,15 +64,27 @@ public class RewardNotificationManager : MonoBehaviour
         }
         
         // Creazione dei dati per la notifica
+        Sprite notifIcon = notificationManager != null 
+            ? notificationManager.GetCategoryIcon(NotificationCategory.EnergyBonus) 
+            : null;
+
+        if (notifIcon == null && notificationManager != null)
+        {
+            notifIcon = notificationManager.moneyIcon ?? notificationManager.giftIcon;
+        }
+
         NotificationData data = new NotificationData(
             "Bonus Energia!",
             $"Hai ricevuto {rewardAmount.ToString("F2")} energia bonus!",
-            notificationManager.giftIcon, // Usiamo un'icona standard dal manager
+            notifIcon,
             () => {
                 gameManager.AddEnergy(rewardAmount);
                 CurrentNotificationCount--; // Decrementa quando il premio viene riscosso
             },
-            false
+            false,
+            "Claim",
+            "",
+            NotificationCategory.EnergyBonus
         );
 
         // Invio della notifica al sistema

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 39_res_t10_speed
   title: Creazione Ex Nihilo
   description: "Velocit\xE0 di generazione Emitter estrema."
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 190fac82d56cfa01184923d18fdf3182, type: 3}
   costType: 0
   tier: 10
   type: 0

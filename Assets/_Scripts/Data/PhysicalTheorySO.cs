@@ -14,7 +14,8 @@ public enum TheoryBonusType
     AsteroidIridiumReward,
     ResearchCostDiscount,
     SpacecraftAndTravelDiscount,
-    DroneCostDiscount // <--- NUOVO BONUS SPECIFICO PER LE SONDE
+    DroneCostDiscount, // <--- NUOVO BONUS SPECIFICO PER LE SONDE
+    CoolingDissipationBonus // Bonus dissipazione termica
 }
 
 public enum TheoryRarity
@@ -42,6 +43,7 @@ public class PhysicalTheorySO : ScriptableObject
     public int dropWeight = 100;
 
     [Header("Economia & Upgrade")]
+    public const int MAX_LEVEL = 3;
     public int baseDataRequired = 5;
     public int baseIridiumCost = 10;
 
@@ -64,5 +66,16 @@ public class PhysicalTheorySO : ScriptableObject
     {
         if (level <= 0) return 0; 
         return baseBonusValue + (bonusPerLevel * (level - 1));
+    }
+
+    public int GetIridiumPerDataConversion()
+    {
+        switch (rarity)
+        {
+            case TheoryRarity.Avanzata: return 3;
+            case TheoryRarity.Rivoluzionaria: return 5;
+            case TheoryRarity.Unificata: return 10;
+            default: return 1; // Base
+        }
     }
 }

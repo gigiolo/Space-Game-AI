@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 18_res_t5_log
   title: Condotti Entangled
   description: Moltiplica ESPONENZIALMENTE la logistica (x2.5).
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 202a774fd9265b99a1dea98e396c9c13, type: 3}
   costType: 0
   tier: 5
   type: 1

@@ -14639,6 +14639,7 @@ GameObject:
   - component: {fileID: 3272190543696957436}
   - component: {fileID: 5602596883559851532}
   - component: {fileID: 7816408800258132216}
+  - component: {fileID: 8947192847192847192}
   m_Layer: 0
   m_Name: Asteroid_Final
   m_TagString: Untagged
@@ -14682,7 +14683,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 1.5
+  m_Radius: 0.48
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &7816408800258132216
 MonoBehaviour:
@@ -14701,6 +14702,25 @@ MonoBehaviour:
   meshObject: {fileID: 5255759147124560333}
   rewardMultiplier: 15
   isGolden: 0
+--- !u!114 &8947192847192847192
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2541026335910929799}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a19f64e2939bc0449b77c083e5dd1434, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RealisticAsteroidVisuals
+  sizeMultiplier: 0.08
+  clickAreaRadius: 0.48
+  targetMeshFilter: {fileID: 684587019459435584}
+  targetMeshRenderer: {fileID: 4817303134827852365}
+  meshVariations: []
+  randomizeOnEnable: 1
+  randomizeScaleProportions: 1
 --- !u!1 &4605731206879457809
 GameObject:
   m_ObjectHideFlags: 0
@@ -19623,7 +19643,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.2, y: 0.2, z: 0.2}
+  m_LocalScale: {x: 0.07909201, y: 0.07951691, z: 0.076027006}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3272190543696957436}
@@ -19661,7 +19681,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: d4e5f60718293a4b5c6d7e8f01a2b3c4, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
