@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 19_res_t5_speed
   title: Matrici Auto-Replicanti
-  description: Accelera la generazione passiva di nuovi Emitter.
+  description: Accelera la generazione passiva di Emitter (+0.015/s per livello).
   icon: {fileID: 21300000, guid: 45ff9c1762030e27c904a60b847eb271, type: 3}
   costType: 0
   tier: 5
   type: 0
   target: 4
-  bonusValue: 0.5
+  bonusValue: 0.015
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 2
+    mantissa: 1.2
     exponent: 9
-  costFactor: 2.5
+  costFactor: 1.85
   maxLevel: 10
   manualCosts: []

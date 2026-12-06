@@ -15,19 +15,11 @@ public class PlanetPopulationVisuals : MonoBehaviour
 {
     public IReadOnlyList<Vector3> GetOccupiedPositions() => _occupiedPositions;
 
-    [Header("--- TIPOLOGIA PIANETA & RETE ORBITALE ---")]
-    [Tooltip("Terrestrial: colonizzazione al suolo filtrata per biomi. GasGiant: guscio/rete orbitale sferica che galleggia a 360° sopra l'atmosfera.")]
-    public PlanetType planetType = PlanetType.Terrestrial;
-    [Tooltip("Quota orbitale (moltiplicatore del raggio) usata quando planetType è GasGiant.")]
-    [Range(1.05f, 2.5f)]
-    public float orbitalAltitudeMultiplier = 1.30f;
-    [Tooltip("Se attivo, mantiene la quota orbitale impostata qui nell'Inspector invece di sovrascriverla con quella del PlanetVisualData.")]
-    public bool overrideOrbitalAltitude = false;
+    [Header("--- URBANIZZAZIONE & RETE SUPERFICIALE ---")]
+    [Tooltip("Se attivo, genera le basi cittadine al suolo oltre ai punti luce ed alle connessioni.")]
+    public bool enableCityDecals = true;
 
-    [SerializeField, HideInInspector] private float _basePlanetRadius = 0f;
-    private float _lastAppliedSurfaceRadius = -1f;
-
-    [Header("--- MASCHERA BIOMI & ZONE (Pianeti Terrestri) ---")]
+    [Header("--- MASCHERA BIOMI & ZONE ---")]
     [Tooltip("Maschera in scala di grigi: Bianco (>= LandThreshold) = Terraferma (Città + Emitter + Connessioni); Grigio (>= OceanThreshold) = Oceano (Solo Emitter + Connessioni, NESSUNA decal città al suolo); Nero (< OceanThreshold) = Inibito/Lava (Nessun emitter).")]
     public Texture2D biomeMask;
     [Range(0f, 1f)] public float landThreshold = 0.55f;
@@ -62,8 +54,14 @@ public class PlanetPopulationVisuals : MonoBehaviour
     public ParticleSystem cityBasePS;
     [Tooltip("Dimensione base della chiazza di città. Aggiornata in tempo reale.")]
     public float cityBaseSize = 0.15f; 
-    [Tooltip("Colore della base cittadina")]
+    [Tooltip("Colore base tenue per le strutture al suolo")]
     public Color cityBaseColor = new Color(0.8f, 0.8f, 0.8f, 1.0f);
+    [Tooltip("Quanto ogni base assorbe il colore locale del pianeta sotto di sé (0 = grigio neutro, 1 = colore locale pieno).")]
+    [Range(0f, 1f)]
+    public float cityPlanetColorBlend = 0.60f;
+    [Tooltip("Luminosità minima garantita per la tinta campionata dal pianeta, così le zone scure restano comunque un tenue grigio e non diventano nere.")]
+    [Range(0.2f, 0.8f)]
+    public float cityAlbedoMinBrightness = 0.55f;
     
     [Tooltip("Probabilità standard che compaia una base cittadina (0.3 = 30%).")]
     [Range(0f, 1f)]
@@ -143,13 +141,47 @@ public class PlanetPopulationVisuals : MonoBehaviour
     private List<float> _nodeScaleMultipliers = new List<float>();
     private List<bool> _connectionIsPrimary = new List<bool>();
     private List<float> _cityScaleMultipliers = new List<float>();
+    private List<Vector3> _cityLocalPositions = new List<Vector3>();
+    private List<Color32> _cityTargetColors = new List<Color32>();
     private ParticleSystem _emitterPulsePS;
     private Material _emitterPulseMaterial;
+    private Material _cachedPsMat;
+    private Material _cachedConnMat;
+    private Material _cachedCityMat;
 
-    // Cache rapida della maschera di bioma
+    // Cache anti-upload per evitare SetParticles/SetColor continui a ogni frame
+    private bool _lightsSteady = false;
+    private bool _connectionsSteady = false;
+    private bool _citiesSteady = false;
+    private Color32 _lastAppliedLightColor32;
+    private float _lastAppliedEnergyButtonT = -1f;
+    private float _lastAppliedParentScale = -1f;
+    private float _lastAppliedBaseLightSize = -1f;
+    private float _lastAppliedLineThickness = -1f;
+    private Color32 _lastAppliedCityColor32;
+    private float _lastAppliedCityPlanetBlend = -1f;
+    private float _lastAppliedCityAlbedoMin = -1f;
+    private float _lastAppliedCitySizeMul = -1f;
+    private float _lastAppliedCityBaseSize = -1f;
+    private Vector3 _lastSentSunDir = new Vector3(float.NaN, 0f, 0f);
+    private Vector3 _lastSentPlanetPos = new Vector3(float.NaN, 0f, 0f);
+    private Color _lastSentLightNightColor = new Color(-1f, 0f, 0f, 0f);
+    private Color _lastSentConnNightColor = new Color(-1f, 0f, 0f, 0f);
+    private Color _lastSentDayColor = new Color(-1f, 0f, 0f, 0f);
+    private float _lastSentConnNightInt = -1f;
+    private float _lastSentConnCoreInt = -1f;
+    private float _lastSentConnPulseInt = -1f;
+
+    // Cache rapida della maschera di bioma e della albedo locale del pianeta
     private Color[] _cachedMaskPixels;
     private int _maskWidth;
     private int _maskHeight;
+    private Color[] _cachedAlbedoPixels;
+    private int _albedoWidth;
+    private int _albedoHeight;
+    private Color _planetTintColor = Color.white;
+    private Color _planetFallbackColor = new Color(0.8f, 0.8f, 0.8f, 1.0f);
+    private bool _hasPlanetColorData = false;
 
     public int SpawnedCount { get; private set; } = 0;
     private List<Vector3> _occupiedPositions = new List<Vector3>();
@@ -293,28 +325,60 @@ public class PlanetPopulationVisuals : MonoBehaviour
         if (Application.isPlaying && sunLight != null)
         {
             Vector3 sunDir = -sunLight.forward;
-            if (_psRenderer != null) {
-                Material matP = _psRenderer.material;
-                matP.SetVector(SunDirID, sunDir);
-                matP.SetVector(PlanetPosID, transform.position);
-                matP.SetColor(DayColorID, connectionDayColor);
-                matP.SetColor(NightColorID, currentTargetColor);
+            Vector3 planetPos = transform.position;
+            bool sunChanged = (sunDir - _lastSentSunDir).sqrMagnitude > 1e-6f;
+            bool posChanged = (planetPos - _lastSentPlanetPos).sqrMagnitude > 1e-6f;
+            bool dayChanged = _lastSentDayColor != connectionDayColor;
+
+            if (_psRenderer != null)
+            {
+                if (_cachedPsMat == null) _cachedPsMat = _psRenderer.material;
+                if (sunChanged) _cachedPsMat.SetVector(SunDirID, sunDir);
+                if (posChanged) _cachedPsMat.SetVector(PlanetPosID, planetPos);
+                if (dayChanged) _cachedPsMat.SetColor(DayColorID, connectionDayColor);
+                if (_lastSentLightNightColor != currentTargetColor)
+                {
+                    _cachedPsMat.SetColor(NightColorID, currentTargetColor);
+                    _lastSentLightNightColor = currentTargetColor;
+                }
             }
-            if (_connectionRenderer != null) {
-                Material matC = _connectionRenderer.material;
-                matC.SetVector(SunDirID, sunDir);
-                matC.SetColor(DayColorID, connectionDayColor);
-                matC.SetColor(NightColorID, dynamicConnectionNightColor);
-                matC.SetFloat(NightIntensityPropID, connectionNightIntensity);
-                matC.SetFloat(CoreIntensityPropID, connectionCoreIntensity);
-                matC.SetFloat(PulseIntensityPropID, connectionPulseIntensity);
-                matC.SetVector(PlanetPosID, transform.position);
+            if (_connectionRenderer != null)
+            {
+                if (_cachedConnMat == null) _cachedConnMat = _connectionRenderer.material;
+                if (sunChanged) _cachedConnMat.SetVector(SunDirID, sunDir);
+                if (dayChanged) _cachedConnMat.SetColor(DayColorID, connectionDayColor);
+                if (_lastSentConnNightColor != dynamicConnectionNightColor)
+                {
+                    _cachedConnMat.SetColor(NightColorID, dynamicConnectionNightColor);
+                    _lastSentConnNightColor = dynamicConnectionNightColor;
+                }
+                if (!Mathf.Approximately(_lastSentConnNightInt, connectionNightIntensity))
+                {
+                    _cachedConnMat.SetFloat(NightIntensityPropID, connectionNightIntensity);
+                    _lastSentConnNightInt = connectionNightIntensity;
+                }
+                if (!Mathf.Approximately(_lastSentConnCoreInt, connectionCoreIntensity))
+                {
+                    _cachedConnMat.SetFloat(CoreIntensityPropID, connectionCoreIntensity);
+                    _lastSentConnCoreInt = connectionCoreIntensity;
+                }
+                if (!Mathf.Approximately(_lastSentConnPulseInt, connectionPulseIntensity))
+                {
+                    _cachedConnMat.SetFloat(PulseIntensityPropID, connectionPulseIntensity);
+                    _lastSentConnPulseInt = connectionPulseIntensity;
+                }
+                if (posChanged) _cachedConnMat.SetVector(PlanetPosID, planetPos);
             }
-            if (_cityBaseRenderer != null) {
-                Material matB = _cityBaseRenderer.material;
-                matB.SetVector(SunDirID, sunDir);
-                matB.SetVector(PlanetPosID, transform.position);
+            if (_cityBaseRenderer != null)
+            {
+                if (_cachedCityMat == null) _cachedCityMat = _cityBaseRenderer.material;
+                if (sunChanged) _cachedCityMat.SetVector(SunDirID, sunDir);
+                if (posChanged) _cachedCityMat.SetVector(PlanetPosID, planetPos);
             }
+
+            if (sunChanged) _lastSentSunDir = sunDir;
+            if (posChanged) _lastSentPlanetPos = planetPos;
+            if (dayChanged) _lastSentDayColor = connectionDayColor;
         }
 
         if (Application.isPlaying) 
@@ -398,6 +462,22 @@ public class PlanetPopulationVisuals : MonoBehaviour
     /// </summary>
     public void TriggerEmitterPulse(int emitterIndex)
     {
+        float maxComp = Mathf.Max(0.001f, Mathf.Max(maxPowerColor.r, Mathf.Max(maxPowerColor.g, maxPowerColor.b)));
+        Color normalizedHue = new Color(maxPowerColor.r / maxComp, maxPowerColor.g / maxComp, maxPowerColor.b / maxComp, 1f);
+        EmitEmitterPulse(emitterIndex, normalizedHue);
+    }
+
+    public void TriggerEmitterPulse(int emitterIndex, Color pulseColor)
+    {
+        float maxComp = Mathf.Max(pulseColor.r, Mathf.Max(pulseColor.g, pulseColor.b));
+        Color clamped = maxComp > 1f
+            ? new Color(pulseColor.r / maxComp, pulseColor.g / maxComp, pulseColor.b / maxComp, pulseColor.a)
+            : pulseColor;
+        EmitEmitterPulse(emitterIndex, clamped);
+    }
+
+    private void EmitEmitterPulse(int emitterIndex, Color pulseColor)
+    {
         if (_emitterPulsePS == null || _occupiedPositions == null) return;
         if (emitterIndex < 0 || emitterIndex >= _occupiedPositions.Count) return;
         if (_currentEnergyButtonT >= 0.98f) return;
@@ -416,9 +496,8 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
         float scaleMul = (emitterIndex < _nodeScaleMultipliers.Count) ? _nodeScaleMultipliers[emitterIndex] : 1.0f;
         float parentScale = GetParentScale();
-        float maxComp = Mathf.Max(0.001f, Mathf.Max(maxPowerColor.r, Mathf.Max(maxPowerColor.g, maxPowerColor.b)));
-        Color normalizedHue = new Color(maxPowerColor.r / maxComp, maxPowerColor.g / maxComp, maxPowerColor.b / maxComp, 1f);
-        normalizedHue.a = (1f - _currentEnergyButtonT) * dayAttenuation;
+        Color finalPulseColor = pulseColor;
+        finalPulseColor.a = Mathf.Clamp01(pulseColor.a) * (1f - _currentEnergyButtonT) * dayAttenuation;
 
         float emitterWorldSize = (baseLightSize * scaleMul) / parentScale;
         float pulseSize = Mathf.Max(0.09f / parentScale, emitterWorldSize * 3.5f);
@@ -430,139 +509,217 @@ public class PlanetPopulationVisuals : MonoBehaviour
             velocity = Vector3.zero,
             startLifetime = Mathf.Max(0.15f, emissionPulseDuration),
             startSize = pulseSize,
-            startColor = normalizedHue
+            startColor = finalPulseColor
         };
         if (!_emitterPulsePS.isPlaying) _emitterPulsePS.Play();
         _emitterPulsePS.Emit(ep, 1);
     }
 
+    private static bool Colors32Differ(Color32 a, Color32 b)
+    {
+        return a.r != b.r || a.g != b.g || a.b != b.b || a.a != b.a;
+    }
+
     private void AnimateLights(Color targetRGB)
     {
         if (_ps == null || _particlesBuffer == null) return;
+
+        float parentScale = GetParentScale();
+        Color32 targetRGB32 = targetRGB;
+        bool stateChanged =
+            Colors32Differ(_lastAppliedLightColor32, targetRGB32) ||
+            !Mathf.Approximately(_lastAppliedEnergyButtonT, _currentEnergyButtonT) ||
+            !Mathf.Approximately(_lastAppliedParentScale, parentScale) ||
+            !Mathf.Approximately(_lastAppliedBaseLightSize, baseLightSize);
+
+        if (_lightsSteady && !stateChanged) return;
+
         int count = _ps.GetParticles(_particlesBuffer);
         bool hasChanges = false;
+        bool anyFading = false;
         float fadeStep = (1f / Mathf.Max(fadeDuration, 0.01f)) * Time.deltaTime;
-        float parentScale = GetParentScale();
+        float boostScale = Mathf.Lerp(1.0f, energyBoostSizeMultiplier, _currentEnergyButtonT);
 
         for (int i = 0; i < count; i++)
         {
-            float currentAlpha = _particlesBuffer[i].startColor.a;
-            if (currentAlpha < 1f) {
-                currentAlpha = Mathf.MoveTowards(currentAlpha, 1f, fadeStep);
+            Color32 currentC32 = _particlesBuffer[i].startColor;
+            byte targetAlphaByte = currentC32.a;
+            if (currentC32.a < 255)
+            {
+                float nextAlpha = Mathf.MoveTowards(currentC32.a / 255f, 1f, fadeStep);
+                byte nextAlphaByte = (byte)Mathf.Clamp(Mathf.RoundToInt(nextAlpha * 255f), 0, 255);
+                if (nextAlphaByte != currentC32.a)
+                {
+                    targetAlphaByte = nextAlphaByte;
+                    hasChanges = true;
+                }
+                if (targetAlphaByte < 255) anyFading = true;
+            }
+
+            Color32 desiredC32 = targetRGB32;
+            desiredC32.a = targetAlphaByte;
+            if (Colors32Differ(currentC32, desiredC32))
+            {
+                _particlesBuffer[i].startColor = desiredC32;
                 hasChanges = true;
             }
 
-            Color newColor = targetRGB;
-            newColor.a = currentAlpha;
-            if (_particlesBuffer[i].startColor != newColor) { 
-                _particlesBuffer[i].startColor = newColor; 
-                hasChanges = true; 
-            }
-
             float scaleMul = (i < _nodeScaleMultipliers.Count) ? _nodeScaleMultipliers[i] : 1.0f;
-            float boostScale = Mathf.Lerp(1.0f, energyBoostSizeMultiplier, _currentEnergyButtonT);
             float desiredSize = (baseLightSize * scaleMul * boostScale) / parentScale;
-            if (Mathf.Abs(_particlesBuffer[i].startSize - desiredSize) > 0.00002f) {
+            if (Mathf.Abs(_particlesBuffer[i].startSize - desiredSize) > 0.00002f)
+            {
                 _particlesBuffer[i].startSize = desiredSize;
                 hasChanges = true;
             }
         }
         if (hasChanges) _ps.SetParticles(_particlesBuffer, count);
+
+        _lastAppliedLightColor32 = targetRGB32;
+        _lastAppliedEnergyButtonT = _currentEnergyButtonT;
+        _lastAppliedParentScale = parentScale;
+        _lastAppliedBaseLightSize = baseLightSize;
+        _lightsSteady = !anyFading;
     }
 
     private void AnimateConnections()
     {
         if (connectionPS == null || _connectionsBuffer == null) return;
+
+        bool stateChanged = !Mathf.Approximately(_lastAppliedLineThickness, lineThickness);
+        if (_connectionsSteady && !stateChanged) return;
+
         int count = connectionPS.GetParticles(_connectionsBuffer);
         bool hasChanges = false;
+        bool anyFading = false;
         float fadeStep = (1f / Mathf.Max(fadeDuration, 0.01f)) * Time.deltaTime;
 
         for (int i = 0; i < count; i++)
         {
-            float currentAlpha = _connectionsBuffer[i].startColor.a;
-            if (currentAlpha < 1f) {
-                currentAlpha = Mathf.MoveTowards(currentAlpha, 1f, fadeStep);
-                hasChanges = true;
+            Color32 currentC32 = _connectionsBuffer[i].startColor;
+            byte targetAlphaByte = currentC32.a;
+            if (currentC32.a < 255)
+            {
+                float nextAlpha = Mathf.MoveTowards(currentC32.a / 255f, 1f, fadeStep);
+                byte nextAlphaByte = (byte)Mathf.Clamp(Mathf.RoundToInt(nextAlpha * 255f), 0, 255);
+                if (nextAlphaByte != currentC32.a)
+                {
+                    targetAlphaByte = nextAlphaByte;
+                    hasChanges = true;
+                }
+                if (targetAlphaByte < 255) anyFading = true;
             }
 
-            Color c = Color.white; 
-            c.a = currentAlpha;
-            if (_connectionsBuffer[i].startColor != c) { 
-                _connectionsBuffer[i].startColor = c; 
-                hasChanges = true; 
+            Color32 desiredC32 = new Color32(255, 255, 255, targetAlphaByte);
+            if (Colors32Differ(currentC32, desiredC32))
+            {
+                _connectionsBuffer[i].startColor = desiredC32;
+                hasChanges = true;
             }
 
             bool isPrimary = (i < _connectionIsPrimary.Count) && _connectionIsPrimary[i];
             float desiredThickness = isPrimary ? (lineThickness * 1.35f) : (lineThickness * 0.85f);
             Vector3 currentSize3D = _connectionsBuffer[i].startSize3D;
-            if (Mathf.Abs(currentSize3D.x - desiredThickness) > 0.00002f) {
+            if (Mathf.Abs(currentSize3D.x - desiredThickness) > 0.00002f)
+            {
                 currentSize3D.x = desiredThickness;
                 _connectionsBuffer[i].startSize3D = currentSize3D;
                 hasChanges = true;
             }
         }
         if (hasChanges) connectionPS.SetParticles(_connectionsBuffer, count);
+
+        _lastAppliedLineThickness = lineThickness;
+        _connectionsSteady = !anyFading;
     }
 
     private void AnimateCityBases()
     {
         if (cityBasePS == null || _cityBuffer == null) return;
+
+        float parentScale = GetParentScale();
+        Color32 baseCityC32 = cityBaseColor;
+        bool colorParamsChanged =
+            Colors32Differ(_lastAppliedCityColor32, baseCityC32) ||
+            !Mathf.Approximately(_lastAppliedCityPlanetBlend, cityPlanetColorBlend) ||
+            !Mathf.Approximately(_lastAppliedCityAlbedoMin, cityAlbedoMinBrightness);
+
+        if (colorParamsChanged)
+        {
+            RefreshAllCityTargetColors();
+        }
+
+        bool stateChanged =
+            colorParamsChanged ||
+            !Mathf.Approximately(_lastAppliedCitySizeMul, citySizeMultiplier) ||
+            !Mathf.Approximately(_lastAppliedCityBaseSize, cityBaseSize) ||
+            !Mathf.Approximately(_lastAppliedParentScale, parentScale);
+
+        if (_citiesSteady && !stateChanged) return;
+
         int count = cityBasePS.GetParticles(_cityBuffer);
         bool hasChanges = false;
+        bool anyFading = false;
         float fadeStep = (1f / Mathf.Max(fadeDuration, 0.01f)) * Time.deltaTime;
-        float parentScale = GetParentScale();
 
         for (int i = 0; i < count; i++)
         {
-            float currentAlpha = _cityBuffer[i].startColor.a;
-            if (currentAlpha < 1f) {
-                currentAlpha = Mathf.MoveTowards(currentAlpha, 1f, fadeStep);
+            Color32 currentC32 = _cityBuffer[i].startColor;
+            Color32 targetCityC32 = (i < _cityTargetColors.Count) ? _cityTargetColors[i] : baseCityC32;
+            byte fullAlphaByte = targetCityC32.a;
+            byte targetAlphaByte = currentC32.a;
+            if (currentC32.a < fullAlphaByte)
+            {
+                float nextAlpha = Mathf.MoveTowards(currentC32.a / (float)Mathf.Max(1, (int)fullAlphaByte), 1f, fadeStep);
+                byte nextAlphaByte = (byte)Mathf.Clamp(Mathf.RoundToInt(nextAlpha * fullAlphaByte), 0, fullAlphaByte);
+                if (nextAlphaByte != currentC32.a)
+                {
+                    targetAlphaByte = nextAlphaByte;
+                    hasChanges = true;
+                }
+                if (targetAlphaByte < fullAlphaByte) anyFading = true;
+            }
+            else if (currentC32.a > fullAlphaByte)
+            {
+                targetAlphaByte = fullAlphaByte;
                 hasChanges = true;
             }
 
-            Color c = cityBaseColor; 
-            c.a = currentAlpha * cityBaseColor.a;
-            if (_cityBuffer[i].startColor != c) { 
-                _cityBuffer[i].startColor = c; 
-                hasChanges = true; 
+            Color32 desiredC32 = targetCityC32;
+            desiredC32.a = targetAlphaByte;
+            if (Colors32Differ(currentC32, desiredC32))
+            {
+                _cityBuffer[i].startColor = desiredC32;
+                hasChanges = true;
             }
 
             // Live update per la dimensione della città al suolo
             float hubBonus = (i < _cityScaleMultipliers.Count) ? _cityScaleMultipliers[i] : 1.0f;
             float desiredSize = (cityBaseSize / parentScale) * citySizeMultiplier * hubBonus;
-            if (Mathf.Abs(_cityBuffer[i].startSize - desiredSize) > 0.00005f) {
+            if (Mathf.Abs(_cityBuffer[i].startSize - desiredSize) > 0.00005f)
+            {
                 _cityBuffer[i].startSize = desiredSize;
                 hasChanges = true;
             }
         }
         if (hasChanges) cityBasePS.SetParticles(_cityBuffer, count);
+
+        _lastAppliedCityColor32 = baseCityC32;
+        _lastAppliedCityPlanetBlend = cityPlanetColorBlend;
+        _lastAppliedCityAlbedoMin = cityAlbedoMinBrightness;
+        _lastAppliedCitySizeMul = citySizeMultiplier;
+        _lastAppliedCityBaseSize = cityBaseSize;
+        _citiesSteady = !anyFading;
     }
 
-    // Chiamato automaticamente da Unity quando si modificano valori nell'Inspector
-    private float ResolveBasePlanetRadius()
-    {
-        var gen = GetComponent<PlanetGenerator>();
-        if (gen == null && transform.parent != null)
-        {
-            gen = transform.parent.GetComponentInChildren<PlanetGenerator>(true);
-        }
-        return (gen != null && gen.CurrentRadius > 0f) ? gen.CurrentRadius : 0f;
-    }
+    private float _lastAppliedSurfaceRadius = -1f;
 
     private void OnValidate()
     {
-        if (planetType == PlanetType.GasGiant)
-        {
-            float baseRadius = _basePlanetRadius > 0f ? _basePlanetRadius : ResolveBasePlanetRadius();
-            if (baseRadius > 0f)
-            {
-                _basePlanetRadius = baseRadius;
-                surfaceRadius = baseRadius * Mathf.Max(1.05f, orbitalAltitudeMultiplier);
-            }
-        }
-
         if (Application.isPlaying)
         {
+            _lightsSteady = false;
+            _connectionsSteady = false;
+            _citiesSteady = false;
             UpdateSortingOrdersAndVisibility();
             InitBiomeMask();
             if (_lastAppliedSurfaceRadius > 0f && !Mathf.Approximately(_lastAppliedSurfaceRadius, surfaceRadius))
@@ -576,44 +733,21 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
     public void UpdateSortingOrdersAndVisibility()
     {
-        if (planetType == PlanetType.GasGiant)
+        if (_psRenderer != null) _psRenderer.sortingOrder = 10;
+        if (_connectionRenderer != null) _connectionRenderer.sortingOrder = 5;
+        if (cityBasePS != null)
         {
-            if (_psRenderer != null) _psRenderer.sortingOrder = 25;
-            if (_connectionRenderer != null) _connectionRenderer.sortingOrder = 24;
-            if (cityBasePS != null) cityBasePS.gameObject.SetActive(false);
-        }
-        else
-        {
-            if (_psRenderer != null) _psRenderer.sortingOrder = 10;
-            if (_connectionRenderer != null) _connectionRenderer.sortingOrder = 5;
-            if (cityBasePS != null)
-            {
-                cityBasePS.gameObject.SetActive(true);
-                if (_cityBaseRenderer != null) _cityBaseRenderer.sortingOrder = 2;
-            }
+            cityBasePS.gameObject.SetActive(enableCityDecals);
+            if (_cityBaseRenderer != null) _cityBaseRenderer.sortingOrder = 2;
         }
     }
 
     public void ApplyPlanetVisualData(PlanetVisualData data)
     {
         if (data == null) return;
-        planetType = data.planetType;
-        _basePlanetRadius = data.radius;
-
-        if (!overrideOrbitalAltitude)
-        {
-            orbitalAltitudeMultiplier = data.orbitalAltitudeMultiplier;
-        }
-
-        if (planetType == PlanetType.GasGiant)
-        {
-            surfaceRadius = _basePlanetRadius * Mathf.Max(1.05f, orbitalAltitudeMultiplier);
-        }
-        else
-        {
-            surfaceRadius = _basePlanetRadius;
-        }
+        surfaceRadius = data.radius;
         _lastAppliedSurfaceRadius = surfaceRadius;
+        enableCityDecals = data.enableCityDecals;
 
         biomeMask = data.biomeMask;
         landThreshold = data.landThreshold;
@@ -621,8 +755,121 @@ public class PlanetPopulationVisuals : MonoBehaviour
         cityCoastlineSafetyMargin = data.cityCoastlineSafetyMargin;
         adaptCitySizeNearCoast = data.adaptCitySizeNearCoast;
 
+        CachePlanetAlbedoColors(data);
         UpdateSortingOrdersAndVisibility();
         InitBiomeMask();
+
+        if (_cityLocalPositions.Count > 0)
+        {
+            RefreshAllCityTargetColors();
+            _citiesSteady = false;
+        }
+    }
+
+    private void CachePlanetAlbedoColors(PlanetVisualData data)
+    {
+        if (data == null)
+        {
+            _cachedAlbedoPixels = null;
+            _albedoWidth = 0;
+            _albedoHeight = 0;
+            _hasPlanetColorData = false;
+            return;
+        }
+
+        _planetTintColor = data.tintColor;
+        _planetFallbackColor = data.hasAtmosphere
+            ? Color.Lerp(data.tintColor, data.atmosphereColor, 0.35f)
+            : data.tintColor;
+        _hasPlanetColorData = true;
+
+        if (data.albedoMap == null)
+        {
+            _cachedAlbedoPixels = null;
+            _albedoWidth = 0;
+            _albedoHeight = 0;
+            return;
+        }
+
+        try
+        {
+            _cachedAlbedoPixels = ExtractDownsampledPixels(data.albedoMap, 256, 128, out _albedoWidth, out _albedoHeight);
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning($"[PlanetPopulationVisuals] Impossibile campionare albedo da {data.albedoMap.name}: {ex.Message}");
+            _cachedAlbedoPixels = null;
+            _albedoWidth = 0;
+            _albedoHeight = 0;
+        }
+    }
+
+    private static Color[] ExtractDownsampledPixels(Texture2D sourceTex, int maxWidth, int maxHeight, out int width, out int height)
+    {
+        if (sourceTex == null) { width = 0; height = 0; return null; }
+        width = Mathf.Min(sourceTex.width, maxWidth);
+        height = Mathf.Min(sourceTex.height, maxHeight);
+
+        RenderTexture tmp = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+        Graphics.Blit(sourceTex, tmp);
+        RenderTexture prev = RenderTexture.active;
+        RenderTexture.active = tmp;
+        Texture2D copy = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        copy.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+        copy.Apply();
+        RenderTexture.active = prev;
+        RenderTexture.ReleaseTemporary(tmp);
+
+        Color[] pixels = copy.GetPixels();
+        if (Application.isPlaying) Destroy(copy);
+        else DestroyImmediate(copy);
+        return pixels;
+    }
+
+    private Color32 ComputeLocalCityColor(Vector3 localPos)
+    {
+        if (!_hasPlanetColorData || cityPlanetColorBlend <= 0.001f)
+        {
+            return cityBaseColor;
+        }
+
+        Color sampled = _planetFallbackColor;
+        if (_cachedAlbedoPixels != null && _albedoWidth > 0 && _albedoHeight > 0 && localPos.sqrMagnitude > 1e-6f)
+        {
+            Vector3 dir = localPos.normalized;
+            float u = (Mathf.Atan2(dir.x, dir.z) / Mathf.PI + 1f) * 0.5f;
+            float vCoord = Mathf.Asin(Mathf.Clamp(dir.y, -1f, 1f)) / Mathf.PI + 0.5f;
+
+            int px = Mathf.Clamp(Mathf.FloorToInt(u * (_albedoWidth - 1)), 0, _albedoWidth - 1);
+            int py = Mathf.Clamp(Mathf.FloorToInt(vCoord * (_albedoHeight - 1)), 0, _albedoHeight - 1);
+            sampled = _cachedAlbedoPixels[py * _albedoWidth + px] * _planetTintColor;
+        }
+
+        // Evita che regioni molto scure (es. roccia basaltica o ombre nella albedo) scuriscano la base urbana
+        float maxComp = Mathf.Max(sampled.r, Mathf.Max(sampled.g, sampled.b));
+        if (maxComp < cityAlbedoMinBrightness)
+        {
+            float lift = cityAlbedoMinBrightness - maxComp;
+            sampled = new Color(
+                Mathf.Clamp01(sampled.r + lift),
+                Mathf.Clamp01(sampled.g + lift),
+                Mathf.Clamp01(sampled.b + lift),
+                1f
+            );
+        }
+
+        Color blended = Color.Lerp(cityBaseColor, sampled, cityPlanetColorBlend);
+        blended.a = cityBaseColor.a;
+        return blended;
+    }
+
+    private void RefreshAllCityTargetColors()
+    {
+        _cityTargetColors.Clear();
+        for (int i = 0; i < _cityLocalPositions.Count; i++)
+        {
+            _cityTargetColors.Add(ComputeLocalCityColor(_cityLocalPositions[i]));
+        }
     }
 
     public void InitBiomeMask()
@@ -677,7 +924,6 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
     public BiomeZoneType GetBiomeZone(Vector3 normalizedLocalDir)
     {
-        if (planetType == PlanetType.GasGiant) return BiomeZoneType.Ocean;
         if (_cachedMaskPixels == null || _maskWidth == 0 || _maskHeight == 0) return BiomeZoneType.Land;
 
         float u = (Mathf.Atan2(normalizedLocalDir.x, normalizedLocalDir.z) / Mathf.PI + 1f) * 0.5f;
@@ -697,7 +943,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
     public bool TryGetCitySpawnScale(Vector3 localPos, bool isHub, out float finalScale)
     {
         finalScale = 0f;
-        if (planetType == PlanetType.GasGiant) return false;
+        if (!enableCityDecals) return false;
         if (_cachedMaskPixels == null)
         {
             finalScale = isHub ? 1.6f : 1.0f;
@@ -779,11 +1025,6 @@ public class PlanetPopulationVisuals : MonoBehaviour
         Vector3 normPreferred = preferredWorldDir.normalized;
         if (normPreferred == Vector3.zero) normPreferred = Vector3.forward;
 
-        if (planetType == PlanetType.GasGiant)
-        {
-            return transform.position + normPreferred * surfaceRadius;
-        }
-
         if (_cachedMaskPixels == null)
         {
             return transform.position + normPreferred * surfaceRadius;
@@ -864,6 +1105,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
     public void SpawnSpecificEmitter(Vector3 exactPosition)
     {
+        _lightsSteady = false;
         _nodeScaleMultipliers.Add(centralHubScale);
         _occupiedPositions.Add(exactPosition);
         SpawnedCount++;
@@ -887,6 +1129,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
     private void SpawnParticles(int count)
     {
+        if (count > 0) _lightsSteady = false;
         float parentScale = GetParentScale();
         
         ParticleSystem.EmitParams lightParams = new ParticleSystem.EmitParams();
@@ -925,8 +1168,13 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
     private void EmitCityBase(Vector3 pos, float parentScale, float scaleMultiplier)
     {
+        _citiesSteady = false;
+        Color32 targetColor = ComputeLocalCityColor(pos);
+        _cityLocalPositions.Add(pos);
+        _cityTargetColors.Add(targetColor);
+
         ParticleSystem.EmitParams cityParams = new ParticleSystem.EmitParams();
-        cityParams.startColor = new Color(cityBaseColor.r, cityBaseColor.g, cityBaseColor.b, 0f);
+        cityParams.startColor = new Color32(targetColor.r, targetColor.g, targetColor.b, 0);
         cityParams.startLifetime = float.MaxValue;
         
         _cityScaleMultipliers.Add(scaleMultiplier);
@@ -1079,6 +1327,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
     }
 
     private void CreateVisualConnection(Vector3 posA, Vector3 posB, float distance, bool isPrimary = false) {
+        _connectionsSteady = false;
         _connectionIsPrimary.Add(isPrimary);
 
         ParticleSystem.EmitParams lineParams = new ParticleSystem.EmitParams();
@@ -1106,11 +1355,16 @@ public class PlanetPopulationVisuals : MonoBehaviour
         _nodeScaleMultipliers.Clear();
         _connectionIsPrimary.Clear();
         _cityScaleMultipliers.Clear();
+        _cityLocalPositions.Clear();
+        _cityTargetColors.Clear();
         if (_emitterPulsePS != null)
         {
             _emitterPulsePS.Clear();
         }
         SpawnedCount = 0; 
+        _lightsSteady = false;
+        _connectionsSteady = false;
+        _citiesSteady = false;
     }
     
     private void TryConnectToNeighbors(Vector3 newPos, bool isHub = false) {
@@ -1178,7 +1432,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
             if (isTooClose) { attempts++; continue; }
 
             // Controllo Maschera Biomi (Terraferma vs Oceano vs Zona Proibita)
-            if (planetType == PlanetType.Terrestrial && _cachedMaskPixels != null)
+            if (_cachedMaskPixels != null)
             {
                 BiomeZoneType zone = GetBiomeZone(candidatePos.normalized);
                 if (zone == BiomeZoneType.Forbidden)

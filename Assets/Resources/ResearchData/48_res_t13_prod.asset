@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 48_res_t13_prod
   title: Ascensione Energetica
-  description: Aumenta la produzione globale (+50000% per livello).
+  description: Aumenta la produzione globale del +800% per livello.
   icon: {fileID: 21300000, guid: 8d81567a2b106569906a1a7c797e6ac8, type: 3}
   costType: 0
   tier: 13
   type: 1
   target: 0
-  bonusValue: 500
+  bonusValue: 8
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 1
-    exponent: 61
-  costFactor: 1.95
-  maxLevel: 50
+    mantissa: 1.65
+    exponent: 32
+  costFactor: 1.205
+  maxLevel: 39
   manualCosts: []

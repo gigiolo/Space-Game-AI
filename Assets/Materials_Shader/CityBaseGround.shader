@@ -2,23 +2,25 @@ Shader "Aetheris/CityBaseGround"
 {
     Properties
     {
-        _MainTex ("City Footprint Texture", 2D) = "white" {}
-        [HDR]_CityNightColor ("City Night Glow", Color) = (1.8, 1.35, 0.8, 1.0)
-        [HDR]_CityCoreColor ("Downtown Core Color", Color) = (2.8, 2.4, 1.9, 1.0)
-        _CoreRadius ("Downtown Core Radius", Range(0.05, 0.8)) = 0.35
-        _RadialFalloff ("Radial Edge Falloff", Range(0.2, 5.0)) = 1.8
-        _DensityPower ("Suburban Density Decay", Range(0.5, 4.0)) = 1.5
-        _MicroDetail ("Street Lights Detail", Range(0.0, 1.0)) = 0.5
-        _Intensity ("Glow Intensity", Range(0.5, 5.0)) = 2.2
+        _MainTex ("AI Footprint Mask", 2D) = "white" {}
+        [HDR]_CityNightColor ("AI Lattice Night Glow", Color) = (0.20, 0.78, 0.95, 0.85)
+        [HDR]_CityCoreColor ("AI Node Core Glow", Color) = (0.55, 0.95, 1.0, 1.0)
+        _CoreRadius ("Node Core Radius", Range(0.05, 0.8)) = 0.28
+        _RadialFalloff ("Radial Edge Falloff", Range(0.2, 5.0)) = 0.85
+        _DensityPower ("Lattice Density Decay", Range(0.5, 4.0)) = 1.15
+        _MicroDetail ("AI Circuit Lattice Detail", Range(0.0, 1.0)) = 0.85
+        _Intensity ("Night Glow Intensity", Range(0.2, 5.0)) = 1.65
         
         [Header(Day Settings)]
-        _CityDayColor ("City Day Ground", Color) = (0.22, 0.22, 0.25, 0.6)
+        _CityDayColor ("AI Day Surface Tint", Color) = (0.52, 0.55, 0.60, 0.72)
+        _PlanetColorBlend ("Planet Color Blend (Day)", Range(0.0, 1.0)) = 0.70
+        _PlanetNightTint ("Planet Color Blend (Night)", Range(0.0, 0.5)) = 0.15
         
         [Header(Sun Alignment)]
         _SunDirection ("Sun Direction", Vector) = (0,0,1,0)
         _PlanetPosition ("Planet Position", Vector) = (0,0,0,0)
-        _TerminatorBias ("Day/Night Shift", Range(-1, 1)) = -0.1
-        _TerminatorSoftness ("Day/Night Blend", Range(0.01, 1)) = 0.25
+        _TerminatorBias ("Day/Night Shift", Range(-1, 1)) = -0.05
+        _TerminatorSoftness ("Day/Night Blend", Range(0.01, 1)) = 0.35
     }
     SubShader
     {
@@ -62,6 +64,8 @@ Shader "Aetheris/CityBaseGround"
             float _Intensity;
 
             float4 _CityDayColor;
+            float _PlanetColorBlend;
+            float _PlanetNightTint;
             float3 _SunDirection;
             float3 _PlanetPosition;
             float _TerminatorBias;
@@ -86,42 +90,61 @@ Shader "Aetheris/CityBaseGround"
                 // 1. Sfumatura radiale perimetrale configurabile tramite _RadialFalloff
                 float radialEdge = saturate(pow(saturate(1.0 - dist), _RadialFalloff));
 
-                // 2. Campionamento texture e luminosità silhouette
+                // 2. Campionamento maschera esterna con boost morbido sui filamenti esterni + inviluppo esagonale
                 fixed4 tex = tex2D(_MainTex, i.texcoord);
-                float mask = max(tex.r, max(tex.g, tex.b));
-                if (tex.a > 0.0) mask = max(mask, tex.a);
+                float texLum = max(tex.r, max(tex.g, tex.b));
+                float rawTexMask = texLum * tex.a;
+                float boostedTexMask = pow(saturate(rawTexMask), 0.45);
 
-                // Se la texture ha alpha o colore nullo, scarta subito
+                float2 ap = abs(centeredUV);
+                float hexDist = max(ap.x * 0.8660254 + ap.y * 0.5, ap.y);
+                float hexEnvelope = smoothstep(0.98, 0.30, hexDist);
+
+                float mask = saturate(max(boostedTexMask, hexEnvelope * 0.55));
+
+                // Se la maschera o il bordo radiale sono nulli, scarta subito
                 if (mask <= 0.005 || radialEdge <= 0.001) discard;
 
-                // 3. Decadimento organico della densità urbana dal centro verso le periferie
-                float suburbanDensity = saturate(pow(saturate(1.0 - dist * 0.85), _DensityPower));
+                // 3. Decadimento della densità dal nodo centrale verso il perimetro
+                float latticeDensity = saturate(pow(saturate(1.0 - dist * 0.80), _DensityPower));
 
-                // 4. Micro-struttura delle luci urbane (griglia di strade e blocchi illuminati)
-                float2 gridCoord = i.texcoord * 50.0;
-                float streetGrid = sin(gridCoord.x * 3.14159) * sin(gridCoord.y * 3.14159);
-                streetGrid = smoothstep(0.1, 0.7, streetGrid * 0.5 + 0.5);
-                float microNoise = frac(sin(dot(floor(gridCoord), float2(12.9898, 78.233))) * 43758.5453);
-                float streetPattern = lerp(1.0, (streetGrid * 0.6 + microNoise * 0.7), _MicroDetail);
+                // 4. Micro-struttura sintetica/IA: reticolo esagonale-polare e condotti concentrici
+                float angle = atan2(centeredUV.y, centeredUV.x);
+                float hexSector = abs(frac((angle / 6.2831853) * 6.0 + 0.5) - 0.5) * 2.0;
+                float subSector = abs(frac((angle / 6.2831853) * 18.0 + 0.5) - 0.5) * 2.0;
+                float radialConduits = smoothstep(0.16, 0.02, hexSector) * 0.85 +
+                                       smoothstep(0.12, 0.015, subSector) * smoothstep(0.18, 0.45, dist) * 0.45;
 
-                // 5. Downtown Core (centro pulsante e luminoso ad alta intensità)
+                float ringPhase = frac(hexDist * 4.5);
+                float hexRings = smoothstep(0.15, 0.025, abs(ringPhase - 0.5) * 2.0);
+                float junctionNodes = saturate(hexRings * smoothstep(0.24, 0.03, hexSector) * 1.4);
+
+                float rawCircuit = saturate(radialConduits * 0.70 + hexRings * 0.65 + junctionNodes * 0.65);
+                float aiPattern = lerp(0.35, rawCircuit, _MicroDetail);
+                float dataPulse = 0.90 + 0.10 * sin(_Time.y * 1.8 - hexDist * 9.0 + i.worldPos.x * 7.0 + i.worldPos.z * 7.0);
+
+                // 5. Nucleo sintetico attorno all'emitter
                 float coreDist = saturate(1.0 - (dist / max(_CoreRadius, 0.001)));
                 float coreFactor = smoothstep(0.0, 1.0, coreDist);
-                float3 cityGlowColor = lerp(_CityNightColor.rgb, _CityCoreColor.rgb, coreFactor * 0.75);
+                float3 nightBaseTint = lerp(_CityNightColor.rgb, i.color.rgb, _PlanetNightTint);
+                float3 aiGlowColor = lerp(nightBaseTint, _CityCoreColor.rgb, coreFactor * 0.70);
 
                 // 6. Terminatore Giorno/Notte rispetto al Sole
                 float3 normalDir = normalize(i.worldPos - _PlanetPosition);
                 float NdotL = dot(normalDir, _SunDirection);
                 float dayMask = smoothstep(_TerminatorBias - _TerminatorSoftness, _TerminatorBias + _TerminatorSoftness, NdotL);
 
-                // 7. Notte: luci cittadine organiche e calde
-                float nightLum = mask * suburbanDensity * streetPattern * _Intensity;
-                float3 nightRGB = cityGlowColor * nightLum;
-                float nightA = saturate(mask * suburbanDensity * radialEdge * 1.6) * _CityNightColor.a;
+                // 7. Notte: tracce energetiche IA con spazi vuoti trasparenti (nessuna chiazza nera)
+                float nightLum = mask * latticeDensity * aiPattern * _Intensity * dataPulse;
+                float3 nightRGB = aiGlowColor * nightLum;
+                float nightA = saturate((aiPattern * 0.85 + coreFactor * 0.55) * mask * latticeDensity * radialEdge * 1.45) * _CityNightColor.a;
 
-                // 8. Giorno: terreno urbanizzato/industriale
-                float3 dayRGB = _CityDayColor.rgb * tex.rgb;
-                float dayA = mask * _CityDayColor.a * radialEdge;
+                // 8. Giorno: tracce IA in tenue grigio-acciaio tinto con i colori del pianeta, leggibili anche su ghiaccio chiaro
+                float3 blendedDayTint = lerp(_CityDayColor.rgb, i.color.rgb, _PlanetColorBlend);
+                float3 dayRGB = blendedDayTint * lerp(1.08, 0.78, rawCircuit);
+                float dayPad = smoothstep(0.95, 0.15, dist) * 0.20;
+                float dayLines = (rawCircuit * 0.90 + coreFactor * 0.50) * radialEdge;
+                float dayA = saturate(max(dayPad * mask, dayLines * saturate(mask * 1.35))) * _CityDayColor.a;
 
                 float4 finalColor;
                 finalColor.rgb = lerp(nightRGB, dayRGB, dayMask);

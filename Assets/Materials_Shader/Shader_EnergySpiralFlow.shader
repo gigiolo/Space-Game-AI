@@ -6,6 +6,7 @@ Shader "Aetheris/EnergySpiralFlow"
         [HDR] _CoreColor ("Core Incandescent Color", Color) = (2.6, 2.8, 3.0, 1.0)
         _MasterBrightness ("Master Brightness", Range(0.1, 12.0)) = 1.6
         _NoBloomBoost ("No-Bloom Core Boost (Mobile Low)", Range(0.0, 3.0)) = 0.65
+        _EfficiencyFactor ("Thermal Efficiency Factor", Range(0.0, 1.0)) = 1.0
 
         [Header(Radial Profile)]
         _CoreSize ("Core Radius Ratio", Range(0.05, 0.8)) = 0.30
@@ -20,6 +21,15 @@ Shader "Aetheris/EnergySpiralFlow"
         _SwirlTurns ("Helical Turns", Range(0.0, 3.0)) = 0.425
         _OrbitLift ("Mid-Flight Radial Lift", Range(0.0, 2.0)) = 0.25
         _SuctionExponent ("Arrival Acceleration Curve", Range(0.5, 2.5)) = 1.25
+
+        [Header(Logistics Bottleneck Drift)]
+        _BottleneckRejectRatio ("Bottleneck Reject Ratio", Range(0.0, 1.0)) = 0.0
+        _RejectSplitMin ("Reject Split Min T", Range(0.05, 0.95)) = 0.35
+        _RejectSplitMax ("Reject Split Max T", Range(0.05, 0.95)) = 0.70
+        _RejectTangentSpeed ("Reject Tangent Drift Distance", Range(0.0, 5.0)) = 1.45
+        _RejectOutwardSpeed ("Reject Radial Push Distance", Range(0.0, 3.0)) = 0.55
+        _RejectDriftDrag ("Reject Drift Deceleration", Range(0.5, 6.0)) = 2.4
+        _RejectFadeSpeed ("Reject Fade Speed Multiplier", Range(0.5, 4.0)) = 1.35
     }
 
     SubShader
@@ -68,6 +78,7 @@ Shader "Aetheris/EnergySpiralFlow"
                 float4 color      : COLOR;
                 float2 uv         : TEXCOORD0;
                 float  agePercent : TEXCOORD1;
+                float  rejectFade : TEXCOORD2;
             };
 
             CBUFFER_START(UnityPerMaterial)
@@ -84,6 +95,14 @@ Shader "Aetheris/EnergySpiralFlow"
                 float  _SwirlTurns;
                 float  _OrbitLift;
                 float  _SuctionExponent;
+                float  _BottleneckRejectRatio;
+                float  _RejectSplitMin;
+                float  _RejectSplitMax;
+                float  _RejectTangentSpeed;
+                float  _RejectOutwardSpeed;
+                float  _RejectDriftDrag;
+                float  _RejectFadeSpeed;
+                float  _EfficiencyFactor;
             CBUFFER_END
 
             float3 ComputeSpiralPosition(float3 startPos, float t, float seed)
@@ -132,10 +151,11 @@ Shader "Aetheris/EnergySpiralFlow"
                 float cosTheta = cos(theta);
                 float3 dir = normalize(axis * cosTheta + radialOrtho * sinTheta);
 
-                // Raggio: solleva dalla superficie, mantiene raggio di sicurezza e converge nel bersaglio
+                // Raggio: parte esattamente dall'emitter a t=0, solleva oltre il raggio di sicurezza e converge nel bersaglio
                 float baseR = lerp(startDist, targetDist, smoothT);
                 float midLift = sin(saturate(t) * 3.14159265) * _OrbitLift * (0.65 + 0.7 * seed);
-                float safeR = max(_PlanetSafeRadius, baseR + midLift);
+                float effectiveSafeR = lerp(startDist, _PlanetSafeRadius, smoothstep(0.0, 0.05, t));
+                float safeR = max(effectiveSafeR, baseR + midLift);
                 float finalR = lerp(safeR, targetDist, smoothstep(0.84, 1.0, t));
 
                 return planetCenter + dir * finalR;
@@ -148,18 +168,71 @@ Shader "Aetheris/EnergySpiralFlow"
                 float t = saturate(input.uvAgeSeed.z);
                 float seed = input.uvAgeSeed.w;
 
+                // Hash decorrelati da StableRandomX per selezionare particelle respinte su tutti i bracci della spirale
+                float hReject = frac(sin(seed * 12.9898 + 1.2345) * 43758.5453);
+                float hSplit  = frac(sin(seed * 78.2330 + 4.5678) * 24634.6345);
+                float hSpread = frac(sin(seed * 37.7190 + 9.1011) * 19283.7465);
+
+                float splitMin = min(_RejectSplitMin, _RejectSplitMax);
+                float splitMax = max(_RejectSplitMin, _RejectSplitMax);
+                float tSplit = lerp(splitMin, splitMax, hSplit);
+
+                bool isDrifting = (_BottleneckRejectRatio > 0.0001) && (hReject < _BottleneckRejectRatio) && (t > tSplit);
+
                 // Offset billboard già orientato verso la camera da Shuriken
                 float3 quadOffset = input.positionOS.xyz - input.center;
-                float3 spiralPos = ComputeSpiralPosition(input.center, t, seed);
+                float3 finalPos;
+                float rejectFade = 0.0;
 
-                // Fade dimensionale morbido alla nascita e convergenza nel nucleo all'arrivo
-                float birthScale = smoothstep(0.0, 0.12, t);
+                if (isDrifting)
+                {
+                    float3 pSplit = ComputeSpiralPosition(input.center, tSplit, seed);
+                    float3 pNext = ComputeSpiralPosition(input.center, min(0.999, tSplit + 0.015), seed);
+
+                    float3 tangRaw = pNext - pSplit;
+                    float tangLen = length(tangRaw);
+                    float3 tangentDir = tangLen > 1e-5 ? (tangRaw / tangLen) : float3(0.0, 1.0, 0.0);
+
+                    float3 outRaw = pSplit - _PlanetCenter.xyz;
+                    float outLen = length(outRaw);
+                    float3 outwardDir = outLen > 1e-5 ? (outRaw / outLen) : float3(0.0, 1.0, 0.0);
+
+                    float3 crossSide = cross(tangentDir, outwardDir);
+                    float crossLenSq = dot(crossSide, crossSide);
+                    float3 fallbackSide = normalize(cross(tangentDir, abs(tangentDir.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0)));
+                    float3 sideDir = crossLenSq > 1e-5 ? (crossSide * rsqrt(crossLenSq)) : fallbackSide;
+
+                    float remaining = max(0.001, 1.0 - tSplit);
+                    float driftProgress = saturate((t - tSplit) / remaining);
+                    float dragNorm = max(0.001, 1.0 - exp(-_RejectDriftDrag));
+                    float dragCurve = (1.0 - exp(-_RejectDriftDrag * driftProgress)) / dragNorm;
+
+                    // Scala la distanza sulla durata residua per mantenere coerente la velocità d'uscita a qualunque tSplit
+                    float travelScale = remaining * 2.0;
+                    float3 driftVel = tangentDir * _RejectTangentSpeed
+                                    + outwardDir * _RejectOutwardSpeed
+                                    + sideDir * ((hSpread - 0.5) * 0.35 * _RejectOutwardSpeed);
+
+                    finalPos = pSplit + driftVel * (dragCurve * travelScale);
+                    rejectFade = saturate(driftProgress * _RejectFadeSpeed);
+                }
+                else
+                {
+                    finalPos = ComputeSpiralPosition(input.center, t, seed);
+                }
+
+                // Dimensione non nulla fin dalla partenza sull'emitter (0.55x -> 1.0x);
+                // le particelle nominali convergono nel nucleo, quelle respinte si restringono fino a sparire
+                float birthScale = lerp(0.55, 1.0, smoothstep(0.0, 0.08, t));
                 float arrivalScale = lerp(1.0, 0.25, smoothstep(0.82, 1.0, t));
-                float3 worldPos = spiralPos + quadOffset * (birthScale * arrivalScale);
+                float rejectScale = lerp(1.0, 0.0, pow(max(1e-4, rejectFade), 0.85));
+                float finalScale = birthScale * (isDrifting ? rejectScale : arrivalScale);
+                float3 worldPos = finalPos + quadOffset * finalScale;
 
                 output.positionCS = TransformWorldToHClip(worldPos);
                 output.uv = input.uvAgeSeed.xy;
                 output.agePercent = t;
+                output.rejectFade = rejectFade;
                 output.color = input.color;
 
                 return output;
@@ -177,17 +250,25 @@ Shader "Aetheris/EnergySpiralFlow"
                 float coreDist = dist / max(_CoreSize, 0.001);
                 float core = pow(saturate(1.0 - coreDist), 2.4);
 
-                // Dissolvenza dolce alle estremità temporali
+                // Visibile fin dalla partenza sull'emitter (0.75 -> 1.0) e dissolvenza dolce all'arrivo
                 float t = input.agePercent;
-                float timeAlpha = smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.88, 1.0, t));
+                float birthAlpha = lerp(0.75, 1.0, smoothstep(0.0, 0.05, t));
+                float timeAlpha = birthAlpha * (1.0 - smoothstep(0.88, 1.0, t));
 
+                float rf = saturate(input.rejectFade);
+                float coreKill = 1.0 - smoothstep(0.0, 0.28, rf);
+                float rejectAlpha = rf >= 0.999 ? 0.0 : pow(max(1e-4, 1.0 - rf), 1.5);
+
+                float eff = saturate(_EfficiencyFactor);
                 float3 baseRGB = input.color.rgb;
-                float3 coreTint = lerp(_CoreColor.rgb, baseRGB * _CoreColor.rgb, 0.35);
+                float3 coreTint = lerp(_CoreColor.rgb, baseRGB * _CoreColor.rgb, lerp(0.85, 0.35, eff));
 
-                // Extra boost sul core utile quando il Bloom è disattivato su mobile Low Quality
-                float effectiveCore = core * (_CoreIntensity + _NoBloomBoost);
+                // Extra boost sul core utile quando il Bloom è disattivato su mobile Low Quality;
+                // si attenua con il calo dell'efficienza termica ma resta comunque leggibile al minimo
+                float coreEffScale = lerp(0.38, 1.0, eff);
+                float effectiveCore = core * (_CoreIntensity + _NoBloomBoost) * coreKill * coreEffScale;
                 float3 finalRGB = (baseRGB * halo + coreTint * effectiveCore) * _MasterBrightness;
-                float finalAlpha = saturate((halo * 0.85 + core * 0.95) * input.color.a * timeAlpha);
+                float finalAlpha = saturate((halo * 0.85 + core * 0.95 * coreEffScale) * input.color.a * timeAlpha * rejectAlpha);
 
                 return half4(finalRGB, finalAlpha);
             }

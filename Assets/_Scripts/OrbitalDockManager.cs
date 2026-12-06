@@ -22,7 +22,7 @@ public class DockStage
     [Tooltip("Nome icona (es. 'probe_dock', 'spaceship', 'iridium')")]
     public string iconName = "probe_dock";
 
-    [Tooltip("Tempo di costruzione del cantiere in secondi (<= 0 usa default: 25s al Livello 1, 180s ai successivi)")]
+    [Tooltip("Tempo di costruzione del cantiere in secondi (<= 0 usa default: 10s)")]
     public float constructionTimeSeconds = 0f;
 
     [Tooltip("Il GameObject 3D (figlio) da attivare per questo livello (es. Level_1)")]
@@ -31,7 +31,7 @@ public class DockStage
     public float GetConstructionTime(int fallbackIndex = 0)
     {
         if (constructionTimeSeconds > 0) return constructionTimeSeconds;
-        return fallbackIndex == 0 ? 25f : 180f;
+        return 10f;
     }
 
     public BigDouble GetParsedCost(int fallbackIndex = 0)
@@ -80,28 +80,26 @@ public class OrbitalDockManager : MonoBehaviour
     {
         get
         {
+            if (_instance != null) return _instance;
             if (_isApplicationQuitting) return null;
+            _instance = FindFirstObjectByType<OrbitalDockManager>();
             if (_instance == null)
             {
-                _instance = FindFirstObjectByType<OrbitalDockManager>();
-                if (_instance == null)
+                // Cerca il GameObject "Dock" nella scena o sotto AAA_Orbital_Structures
+                GameObject dockGO = GameObject.Find("Dock");
+                if (dockGO == null)
                 {
-                    // Cerca il GameObject "Dock" nella scena o sotto AAA_Orbital_Structures
-                    GameObject dockGO = GameObject.Find("Dock");
-                    if (dockGO == null)
+                    GameObject root = GameObject.Find("AAA_Orbital_Structures");
+                    if (root != null)
                     {
-                        GameObject root = GameObject.Find("AAA_Orbital_Structures");
-                        if (root != null)
-                        {
-                            Transform dockT = root.transform.Find("Dock");
-                            if (dockT != null) dockGO = dockT.gameObject;
-                        }
+                        Transform dockT = root.transform.Find("Dock");
+                        if (dockT != null) dockGO = dockT.gameObject;
                     }
+                }
 
-                    if (dockGO != null)
-                    {
-                        _instance = dockGO.AddComponent<OrbitalDockManager>();
-                    }
+                if (dockGO != null)
+                {
+                    _instance = dockGO.AddComponent<OrbitalDockManager>();
                 }
             }
             return _instance;
@@ -206,6 +204,10 @@ public class OrbitalDockManager : MonoBehaviour
             if (HangarUI.Instance != null)
             {
                 HangarUI.Instance.RefreshDronesTab();
+            }
+            if (HolographicMap3DController.Instance != null)
+            {
+                HolographicMap3DController.Instance.RefreshProbeDockImmediate();
             }
         }
     }

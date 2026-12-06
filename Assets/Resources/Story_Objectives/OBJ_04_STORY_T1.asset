@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a4c494ea1f8bfa47880a33c2f826469, type: 3}
+  m_Name: OBJ_04_STORY_T1
+  m_EditorClassIdentifier: Assembly-CSharp::StoryObjectiveSO
+  objectiveId: OBJ_04_STORY_T1
+  orderIndex: 4
+  storyPhase: 1
+  title: Esplora Pozzo Gravitazionale Primario
+  description: Completa al 100% la scansione del settore Storia nel Tier 1 per decodificare
+    il Capitolo 2.
+  objectiveType: 8
+  targetIntValue: 3
+  targetBigDoubleValue: 0
+  targetStringId: 
+  targetSector: {fileID: 11400000, guid: ec101573a0f1523b9d2187faeeeff835, type: 2}
+  rewardStoryChapter: {fileID: 11400000, guid: 0258c5eddc9923742a8bf621b685e499, type: 2}
+  mapBeaconSectorOverride: {fileID: 11400000, guid: ec101573a0f1523b9d2187faeeeff835, type: 2}
+  rewardType: 1
+  rewardEnergyMinutes: 0
+  rewardMinEnergy: 0
+  rewardIridiumAmount: 10

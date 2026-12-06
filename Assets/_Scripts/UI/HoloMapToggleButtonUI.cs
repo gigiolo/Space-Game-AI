@@ -35,6 +35,14 @@ public class HoloMapToggleButtonUI : MonoBehaviour
     [Tooltip("CanvasGroup opzionale per fade fluido di comparsa/scomparsa.")]
     [SerializeField] private CanvasGroup canvasGroup;
 
+    [Tooltip("Se false, lascia il controllo dell'alpha di base al TutorialManager e nasconde il pulsante solo durante il transito planetario.")]
+    [SerializeField] private bool manageFullVisibility = false;
+
+    private bool _wasInTransit = false;
+    private float _alphaBeforeTransit = 1f;
+    private bool _interactableBeforeTransit = true;
+    private bool _blocksRaycastsBeforeTransit = true;
+
     private void Awake()
     {
         if (toggleButton == null) toggleButton = GetComponent<Button>();
@@ -73,21 +81,47 @@ public class HoloMapToggleButtonUI : MonoBehaviour
     private void Update()
     {
         // Se si e' in viaggio spaziale (transit), nasconde temporaneamente il pulsante
-        bool shouldBeVisible = PlanetOrbitCamera.Instance != null 
-            && !PlanetOrbitCamera.Instance.IsInTransitMode;
+        bool isInTransit = PlanetOrbitCamera.Instance != null && PlanetOrbitCamera.Instance.IsInTransitMode;
+        bool shouldBeVisible = PlanetOrbitCamera.Instance != null && !isInTransit;
 
-        if (canvasGroup != null)
+        if (manageFullVisibility)
         {
-            float targetAlpha = shouldBeVisible ? 1f : 0f;
-            canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, targetAlpha, Time.deltaTime * 6f);
-            canvasGroup.interactable = shouldBeVisible;
-            canvasGroup.blocksRaycasts = shouldBeVisible;
-        }
-        else
-        {
-            if (gameObject.activeSelf != shouldBeVisible)
+            if (canvasGroup != null)
+            {
+                float targetAlpha = shouldBeVisible ? 1f : 0f;
+                canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, targetAlpha, Time.deltaTime * 6f);
+                canvasGroup.interactable = shouldBeVisible;
+                canvasGroup.blocksRaycasts = shouldBeVisible;
+            }
+            else if (gameObject.activeSelf != shouldBeVisible)
             {
                 gameObject.SetActive(shouldBeVisible);
+            }
+            return;
+        }
+
+        // Gestione non distruttiva: preserva gli stati alpha impostati da TutorialManager
+        if (isInTransit && !_wasInTransit)
+        {
+            _wasInTransit = true;
+            if (canvasGroup != null)
+            {
+                _alphaBeforeTransit = canvasGroup.alpha;
+                _interactableBeforeTransit = canvasGroup.interactable;
+                _blocksRaycastsBeforeTransit = canvasGroup.blocksRaycasts;
+                canvasGroup.alpha = 0f;
+                canvasGroup.interactable = false;
+                canvasGroup.blocksRaycasts = false;
+            }
+        }
+        else if (!isInTransit && _wasInTransit)
+        {
+            _wasInTransit = false;
+            if (canvasGroup != null)
+            {
+                canvasGroup.alpha = _alphaBeforeTransit;
+                canvasGroup.interactable = _interactableBeforeTransit;
+                canvasGroup.blocksRaycasts = _blocksRaycastsBeforeTransit;
             }
         }
     }

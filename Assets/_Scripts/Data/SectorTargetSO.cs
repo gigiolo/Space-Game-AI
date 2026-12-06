@@ -233,6 +233,12 @@ public class SectorTargetSO : ScriptableObject
         {
             if (rate > 0) return rate;
         }
+        if (!string.IsNullOrEmpty(fixedEnergyCost) && BigDouble.TryParse(fixedEnergyCost, out BigDouble scanCost) && scanCost > 0)
+        {
+            BigDouble fallback = scanCost * 0.01;
+            BigDouble minFloor = 10 * tierDistanceLevel;
+            return fallback > minFloor ? fallback : minFloor;
+        }
         return 10 * tierDistanceLevel;
     }
 

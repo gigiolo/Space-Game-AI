@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 05_res_t2_prod
   title: Processori Quantici
-  description: Aumenta la produzione di energia del +50%
+  description: Aumenta la produzione di energia del +50% per livello.
   icon: {fileID: 21300000, guid: 5eb874e20efe31ae502996942503a95b, type: 3}
   costType: 0
   tier: 2
@@ -24,8 +24,8 @@ MonoBehaviour:
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 1.5
-    exponent: 3
-  costFactor: 1.45
-  maxLevel: 40
+    mantissa: 2.8
+    exponent: 2
+  costFactor: 1.16
+  maxLevel: 32
   manualCosts: []

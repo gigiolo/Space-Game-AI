@@ -16,6 +16,12 @@ public class ResearchSlotUI : MonoBehaviour
     public Image iconImage;
     public Image costIcon;
     public Sprite energyIconSprite;
+
+    [Header("Progress Bar")]
+    public Image progressFillImage;
+    public bool manageProgressColors = true;
+    public Color progressColor = new Color(0.25f, 0.75f, 1f, 1f);
+    public Color progressMaxColor = new Color(0.3f, 1f, 0.5f, 1f);
     
     [Header("Gestione Blocco")]
     public CanvasGroup mainCanvasGroup; 
@@ -102,6 +108,11 @@ public class ResearchSlotUI : MonoBehaviour
             {
                 costIcon.sprite = energyIconSprite != null ? energyIconSprite : Resources.Load<Sprite>("Icons/flash");
             }
+        }
+
+        if (progressBar != null && progressFillImage == null && progressBar.fillRect != null)
+        {
+            progressFillImage = progressBar.fillRect.GetComponent<Image>();
         }
 
         buyButton.onClick.RemoveAllListeners();
@@ -263,9 +274,23 @@ public class ResearchSlotUI : MonoBehaviour
 
         if (progressBar != null)
         {
-            float targetProgress = _myData.maxLevel > 0 ? (float)_myData.currentLevel / _myData.maxLevel : 0f;
-            if (Mathf.Abs(progressBar.value - targetProgress) > 0.001f)
-                progressBar.value = targetProgress;
+            bool hasMaxLevel = _myData.maxLevel > 0;
+            if (progressBar.gameObject.activeSelf != hasMaxLevel)
+                progressBar.gameObject.SetActive(hasMaxLevel);
+
+            if (hasMaxLevel)
+            {
+                float targetProgress = Mathf.Clamp01((float)_myData.currentLevel / _myData.maxLevel);
+                if (Mathf.Abs(progressBar.value - targetProgress) > 0.001f)
+                    progressBar.value = targetProgress;
+
+                if (manageProgressColors && progressFillImage != null)
+                {
+                    Color targetFillColor = _isMaxed ? progressMaxColor : progressColor;
+                    if (progressFillImage.color != targetFillColor)
+                        progressFillImage.color = targetFillColor;
+                }
+            }
         }
 
         if (levelText != null && _myData.currentLevel != _lastLevel)

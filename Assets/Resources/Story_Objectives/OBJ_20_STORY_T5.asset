@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a4c494ea1f8bfa47880a33c2f826469, type: 3}
+  m_Name: OBJ_20_STORY_T5
+  m_EditorClassIdentifier: Assembly-CSharp::StoryObjectiveSO
+  objectiveId: OBJ_20_STORY_T5
+  orderIndex: 20
+  storyPhase: 5
+  title: Esplora Il Cuore di Aetheris
+  description: Completa la scansione finale nel Tier 5 per sbloccare il Capitolo
+    6.
+  objectiveType: 8
+  targetIntValue: 7
+  targetBigDoubleValue: 0
+  targetStringId: 
+  targetSector: {fileID: 11400000, guid: 3e1982f471fa5fc5912773ee0958397f, type: 2}
+  rewardStoryChapter: {fileID: 11400000, guid: bd3d9ed06249ca842aa0a3bc2d18516b, type: 2}
+  mapBeaconSectorOverride: {fileID: 11400000, guid: 3e1982f471fa5fc5912773ee0958397f, type: 2}
+  rewardType: 1
+  rewardEnergyMinutes: 0
+  rewardMinEnergy: 0
+  rewardIridiumAmount: 500

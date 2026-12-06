@@ -31,17 +31,19 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _CoreRadius: 0.05
-    - _DensityPower: 1.2
-    - _Intensity: 0.94
-    - _MicroDetail: 0.643
-    - _RadialFalloff: 0.9
-    - _TerminatorBias: 0
-    - _TerminatorSoftness: 0.25
+    - _CoreRadius: 0.28
+    - _DensityPower: 1.15
+    - _Intensity: 1.65
+    - _MicroDetail: 0.85
+    - _PlanetColorBlend: 0.803
+    - _PlanetNightTint: 0.275
+    - _RadialFalloff: 0.85
+    - _TerminatorBias: -0.05
+    - _TerminatorSoftness: 0.35
     m_Colors:
-    - _CityCoreColor: {r: 0.35, g: 0.3, b: 0.2375, a: 1}
-    - _CityDayColor: {r: 0.21999997, g: 0.21999997, b: 0.24999997, a: 0.8627451}
-    - _CityNightColor: {r: 0.45, g: 0.3375, b: 0.2, a: 0.95}
+    - _CityCoreColor: {r: 0.55, g: 0.95, b: 1, a: 1}
+    - _CityDayColor: {r: 0.36272696, g: 0.3876593, b: 0.4339623, a: 0.88235295}
+    - _CityNightColor: {r: 0.2, g: 0.78, b: 0.95, a: 0.9}
     - _PlanetPosition: {r: 0, g: 0, b: 0, a: 0}
     - _SunDirection: {r: 0, g: 0, b: 1, a: 0}
   m_BuildTextureStacks: []

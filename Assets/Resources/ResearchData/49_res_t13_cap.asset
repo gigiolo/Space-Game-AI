@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 49_res_t13_cap
   title: "Densit\xE0 Infinita"
-  description: Aumenta il limite di Emitter (+125 per livello).
+  description: Aumenta il limite di Emitter di +200 per livello.
   icon: {fileID: 21300000, guid: d651ec4c1dab3199fc6134528677730a, type: 3}
   costType: 0
   tier: 13
   type: 0
   target: 2
-  bonusValue: 125
+  bonusValue: 200
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 3
-    exponent: 61
-  costFactor: 2.8
-  maxLevel: 10
+    mantissa: 2.2
+    exponent: 32
+  costFactor: 1.98
+  maxLevel: 9
   manualCosts: []

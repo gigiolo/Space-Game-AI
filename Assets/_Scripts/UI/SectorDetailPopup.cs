@@ -74,6 +74,9 @@ public class SectorDetailPopup : MonoBehaviour
     private bool _isCurrentCompleted = false;
     private bool _isCurrentColonized = false;
     private BigDouble _cachedFinalCost = 0;
+    private float _lastDisplayedProbeDurMult = -1f;
+    private float _lastDisplayedWormholeMult = -1f;
+    private float _lastDisplayedStationDurMult = -1f;
     private Coroutine _prepareRoutine = null;
     private readonly List<GameObject> _spawnedTheorySlots = new List<GameObject>();
 
@@ -157,6 +160,14 @@ public class SectorDetailPopup : MonoBehaviour
                 RefreshColonyShipmentText();
             }
 
+            float currStationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
+            float currWormholeMult = DroneManager.Instance != null ? DroneManager.Instance.GetWormholeDurationMultiplier(currentSector) : 1.0f;
+            float currProbeDurMult = GameManager.Instance != null ? GameManager.Instance.GetEffectiveProbeDurationMultiplier() : 1.0f;
+            bool durationMultChanged =
+                !Mathf.Approximately(currProbeDurMult, _lastDisplayedProbeDurMult) ||
+                !Mathf.Approximately(currWormholeMult, _lastDisplayedWormholeMult) ||
+                !Mathf.Approximately(currStationDurMult, _lastDisplayedStationDurMult);
+
             if (SectorConditionManager.Instance != null)
             {
                 long windowSec = Mathf.Max(60, SectorConditionManager.Instance.RotationWindowMinutes * 60);
@@ -169,10 +180,22 @@ public class SectorDetailPopup : MonoBehaviour
                     RefreshSectorConditionView(_isCurrentCompleted);
                     AdjustLayoutAndCenter();
                 }
-                else if (textTimeRemaining != null)
+                else
                 {
-                    textTimeRemaining.text = $"Rotazione tra: {SectorConditionManager.Instance.FormatTimeRemaining()}";
+                    if (durationMultChanged)
+                    {
+                        SectorConditionSO activeCond = SectorConditionManager.Instance.GetActiveCondition(currentSector.id);
+                        RefreshFlightDurationDisplay(activeCond);
+                    }
+                    if (textTimeRemaining != null)
+                    {
+                        textTimeRemaining.text = $"Rotazione tra: {SectorConditionManager.Instance.FormatTimeRemaining()}";
+                    }
                 }
+            }
+            else if (durationMultChanged)
+            {
+                RefreshFlightDurationDisplay(null);
             }
         }
     }
@@ -215,6 +238,9 @@ public class SectorDetailPopup : MonoBehaviour
         if (currentSector == null) return;
 
         if (popupRoot == null) popupRoot = gameObject;
+
+        // Porta sempre in primo piano sopra TierSelectorBar e HoloProbeDockUI
+        popupRoot.transform.SetAsLastSibling();
 
         // Se popupRoot è accidentalmente figlio di MenuPanel, spostalo sul genitore (es. MainHUD)
         // per evitare che venga disattivato quando l'Hangar viene chiuso
@@ -404,21 +430,7 @@ public class SectorDetailPopup : MonoBehaviour
                 iridiumCostText.text = "";
             }
 
-            if (flightDurationText != null)
-            {
-                float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
-                float wormholeMult = DroneManager.Instance != null ? DroneManager.Instance.GetWormholeDurationMultiplier(currentSector) : 1.0f;
-                float probeDurMult = (GameManager.Instance != null && GameManager.Instance.globalProbeDurationMultiplier > 0)
-                    ? GameManager.Instance.globalProbeDurationMultiplier
-                    : 1.0f;
-                TimeSpan t = TimeSpan.FromSeconds(currentSector.durationSeconds * stationDurMult * wormholeMult * probeDurMult);
-                string baseDuration = t.TotalHours >= 1 
-                    ? $"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}" 
-                    : $"{t.Minutes:D2}:{t.Seconds:D2}";
-                flightDurationText.text = wormholeMult < 1.0f 
-                    ? $"Durata: {baseDuration} <color=#00FFFF>(Wormhole -75%)</color>" 
-                    : $"Durata: {baseDuration}";
-            }
+            RefreshFlightDurationDisplay(null);
         }
         else if (isCompleted)
         {
@@ -443,21 +455,7 @@ public class SectorDetailPopup : MonoBehaviour
             {
                 iridiumCostGroup.SetActive(colIri > 0);
             }
-            if (flightDurationText != null)
-            {
-                float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
-                float wormholeMult = DroneManager.Instance != null ? DroneManager.Instance.GetWormholeDurationMultiplier(currentSector) : 1.0f;
-                float probeDurMult = (GameManager.Instance != null && GameManager.Instance.globalProbeDurationMultiplier > 0)
-                    ? GameManager.Instance.globalProbeDurationMultiplier
-                    : 1.0f;
-                TimeSpan t = TimeSpan.FromSeconds(currentSector.durationSeconds * stationDurMult * wormholeMult * probeDurMult);
-                string baseDuration = t.TotalHours >= 1 
-                    ? $"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}" 
-                    : $"{t.Minutes:D2}:{t.Seconds:D2}";
-                flightDurationText.text = wormholeMult < 1.0f 
-                    ? $"Durata: {baseDuration} <color=#00FFFF>(Wormhole -75%)</color>" 
-                    : $"Durata: {baseDuration}";
-            }
+            RefreshFlightDurationDisplay(null);
         }
         else
         {
@@ -492,21 +490,7 @@ public class SectorDetailPopup : MonoBehaviour
                 iridiumCostText.text = "";
             }
 
-            if (flightDurationText != null)
-            {
-                float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
-                float wormholeMult = DroneManager.Instance != null ? DroneManager.Instance.GetWormholeDurationMultiplier(currentSector) : 1.0f;
-                float probeDurMult = (GameManager.Instance != null && GameManager.Instance.globalProbeDurationMultiplier > 0)
-                    ? GameManager.Instance.globalProbeDurationMultiplier
-                    : 1.0f;
-                TimeSpan t = TimeSpan.FromSeconds(currentSector.durationSeconds * stationDurMult * wormholeMult * probeDurMult);
-                string baseDuration = t.TotalHours >= 1 
-                    ? $"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}" 
-                    : $"{t.Minutes:D2}:{t.Seconds:D2}";
-                flightDurationText.text = wormholeMult < 1.0f 
-                    ? $"Durata: {baseDuration} <color=#00FFFF>(Wormhole -75%)</color>" 
-                    : $"Durata: {baseDuration}";
-            }
+            RefreshFlightDurationDisplay(null);
         }
 
         // Verifica e aggiornamento reattivo dello stato del pulsante
@@ -679,6 +663,9 @@ public class SectorDetailPopup : MonoBehaviour
     private void PrepareAndOpen()
     {
         if (popupRoot == null) popupRoot = gameObject;
+
+        // Porta sempre in primo piano sopra TierSelectorBar e HoloProbeDockUI
+        popupRoot.transform.SetAsLastSibling();
 
         if (_prepareRoutine != null)
         {
@@ -952,6 +939,62 @@ public class SectorDetailPopup : MonoBehaviour
         }
     }
 
+    public static float ComputeEffectiveFlightDurationSeconds(
+        float baseDurationSeconds,
+        float conditionDurationMult,
+        float stationDurationMult,
+        float wormholeDurationMult,
+        float pacingProbeDurationMult)
+    {
+        return Mathf.Max(1f, baseDurationSeconds * conditionDurationMult * stationDurationMult * wormholeDurationMult * pacingProbeDurationMult);
+    }
+
+    private void RefreshFlightDurationDisplay(SectorConditionSO condition = null)
+    {
+        if (currentSector == null) return;
+
+        float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
+        float wormholeMult = DroneManager.Instance != null ? DroneManager.Instance.GetWormholeDurationMultiplier(currentSector) : 1.0f;
+        float probeDurMult = GameManager.Instance != null
+            ? GameManager.Instance.GetEffectiveProbeDurationMultiplier()
+            : 1.0f;
+        float condDurMult = condition != null ? condition.durationMultiplier : 1.0f;
+
+        _lastDisplayedStationDurMult = stationDurMult;
+        _lastDisplayedWormholeMult = wormholeMult;
+        _lastDisplayedProbeDurMult = probeDurMult;
+
+        if (flightDurationText == null) return;
+
+        float effDuration = ComputeEffectiveFlightDurationSeconds(
+            currentSector.durationSeconds,
+            condDurMult,
+            stationDurMult,
+            wormholeMult,
+            probeDurMult);
+
+        TimeSpan t = TimeSpan.FromSeconds(effDuration);
+        string baseTime = t.TotalHours >= 1
+            ? $"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}"
+            : $"{t.Minutes:D2}:{t.Seconds:D2}";
+
+        string suffix = "";
+        if (condition != null && Mathf.Abs(condition.durationMultiplier - 1.0f) > 0.01f)
+        {
+            int delta = Mathf.RoundToInt((condition.durationMultiplier - 1.0f) * 100f);
+            string sign = delta > 0 ? "+" : "";
+            string colorHex = delta < 0 ? "#00FFCC" : "#FF9933";
+            suffix += $" <color={colorHex}>({sign}{delta}%)</color>";
+        }
+        if (wormholeMult < 1.0f)
+        {
+            int wormholeReduction = Mathf.RoundToInt((1.0f - wormholeMult) * 100f);
+            suffix += $" <color=#00FFFF>(Wormhole -{wormholeReduction}%)</color>";
+        }
+
+        flightDurationText.text = $"Durata: {baseTime}{suffix}";
+    }
+
     private void RefreshSectorConditionView(bool isCompleted)
     {
         _isCurrentCompleted = isCompleted;
@@ -970,6 +1013,7 @@ public class SectorDetailPopup : MonoBehaviour
         if (condition == null)
         {
             if (conditionGroup != null) conditionGroup.SetActive(false);
+            RefreshFlightDurationDisplay(null);
             return;
         }
 
@@ -993,32 +1037,8 @@ public class SectorDetailPopup : MonoBehaviour
                 : "";
         }
 
-        // Calcolo e formattazione durata effettiva ricalcolata
-        float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
-        float probeDurMult = (GameManager.Instance != null && GameManager.Instance.globalProbeDurationMultiplier > 0)
-            ? GameManager.Instance.globalProbeDurationMultiplier
-            : 1.0f;
-        float effDuration = Mathf.Max(1f, currentSector.durationSeconds * condition.durationMultiplier * stationDurMult * probeDurMult);
-        TimeSpan t = TimeSpan.FromSeconds(effDuration);
-        string baseTime = t.TotalHours >= 1 
-            ? $"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}" 
-            : $"{t.Minutes:D2}:{t.Seconds:D2}";
-
-        if (flightDurationText != null)
-        {
-            if (Mathf.Abs(condition.durationMultiplier - 1.0f) > 0.01f)
-            {
-                int delta = Mathf.RoundToInt((condition.durationMultiplier - 1.0f) * 100f);
-                string sign = delta > 0 ? "+" : "";
-                // Delta negativo = durata ridotta (favorevole, ciano/verde), delta positivo = durata allungata (malus, ambra)
-                string colorHex = delta < 0 ? "#00FFCC" : "#FF9933";
-                flightDurationText.text = $"Durata: {baseTime} <color={colorHex}>({sign}{delta}%)</color>";
-            }
-            else
-            {
-                flightDurationText.text = $"Durata: {baseTime}";
-            }
-        }
+        // Calcolo e formattazione durata effettiva ricalcolata (include meteo, stazione, wormhole e mainLoopTimeExpectedHours)
+        RefreshFlightDurationDisplay(condition);
 
         // Calcolo e visualizzazione resa Iridio effettiva ricalcolata
         float vaultMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetVaultIridiumMultiplier() : 1.0f;
@@ -1056,11 +1076,13 @@ public class SectorDetailPopup : MonoBehaviour
         if (passiveRewardText != null && currentSector != null)
         {
             int amount = currentSector.GetColonyShipmentIridiumAmount();
-            float interval = currentSector.GetColonyShipmentIntervalMinutes();
+            float durationScale = GameManager.Instance != null ? GameManager.Instance.MainLoopDurationScale : 1.0f;
+            float interval = currentSector.GetColonyShipmentIntervalMinutes() * durationScale;
             float remSec = DroneManager.Instance != null ? DroneManager.Instance.GetRemainingTimeUntilColonyShipment(currentSector.id) : 0f;
             TimeSpan tRem = TimeSpan.FromSeconds(remSec);
             string timeStr = tRem.TotalHours >= 1 ? $"{(int)tRem.TotalHours:D2}:{tRem.Minutes:D2}:{tRem.Seconds:D2}" : $"{tRem.Minutes:D2}:{tRem.Seconds:D2}";
-            passiveRewardText.text = $"Spedizione: +{amount} Iridio ogni {interval:F0}m (Prossimo arrivo: {timeStr})";
+            string intervalStr = interval >= 1f ? $"{interval:0.#}m" : $"{Mathf.Max(1f, interval * 60f):F0}s";
+            passiveRewardText.text = $"Spedizione: +{amount} Iridio ogni {intervalStr} (Prossimo arrivo: {timeStr})";
         }
     }
 
@@ -1093,18 +1115,7 @@ public class SectorDetailPopup : MonoBehaviour
             }
         }
 
-        // Quando il pannello sectordetailpopup viene chiuso, si riapre il pannello hangar solo se NON si e' nella Mappa 3D
-        bool isInHoloMap = (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen)
-                        || (PlanetOrbitCamera.Instance != null && PlanetOrbitCamera.Instance.IsInHoloMapMode);
-
-        if (wasOpen && reopenHangar && !isInHoloMap)
-        {
-            HangarUI hangar = GetHangarUI();
-            if (hangar != null)
-            {
-                hangar.OpenMenu(forceRadarTab: true);
-            }
-        }
+        // L'Hangar Panel modale è stato sostituito dal dock sonde integrato nella Mappa 3D.
     }
 
     private void OnLaunchClicked()
@@ -1151,6 +1162,7 @@ public class SectorDetailPopup : MonoBehaviour
             {
                 HolographicMap3DController.Instance.DeselectCurrent();
                 HolographicMap3DController.Instance.RefreshFlightsImmediate();
+                HolographicMap3DController.Instance.RefreshProbeDockImmediate(autoExpandOnFlight: true);
             }
         }
         else

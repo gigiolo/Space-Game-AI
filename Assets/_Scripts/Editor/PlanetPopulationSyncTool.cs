@@ -38,6 +38,8 @@ public class PlanetPopulationSyncTool : EditorWindow
 
         public float cityBaseSize;
         public Color cityBaseColor;
+        public float cityPlanetColorBlend;
+        public float cityAlbedoMinBrightness;
         public float citySpawnChance;
         public int guaranteedCityCount;
         public float citySizeMultiplier;
@@ -73,8 +75,7 @@ public class PlanetPopulationSyncTool : EditorWindow
         public float randomHeightVariance;
         public int maxConnectionsPerNode;
 
-        public PlanetType planetType;
-        public float orbitalAltitudeMultiplier;
+        public bool enableCityDecals;
         public Texture2D biomeMask;
         public float landThreshold;
         public float oceanThreshold;
@@ -83,8 +84,7 @@ public class PlanetPopulationSyncTool : EditorWindow
 
         public void CopyFrom(PlanetPopulationVisuals src)
         {
-            planetType = src.planetType;
-            orbitalAltitudeMultiplier = src.orbitalAltitudeMultiplier;
+            enableCityDecals = src.enableCityDecals;
             biomeMask = src.biomeMask;
             landThreshold = src.landThreshold;
             oceanThreshold = src.oceanThreshold;
@@ -101,6 +101,8 @@ public class PlanetPopulationSyncTool : EditorWindow
             networkLoopChance = src.networkLoopChance;
             cityBaseSize = src.cityBaseSize;
             cityBaseColor = src.cityBaseColor;
+            cityPlanetColorBlend = src.cityPlanetColorBlend;
+            cityAlbedoMinBrightness = src.cityAlbedoMinBrightness;
             citySpawnChance = src.citySpawnChance;
             guaranteedCityCount = src.guaranteedCityCount;
             citySizeMultiplier = src.citySizeMultiplier;
@@ -137,8 +139,7 @@ public class PlanetPopulationSyncTool : EditorWindow
         {
             if (copyHierarchy)
             {
-                dst.planetType = planetType;
-                dst.orbitalAltitudeMultiplier = orbitalAltitudeMultiplier;
+                dst.enableCityDecals = enableCityDecals;
                 dst.biomeMask = biomeMask;
                 dst.landThreshold = landThreshold;
                 dst.oceanThreshold = oceanThreshold;
@@ -184,6 +185,8 @@ public class PlanetPopulationSyncTool : EditorWindow
             {
                 dst.cityBaseSize = cityBaseSize;
                 dst.cityBaseColor = cityBaseColor;
+                dst.cityPlanetColorBlend = cityPlanetColorBlend;
+                dst.cityAlbedoMinBrightness = cityAlbedoMinBrightness;
                 dst.citySpawnChance = citySpawnChance;
                 dst.guaranteedCityCount = guaranteedCityCount;
                 dst.citySizeMultiplier = citySizeMultiplier;

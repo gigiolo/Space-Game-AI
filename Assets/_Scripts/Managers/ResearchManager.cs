@@ -607,10 +607,35 @@ public class ResearchManager : MonoBehaviour
         return _cachedHighestUnlockedTier;
     }
 
+    public static List<TierRequirement> GetDefaultTierRequirements()
+    {
+        return new List<TierRequirement>
+        {
+            new TierRequirement { tierLevel = 2, requiredTotalUpgrades = 24 },
+            new TierRequirement { tierLevel = 3, requiredTotalUpgrades = 58 },
+            new TierRequirement { tierLevel = 4, requiredTotalUpgrades = 98 },
+            new TierRequirement { tierLevel = 5, requiredTotalUpgrades = 138 },
+            new TierRequirement { tierLevel = 6, requiredTotalUpgrades = 164 },
+            new TierRequirement { tierLevel = 7, requiredTotalUpgrades = 210 },
+            new TierRequirement { tierLevel = 8, requiredTotalUpgrades = 255 },
+            new TierRequirement { tierLevel = 9, requiredTotalUpgrades = 295 },
+            new TierRequirement { tierLevel = 10, requiredTotalUpgrades = 345 },
+            new TierRequirement { tierLevel = 11, requiredTotalUpgrades = 370 },
+            new TierRequirement { tierLevel = 12, requiredTotalUpgrades = 415 },
+            new TierRequirement { tierLevel = 13, requiredTotalUpgrades = 460 },
+            new TierRequirement { tierLevel = 14, requiredTotalUpgrades = 500 },
+        };
+    }
+
     // TASTO DESTRO SULLO SCRIPT IN EDITOR -> "Test: Carica Database"
     [ContextMenu("Test: Carica Database")]
     public void InitializeDatabase()
     {
+        if (tierRequirements == null || tierRequirements.Count == 0)
+        {
+            tierRequirements = GetDefaultTierRequirements();
+        }
+
         if (allResearches == null) allResearches = new List<ResearchItem>();
         allResearches.RemoveAll(x => x == null || x.info == null);
 

@@ -1,42 +1,64 @@
 using UnityEngine;
 
-public enum PlanetType
+public enum BackgroundCelestialMode
 {
-    Terrestrial,
-    GasGiant
+    None,
+    ProceduralPlanet, // Gigante gassoso o corpo sferico con PlanetSurface + Atmosfera + Anelli opzionali
+    CustomPrefab      // Prefab dedicato (es. BlackHole_Interstellar o Stella fotorealistica)
 }
 
-public enum OrbitalStationMode
+[System.Serializable]
+public class BackgroundCelestialConfig
 {
-    ConcentricRing,    // Standard: l'anello abbraccia l'equatore del pianeta (Terra, Marte)
-    DetachedSatellite  // Giganti: la stazione orbita a quota fissa come satellite autonomo con doppia visuale (Giove)
+    public BackgroundCelestialMode mode = BackgroundCelestialMode.None;
+
+    [Header("Posizione & Assetto")]
+    [Tooltip("Offset nello spazio rispetto al centro del corpo colonizzabile.")]
+    public Vector3 worldOffset = new Vector3(-40f, 6f, 32f);
+    [Tooltip("Rotazione iniziale (Eulero) del corpo sullo sfondo.")]
+    public Vector3 rotationEuler = new Vector3(8f, 20f, -12f);
+    [Tooltip("Velocità di rotazione propria (gradi/sec) attorno all'asse Y locale.")]
+    public float spinSpeed = 0.6f;
+
+    [Header("Corpo Procedurale (Gigante Gassoso / Pianeta)")]
+    [Tooltip("Raggio del corpo celeste sullo sfondo.")]
+    public float radius = 15f;
+    [Range(2, 6)] public int resolution = 5;
+    public Texture2D albedoMap;
+    public Color tintColor = Color.white;
+    public bool isGasGiantShader = true;
+
+    [Header("Atmosfera Sfondo")]
+    public bool hasAtmosphere = true;
+    public Color atmosphereColor = new Color(0.22f, 0.65f, 0.95f, 0.95f);
+    public Color sunsetColor = new Color(0.35f, 0.45f, 0.85f, 1f);
+    public float atmosphereHeight = 1.032f;
+    public float fresnelPower = 3.2f;
+    [Range(0f, 1f)] public float surfaceHazeIntensity = 0.9f;
+    [Range(1f, 8f)] public float surfaceHazePower = 2.5f;
+
+    [Header("Anello Planetario Opzionale")]
+    public bool enableRing = false;
+    [Tooltip("Prefab anello opzionale (es. PlanetaryRing_Uranus / PlanetaryRing_Saturn). Se vuoto, usa PlanetaryRingPreset.")]
+    public GameObject ringPrefab;
+    public PlanetaryRingPreset ringPreset = PlanetaryRingPreset.Uranus_IcyRing;
+    public float ringInnerMultiplier = 1.45f;
+    public float ringOuterMultiplier = 2.20f;
+    public Vector3 ringTilt = new Vector3(18f, 0f, -14f);
+
+    [Header("Prefab Custom (Stella / Buco Nero End-Game)")]
+    [Tooltip("Prefab istanziato sullo sfondo quando mode == CustomPrefab (es. BlackHole_Interstellar).")]
+    public GameObject customPrefab;
+    public float customPrefabScale = 1f;
 }
 
 [CreateAssetMenu(fileName = "Visual_NewPlanet", menuName = "Aetheris/Planet Visual Data")]
 public class PlanetVisualData : ScriptableObject
 {
-    [Header("Classificazione & Popolazione")]
-    [Tooltip("Terrestrial: colonizzazione della superficie differenziata per biomi; GasGiant: rete orbitale sopra l'atmosfera.")]
-    public PlanetType planetType = PlanetType.Terrestrial;
+    [Header("Maschera Biomi & Urbanizzazione")]
+    [Tooltip("Se attivo, genera le basi cittadine al suolo oltre ai punti luce ed alle connessioni.")]
+    public bool enableCityDecals = true;
 
-    [Tooltip("Quota orbitale (moltiplicatore del raggio) su cui disporre la rete di emitter per i pianeti gassosi (es. 1.25 - 1.45).")]
-    [Range(1.1f, 2.0f)]
-    public float orbitalAltitudeMultiplier = 1.30f;
-
-    [Header("Configurazione Stazione Orbitale")]
-    [Tooltip("ConcentricRing: anello equatoriale aderente (default); DetachedSatellite: stazione satellite a quota fissa.")]
-    public OrbitalStationMode stationMode = OrbitalStationMode.ConcentricRing;
-
-    [Tooltip("Distanza orbitale dal centro del pianeta in modalità DetachedSatellite. Se <= 0, calcolata come (radius + 3.5f).")]
-    public float detachedOrbitDistance = 5.5f;
-
-    [Tooltip("Velocità di rivoluzione orbitale attorno al pianeta gigante (gradi/sec).")]
-    public float detachedOrbitSpeed = 3.5f;
-
-    [Tooltip("Inclinazione dell'asse orbitale attorno al gigante.")]
-    public Vector3 detachedOrbitAxis = Vector3.up;
-
-    [Header("Maschera Biomi (Pianeti Terrestri)")]
     [Tooltip("Texture in scala di grigi: Bianco (>= LandThreshold) = Terraferma (Città + Emitter + Connessioni); Grigio (>= OceanThreshold) = Oceano (Solo Emitter + Connessioni, NESSUNA decal città al suolo); Nero (< OceanThreshold) = Zona inibita/Lava (Nessun emitter). Se vuoto, l'intero pianeta è considerato terraferma.")]
     public Texture2D biomeMask;
 
@@ -115,6 +137,9 @@ public class PlanetVisualData : ScriptableObject
     [Tooltip("Rotazione Eulero opzionale della sfera celeste per differenziare le costellazioni tra universi.")]
     public Vector3 skyRotationEuler = Vector3.zero;
 
+    [Header("Corpo Celeste Gigante sullo Sfondo (Luna / Stella / Buco Nero)")]
+    public BackgroundCelestialConfig backgroundHero = new BackgroundCelestialConfig();
+
     public Color GetEffectiveSkyTint()
     {
         if (skyTint.a <= 0.01f || skyTint.maxColorComponent <= 0.01f)
@@ -130,21 +155,17 @@ public class PlanetVisualData : ScriptableObject
 
     /// <summary>
     /// Calcola la capienza massima automatica di emitter basata su:
-    /// 1. Raggio effettivo (superficie della sfera ~ R^2, inclusa quota orbitale per pianeti gassosi)
+    /// 1. Raggio effettivo (superficie della sfera ~ R^2)
     /// 2. Maschera biomi (integrazione sferica corretta: terraferma 100%, oceano 60%, inibito/vuoto 0%)
     /// </summary>
     public int CalculateAutomaticCapacity()
     {
-        float effRadius = (planetType == PlanetType.GasGiant) 
-            ? radius * (orbitalAltitudeMultiplier > 0 ? orbitalAltitudeMultiplier : 1.30f)
-            : radius;
-
-        if (effRadius <= 0f) effRadius = 1.0f;
+        float effRadius = radius > 0f ? radius : 1.0f;
 
         float surfaceAreaFactor = (effRadius * effRadius) / (1.0f * 1.0f);
         float usableFraction = 1.0f;
 
-        if (planetType == PlanetType.Terrestrial && biomeMask != null)
+        if (biomeMask != null)
         {
             try
             {

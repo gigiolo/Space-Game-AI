@@ -165,6 +165,7 @@ public class DroneResultPopup : MonoBehaviour
         if (UIManager.Instance != null) UIManager.Instance.CloseAllMenusExcept(panelRoot);
         
         panelRoot.SetActive(true);
+        panelRoot.transform.SetAsLastSibling();
         EnsureMinimalLayout();
 
         bool hasEnergy = energyGained > 0;

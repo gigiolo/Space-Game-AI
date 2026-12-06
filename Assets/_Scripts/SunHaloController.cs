@@ -69,6 +69,8 @@ public class SunHaloController : MonoBehaviour
 
     private MeshRenderer _meshRenderer;
     private MaterialPropertyBlock _propBlock;
+    private float _nextAdapterSearchTime = 0f;
+    private bool _hasAppliedRuntime = false;
 
     private static readonly int OverallIntensityPropID = Shader.PropertyToID("_OverallIntensity");
     private static readonly int CoronaIntensityPropID = Shader.PropertyToID("_CoronaIntensity");
@@ -98,13 +100,30 @@ public class SunHaloController : MonoBehaviour
 
     private void Update()
     {
-        // Se non c'e' l'adapter o se siamo in edit mode, garantisce che le dimensioni corrispondano a haloSize
+        // Se non c'e' l'adapter, evita ricerche e riapplicazioni inutili a ogni frame in Play Mode
         if (exposureAdapter == null)
         {
-            FindReferences();
-            if (exposureAdapter == null)
+            if (Application.isPlaying)
             {
-                ApplyDirectly();
+                if (Time.unscaledTime >= _nextAdapterSearchTime)
+                {
+                    _nextAdapterSearchTime = Time.unscaledTime + 1.0f;
+                    FindReferences();
+                }
+
+                if (exposureAdapter == null && !_hasAppliedRuntime)
+                {
+                    ApplyDirectly();
+                    _hasAppliedRuntime = true;
+                }
+            }
+            else
+            {
+                FindReferences();
+                if (exposureAdapter == null)
+                {
+                    ApplyDirectly();
+                }
             }
         }
     }

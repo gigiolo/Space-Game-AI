@@ -264,12 +264,14 @@ public class UIManager : MonoBehaviour
             pureIridiumRewardText.gameObject.SetActive(false);
         }
 
+        Input.multiTouchEnabled = true;
         EnsureEnergyButtonIntegrated();
         EnsureLogisticsCapUI();
     }
 
     void Start()
     {
+        Input.multiTouchEnabled = true;
         EnsureEnergyButtonIntegrated();
         EnsureLogisticsCapUI();
         SetupIncomeClickTrigger();
@@ -392,6 +394,24 @@ public class UIManager : MonoBehaviour
             cg.blocksRaycasts = true;
             cg.interactable = true;
         }
+
+        EnsureBottomPanelOnTop();
+    }
+
+    /// <summary>
+    /// Mantiene il Bottom_Panel (e quindi EnergyButton) sopra i pannelli di navigazione dell'HUD
+    /// così che il giocatore possa continuare a premere o tenere premuto EnergyButton mentre naviga nei menu.
+    /// </summary>
+    public void EnsureBottomPanelOnTop()
+    {
+        if (mainHUDGroup == null || mainEnergyButtonObj == null) return;
+        if (!mainEnergyButtonObj.transform.IsChildOf(mainHUDGroup.transform)) return;
+
+        Transform bottomPanel = mainEnergyButtonObj.transform.parent;
+        if (bottomPanel != null && bottomPanel.parent == mainHUDGroup.transform)
+        {
+            bottomPanel.SetAsLastSibling();
+        }
     }
 
     public void SetHUDVisibility(bool visible, float duration = 0.5f)
@@ -511,6 +531,7 @@ public class UIManager : MonoBehaviour
                 }
             }
         }
+        EnsureBottomPanelOnTop();
     }
 
     private void SetupPlanetButtons()
@@ -541,17 +562,17 @@ public class UIManager : MonoBehaviour
     void SetupHoldButton()
     {
         if (mainEnergyButtonObj == null) return;
-        EventTrigger trigger = mainEnergyButtonObj.GetComponent<EventTrigger>();
-        if (trigger == null) trigger = mainEnergyButtonObj.AddComponent<EventTrigger>();
-        trigger.triggers.Clear();
-        EventTrigger.Entry entryDown = new EventTrigger.Entry();
-        entryDown.eventID = EventTriggerType.PointerDown;
-        entryDown.callback.AddListener((data) => { if(gm) gm.OnEnergyButtonPress(); }); 
-        trigger.triggers.Add(entryDown);
-        EventTrigger.Entry entryUp = new EventTrigger.Entry();
-        entryUp.eventID = EventTriggerType.PointerUp;
-        entryUp.callback.AddListener((data) => { if(gm) gm.OnEnergyButtonRelease(); });
-        trigger.triggers.Add(entryUp);
+
+        EventTrigger oldTrigger = mainEnergyButtonObj.GetComponent<EventTrigger>();
+        if (oldTrigger != null)
+        {
+            Destroy(oldTrigger);
+        }
+
+        if (mainEnergyButtonObj.GetComponent<EnergyHoldButtonHandler>() == null)
+        {
+            mainEnergyButtonObj.AddComponent<EnergyHoldButtonHandler>();
+        }
     }
 
     void OnDestroy()

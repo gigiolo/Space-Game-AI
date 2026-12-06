@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 30_res_t8_log
   title: Logistica Interdimensionale
-  description: "Aumenta la capacit\xE0 logistica (+3500% per livello)."
+  description: "Aumenta la capacit\xE0 logistica del +600% per livello."
   icon: {fileID: 21300000, guid: b14af0de1d7d5ebda76ae7e7a4aa34e5, type: 3}
   costType: 0
   tier: 8
   type: 1
   target: 3
-  bonusValue: 35
+  bonusValue: 6
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 8
-    exponent: 22
-  costFactor: 1.7
-  maxLevel: 50
+    mantissa: 3.6
+    exponent: 16
+  costFactor: 1.2
+  maxLevel: 37
   manualCosts: []

@@ -31,9 +31,9 @@ MonoBehaviour:
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
   customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
-  fixedEnergyCost: 5000000000
-  durationSeconds: 850
-  requiredScans: 5
+  fixedEnergyCost: 5e17
+  durationSeconds: 600
+  requiredScans: 4
   minDataDrops: 2
   maxDataDrops: 3
   theoryPool:
@@ -51,10 +51,10 @@ MonoBehaviour:
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 0}
-  requiredColonizationProbes: 6
-  colonizationEnergyCost: 15000000000
+  requiredColonizationProbes: 4
+  colonizationEnergyCost: 1.5e18
   colonizationIridiumCost: 40
-  localEnergyPerSec: 25000
+  localEnergyPerSec: 5e15
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
   colonyShipmentIridiumAmount: 38

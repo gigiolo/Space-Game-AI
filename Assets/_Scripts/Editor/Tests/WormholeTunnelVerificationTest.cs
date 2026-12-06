@@ -423,24 +423,15 @@ public class WormholeTunnelVerificationTest
     }
 
     [Test]
-    public void Test12_PlanetOrbitCamera_PreservesSceneDefaultsAndDualViewBoundsAcrossPlanetSwitches()
+    public void Test12_PlanetOrbitCamera_PreservesSceneDefaultsAcrossPlanetSwitches()
     {
-        OrbitalStructure preexistingStation = Object.FindFirstObjectByType<OrbitalStructure>();
-        Vector3 prevStationPos = preexistingStation != null ? preexistingStation.transform.position : Vector3.zero;
-        Quaternion prevStationRot = preexistingStation != null ? preexistingStation.transform.rotation : Quaternion.identity;
-        OrbitalStationMode prevStationMode = preexistingStation != null ? preexistingStation.stationMode : OrbitalStationMode.ConcentricRing;
-        Transform prevStationTarget = preexistingStation != null ? preexistingStation.planetTarget : null;
-        float prevDetachedDist = preexistingStation != null ? preexistingStation.detachedOrbitDistance : 5.5f;
-
         GameObject planetObj = new GameObject("TestPlanet");
-        GameObject stationObj = new GameObject("TestStation");
         GameObject camObj = new GameObject("TestOrbitCamera");
-        PlanetVisualData detachedVisual = ScriptableObject.CreateInstance<PlanetVisualData>();
-        PlanetVisualData ringVisual = ScriptableObject.CreateInstance<PlanetVisualData>();
+        PlanetVisualData standardVisual = ScriptableObject.CreateInstance<PlanetVisualData>();
+        PlanetVisualData largeVisual = ScriptableObject.CreateInstance<PlanetVisualData>();
 
         try
         {
-            var station = stationObj.AddComponent<OrbitalStructure>();
             var cam = camObj.AddComponent<PlanetOrbitCamera>();
             camObj.AddComponent<Camera>();
 
@@ -449,54 +440,29 @@ public class WormholeTunnelVerificationTest
             cam.maxDistance = 8.0f;
             cam.distance = 5.0f;
 
-            detachedVisual.stationMode = OrbitalStationMode.DetachedSatellite;
-            detachedVisual.radius = 7.0f;
-            detachedVisual.detachedOrbitDistance = 12.0f;
+            // Verifica scaling automatico sicuro per pianeti con raggio > 1.25
+            largeVisual.radius = 4.0f;
+            largeVisual.hasAtmosphere = false;
+            cam.RestoreDefaultPlanetTarget(largeVisual, snapDistance: true);
+            Assert.GreaterOrEqual(cam.minDistance, 8.8f, "Pianeta largo deve scalare minDistance oltre l'atmosfera.");
+            Assert.GreaterOrEqual(cam.distance, cam.minDistance);
+            Assert.LessOrEqual(cam.distance, cam.maxDistance);
 
-            station.ConfigureForPlanet(detachedVisual, planetObj.transform);
-            Assert.GreaterOrEqual(Vector3.Distance(stationObj.transform.position, planetObj.transform.position), 11.5f,
-                "La stazione orbitale deve essere posizionata fuori dal raggio del pianeta gigante.");
+            // Verifica ripristino ai default catturati quando si torna a un pianeta/luna standard (radius = 1.0)
+            standardVisual.radius = 1.0f;
+            cam.RestoreDefaultPlanetTarget(standardVisual, snapDistance: true);
 
-            cam.ConfigureDualView(detachedVisual, snapImmediately: true);
-            Assert.IsTrue(cam.IsDualViewActive, "DualView deve attivarsi su DetachedSatellite.");
-            Assert.IsNotNull(cam.planetTarget, "StationView su DetachedSatellite deve avere un target stazione valido.");
-            Assert.AreNotEqual(planetObj.transform.GetInstanceID(), cam.planetTarget.GetInstanceID(),
-                "StationView su DetachedSatellite deve puntare alla stazione, non al centro del pianeta.");
-
-            // Simula ritorno a un pianeta ConcentricRing standard: deve ripristinare i default catturati prima dello switch
-            ringVisual.stationMode = OrbitalStationMode.ConcentricRing;
-            ringVisual.radius = 1.0f;
-            cam.ConfigureDualView(ringVisual, snapImmediately: true);
-
-            Assert.IsFalse(cam.IsDualViewActive, "DualView deve disattivarsi su ConcentricRing.");
             Assert.IsTrue(ReferenceEquals(planetObj.transform, cam.planetTarget),
-                "Deve ripristinare il target planetario originale catturato prima di DetachedSatellite.");
+                "Deve mantenere il target planetario originale.");
             Assert.AreEqual(4.0f, cam.minDistance, 0.001f);
             Assert.AreEqual(8.0f, cam.maxDistance, 0.001f);
             Assert.AreEqual(5.0f, cam.distance, 0.001f);
-
-            // Verifica scaling automatico sicuro per ConcentricRing su pianeti con raggio > 1.25
-            ringVisual.radius = 4.0f;
-            ringVisual.hasAtmosphere = false;
-            cam.ConfigureDualView(ringVisual, snapImmediately: true);
-            Assert.GreaterOrEqual(cam.minDistance, 8.8f, "Pianeta ConcentricRing largo deve scalare minDistance oltre l'atmosfera.");
-            Assert.GreaterOrEqual(cam.distance, cam.minDistance);
-            Assert.LessOrEqual(cam.distance, cam.maxDistance);
         }
         finally
         {
-            if (preexistingStation != null)
-            {
-                preexistingStation.stationMode = prevStationMode;
-                preexistingStation.planetTarget = prevStationTarget;
-                preexistingStation.detachedOrbitDistance = prevDetachedDist;
-                preexistingStation.transform.SetPositionAndRotation(prevStationPos, prevStationRot);
-            }
-
-            Object.DestroyImmediate(detachedVisual);
-            Object.DestroyImmediate(ringVisual);
+            Object.DestroyImmediate(standardVisual);
+            Object.DestroyImmediate(largeVisual);
             Object.DestroyImmediate(camObj);
-            Object.DestroyImmediate(stationObj);
             Object.DestroyImmediate(planetObj);
         }
     }
@@ -577,7 +543,7 @@ public class WormholeTunnelVerificationTest
     }
 
     [Test]
-    public void Test13_OrbitalStructure_RestoresCanonicalRotationFromDetachedToConcentric()
+    public void Test13_OrbitalStructure_MaintainsCanonicalConcentricPoseAcrossPlanetSwitches()
     {
         GameObject parentGo = new GameObject("TestStationParent");
         parentGo.transform.rotation = Quaternion.Euler(0f, 30f, 0f);
@@ -586,16 +552,11 @@ public class WormholeTunnelVerificationTest
         stationGo.transform.localRotation = Quaternion.Euler(45f, -45f, -90f);
 
         GameObject planetGo = new GameObject("TestPlanetTarget");
-        PlanetVisualData detachedVisual = ScriptableObject.CreateInstance<PlanetVisualData>();
-        detachedVisual.planetType = PlanetType.GasGiant;
-        detachedVisual.radius = 7f;
-        detachedVisual.stationMode = OrbitalStationMode.DetachedSatellite;
-        detachedVisual.detachedOrbitDistance = 12f;
-
-        PlanetVisualData ringVisual = ScriptableObject.CreateInstance<PlanetVisualData>();
-        ringVisual.planetType = PlanetType.Terrestrial;
-        ringVisual.radius = 1f;
-        ringVisual.stationMode = OrbitalStationMode.ConcentricRing;
+        planetGo.transform.position = new Vector3(3f, -1f, 2f);
+        PlanetVisualData moonVisual = ScriptableObject.CreateInstance<PlanetVisualData>();
+        moonVisual.radius = 1f;
+        moonVisual.backgroundHero.mode = BackgroundCelestialMode.ProceduralPlanet;
+        moonVisual.backgroundHero.radius = 15f;
 
         try
         {
@@ -604,21 +565,73 @@ public class WormholeTunnelVerificationTest
             Assert.Less(Quaternion.Angle(expectedCanonicalWorld, station.GetCanonicalWorldRotation()), 0.01f,
                 "GetCanonicalWorldRotation deve riflettere parent.rotation * CanonicalLocalRotation.");
 
-            station.ConfigureForPlanet(detachedVisual, planetGo.transform);
-            Assert.Greater(Quaternion.Angle(expectedCanonicalWorld, station.transform.rotation), 10f,
-                "DetachedSatellite deve ruotare la stazione in assetto orbitale verticale rispetto al pianeta.");
-
-            station.ConfigureForPlanet(ringVisual, planetGo.transform);
-            Assert.AreEqual(0f, Vector3.Distance(planetGo.transform.position, station.transform.position), 0.001f);
+            station.ConfigureForPlanet(moonVisual, planetGo.transform);
+            Assert.AreEqual(0f, Vector3.Distance(planetGo.transform.position, station.transform.position), 0.001f,
+                "La stazione deve restare centrata attorno alla luna/pianeta giocabile.");
             Assert.Less(Quaternion.Angle(expectedCanonicalWorld, station.transform.rotation), 0.01f,
-                "Il passaggio da DetachedSatellite a ConcentricRing deve ripristinare la rotazione canonica equatoriale.");
+                "La stazione deve mantenere sempre la rotazione canonica equatoriale.");
         }
         finally
         {
-            Object.DestroyImmediate(detachedVisual);
-            Object.DestroyImmediate(ringVisual);
+            Object.DestroyImmediate(moonVisual);
             Object.DestroyImmediate(planetGo);
             Object.DestroyImmediate(parentGo);
+        }
+    }
+
+    [Test]
+    public void Test15_PlanetGenerator_GeneratesAndCleansUpBackgroundHero()
+    {
+        GameObject planetRoot = new GameObject("TestBackgroundHeroPlanet");
+        PlanetVisualData planet4 = Resources.Load<PlanetVisualData>("Visuals/Planet_4");
+        PlanetVisualData planet2 = Resources.Load<PlanetVisualData>("Visuals/Planet_2");
+        GameObject customPrefab = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        PlanetVisualData customVisual = ScriptableObject.CreateInstance<PlanetVisualData>();
+
+        try
+        {
+            var gen = planetRoot.AddComponent<PlanetGenerator>();
+            Material surfMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials_Shader/Shader Graphs_Shader_Planet.mat");
+            if (surfMat == null) surfMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            gen.baseSurfaceMaterial = surfMat;
+            gen.baseAtmosphereMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials_Shader/Mat_Atmosphere_Base.mat");
+
+            if (planet4 != null)
+            {
+                Assert.AreEqual(1f, planet4.radius, 0.01f, "Planet_4 deve avere raggio normalizzato 1.0 come luna.");
+                Assert.AreEqual(BackgroundCelestialMode.ProceduralPlanet, planet4.backgroundHero.mode,
+                    "Planet_4 deve avere il gigante gassoso sullo sfondo.");
+
+                gen.Generate(planet4);
+                Transform bgHero = planetRoot.transform.Find("Proc_BackgroundHero");
+                Assert.IsNotNull(bgHero, "Generate(Planet_4) deve creare Proc_BackgroundHero.");
+                Assert.IsNotNull(bgHero.Find("Proc_BgSurface"), "Il gigante sullo sfondo deve avere Proc_BgSurface.");
+                Assert.IsNotNull(bgHero.Find("Proc_BgRing"), "Planet_4 deve generare l'anello sul gigante di sfondo.");
+            }
+
+            customVisual.radius = 1.0f;
+            customVisual.backgroundHero.mode = BackgroundCelestialMode.CustomPrefab;
+            customVisual.backgroundHero.customPrefab = customPrefab;
+            customVisual.backgroundHero.customPrefabScale = 2.5f;
+            gen.Generate(customVisual);
+            Transform customHero = planetRoot.transform.Find("Proc_BackgroundHero");
+            Assert.IsNotNull(customHero, "CustomPrefab deve generare Proc_BackgroundHero.");
+            Transform customChild = customHero.Find("Proc_BgCustomHero");
+            Assert.IsNotNull(customChild, "CustomPrefab deve istanziare Proc_BgCustomHero.");
+            Assert.AreEqual(2.5f, customChild.localScale.x, 0.001f);
+
+            if (planet2 != null)
+            {
+                gen.Generate(planet2);
+                Assert.IsNull(planetRoot.transform.Find("Proc_BackgroundHero"),
+                    "Passando a un pianeta senza sfondo, Proc_BackgroundHero deve essere ripulito.");
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(customVisual);
+            Object.DestroyImmediate(customPrefab);
+            Object.DestroyImmediate(planetRoot);
         }
     }
 

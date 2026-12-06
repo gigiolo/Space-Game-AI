@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 04_res_t2_cap
   title: Cupole Geodetiche
-  description: Numero di Emitter +5
+  description: Aumenta il limite massimo di Emitter di +5 per livello.
   icon: {fileID: 21300000, guid: b7c05749865ccf3f5f30d815c726ef59, type: 3}
   costType: 0
   tier: 2
@@ -24,8 +24,8 @@ MonoBehaviour:
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 1
-    exponent: 3
-  costFactor: 1.5
+    mantissa: 2.5
+    exponent: 2
+  costFactor: 1.22
   maxLevel: 25
   manualCosts: []

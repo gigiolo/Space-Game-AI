@@ -365,6 +365,10 @@ public class StatisticsUI : MonoBehaviour
 
             // Porta il pannello in primissimo piano visivo nel Canvas
             menuPanel.transform.SetAsLastSibling();
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.EnsureBottomPanelOnTop();
+            }
 
             // Assicura che CanvasGroup abiliti l'interattività
             CanvasGroup cg = menuPanel.GetComponent<CanvasGroup>();

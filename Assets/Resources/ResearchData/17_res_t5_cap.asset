@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 17_res_t5_cap
   title: Megastrutture
-  description: Aumenta il limite di Emitter (+25 per livello).
+  description: Aumenta il limite di Emitter di +25 per livello.
   icon: {fileID: 21300000, guid: eb79a63d62d9b2ceb2d6c424a5a20fac, type: 3}
   costType: 0
   tier: 5
@@ -24,8 +24,8 @@ MonoBehaviour:
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 8
+    mantissa: 2
     exponent: 9
-  costFactor: 2
-  maxLevel: 10
+  costFactor: 1.65
+  maxLevel: 12
   manualCosts: []

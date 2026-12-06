@@ -25,6 +25,7 @@ public class AsteroidEvent : MonoBehaviour
     private System.Action<AsteroidEvent> _onDespawnCallback;
     private Vector3 _currentVelocityDir = Vector3.forward;
     private Vector3 _tumbleAxis = Vector3.up;
+    private AsteroidFresnelShockwave _fresnelShockwave;
 
     public void Setup(Vector3 start, Vector3 end, Vector3 curveControlPoint, float speed, System.Action<AsteroidEvent> onDespawn)
     {
@@ -53,6 +54,15 @@ public class AsteroidEvent : MonoBehaviour
         if (visuals != null)
         {
             visuals.SetupVisuals(isGolden);
+        }
+
+        if (_fresnelShockwave == null)
+        {
+            _fresnelShockwave = GetComponentInChildren<AsteroidFresnelShockwave>(true);
+        }
+        if (_fresnelShockwave != null)
+        {
+            _fresnelShockwave.StopAndHide();
         }
         
         _isInitialized = true;
@@ -183,6 +193,15 @@ public class AsteroidEvent : MonoBehaviour
         if (explosionVFX != null) 
         {
             explosionVFX.Play(true); 
+        }
+
+        if (_fresnelShockwave == null)
+        {
+            _fresnelShockwave = GetComponentInChildren<AsteroidFresnelShockwave>(true);
+        }
+        if (_fresnelShockwave != null)
+        {
+            _fresnelShockwave.Play(transform.position);
         }
 
         // Impatto nel vuoto cosmico: Sub-Thump sordo, Ducking del suono e feedback aptico

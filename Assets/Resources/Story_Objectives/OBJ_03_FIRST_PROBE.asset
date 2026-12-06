@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a4c494ea1f8bfa47880a33c2f826469, type: 3}
+  m_Name: OBJ_03_FIRST_PROBE
+  m_EditorClassIdentifier: Assembly-CSharp::StoryObjectiveSO
+  objectiveId: OBJ_03_FIRST_PROBE
+  orderIndex: 3
+  storyPhase: 1
+  title: Lancia la Prima Sonda
+  description: Apri la Mappa 3D e invia una sonda verso una destinazione del Tier
+    1.
+  objectiveType: 7
+  targetIntValue: 1
+  targetBigDoubleValue: 0
+  targetStringId: 
+  targetSector: {fileID: 0}
+  rewardStoryChapter: {fileID: 0}
+  mapBeaconSectorOverride: {fileID: 11400000, guid: 96359e5392b15e188ecc436bfbbb4d8f, type: 2}
+  rewardType: 0
+  rewardEnergyMinutes: 5
+  rewardMinEnergy: 600
+  rewardIridiumAmount: 0

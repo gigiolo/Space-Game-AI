@@ -735,7 +735,6 @@ public class InterplanetaryTransitManager : MonoBehaviour
         Vector3 planetStartPos = _departurePlanetObj != null ? _departurePlanetObj.transform.position : Vector3.zero;
         Vector3 stationStartPos = station != null ? station.transform.position : planetStartPos;
         Quaternion stationStartRot = station != null ? station.transform.rotation : Quaternion.identity;
-        bool isDetachedDeparture = Vector3.Distance(stationStartPos, planetStartPos) > 0.5f;
 
         Vector3 camStartPos = mainCam != null ? mainCam.transform.position : (stationStartPos - Vector3.forward * 5.5f);
         Quaternion camStartRot = mainCam != null ? mainCam.transform.rotation : Quaternion.identity;
@@ -745,20 +744,12 @@ public class InterplanetaryTransitManager : MonoBehaviour
         if (station != null)
         {
             Vector3 ringNormal = station.transform.up.normalized;
-            if (isDetachedDeparture)
+            Vector3 camToStation = stationStartPos - camStartPos;
+            if (camToStation.sqrMagnitude > 0.001f && Vector3.Dot(ringNormal, camToStation) < 0f)
             {
-                Vector3 awayFromPlanet = (stationStartPos - planetStartPos).normalized;
-                travelAxis = Vector3.Dot(ringNormal, awayFromPlanet) >= 0f ? ringNormal : -ringNormal;
+                ringNormal = -ringNormal;
             }
-            else
-            {
-                Vector3 camToStation = stationStartPos - camStartPos;
-                if (camToStation.sqrMagnitude > 0.001f && Vector3.Dot(ringNormal, camToStation) < 0f)
-                {
-                    ringNormal = -ringNormal;
-                }
-                travelAxis = ringNormal;
-            }
+            travelAxis = ringNormal;
         }
         else
         {
@@ -795,9 +786,7 @@ public class InterplanetaryTransitManager : MonoBehaviour
         float wormholeScale = ComputeWormholePrefabScale(tunnelRadius);
 
         // Distanza perpendicolare di Fase 1 (inquadratura completa del cerchio con il pianeta al centro)
-        float camPerpDist = !isDetachedDeparture
-            ? Mathf.Max(5.8f, stationRadius * 4.0f, departurePlanetRadius * 4.6f)
-            : Mathf.Clamp(stationRadius * 3.5f, 3.2f, Mathf.Max(3.2f, Vector3.Distance(stationStartPos, planetStartPos) - departurePlanetRadius - 0.8f));
+        float camPerpDist = Mathf.Max(5.8f, stationRadius * 4.0f, departurePlanetRadius * 4.6f);
 
         Vector3 camPerpPos = stationStartPos - (travelAxis * camPerpDist);
         Quaternion camPerpRot = Quaternion.LookRotation(travelAxis, upAxis);
@@ -839,12 +828,8 @@ public class InterplanetaryTransitManager : MonoBehaviour
             ? arrivalVisualData.radius * (arrivalVisualData.hasAtmosphere ? Mathf.Max(1f, arrivalVisualData.atmosphereHeight) : 1f)
             : departurePlanetRadius;
 
-        bool isDetachedArrival = arrivalVisualData != null && arrivalVisualData.stationMode == OrbitalStationMode.DetachedSatellite;
-        float finalOrbitDistPreview = GetFinalOrbitCameraDistance(stationRadius, arrivalPlanetRadiusPreview, isDetachedArrival);
-        float arrivalDetachedOffset = isDetachedArrival
-            ? OrbitalStructure.GetEffectiveDetachedOrbitDistance(arrivalVisualData)
-            : 0f;
-        float finalCameraDistToPlanet = arrivalDetachedOffset + finalOrbitDistPreview;
+        float finalOrbitDistPreview = GetFinalOrbitCameraDistance(stationRadius, arrivalPlanetRadiusPreview);
+        float finalCameraDistToPlanet = finalOrbitDistPreview;
         float phase4TravelDist = Mathf.Max(5.5f, arrivalPlanetRadiusPreview * 3.0f);
         float phase4CameraStartDist = finalCameraDistToPlanet + phase4TravelDist;
 
@@ -1215,7 +1200,7 @@ public class InterplanetaryTransitManager : MonoBehaviour
         // =========================================================================
         // FASE 4: APERTURA NELLO SPAZIO PIATTO B & ANCORAGGIO AL NUOVO PIANETA 3D
         // =========================================================================
-        GetArrivalDockPose(station, travelAxis, upAxis, planetStartPos, isDetachedDeparture,
+        GetArrivalDockPose(station, planetStartPos,
             out Vector3 dockTargetPos, out Quaternion dockTargetRot, out float arrivalPlanetRadius);
 
         // Attiva il vero Pianeta 3D di destinazione esattamente sovrapposto a CubemapB (zero stacchi)
@@ -1226,9 +1211,7 @@ public class InterplanetaryTransitManager : MonoBehaviour
         }
 
         Vector3 stationPhase4Start = stationPhase3End;
-        bool arrivedDetached = PlanetManager.Instance != null &&
-            PlanetManager.Instance.GetCurrentPlanetData()?.visualData?.stationMode == OrbitalStationMode.DetachedSatellite;
-        float finalOrbitDist = GetFinalOrbitCameraDistance(stationRadius, arrivalPlanetRadius, arrivedDetached);
+        float finalOrbitDist = GetFinalOrbitCameraDistance(stationRadius, arrivalPlanetRadius);
         Vector3 camPhase4End = dockTargetPos - (travelAxis * finalOrbitDist);
         float camStartAxial = Vector3.Dot(camPhase3End - dockTargetPos, travelAxis);
         float camEndAxial = -finalOrbitDist;
@@ -1428,10 +1411,7 @@ public class InterplanetaryTransitManager : MonoBehaviour
 
     private void GetArrivalDockPose(
         OrbitalStructure station,
-        Vector3 travelAxis,
-        Vector3 upAxis,
         Vector3 planetPos,
-        bool wasDetachedDeparture,
         out Vector3 dockTargetPos,
         out Quaternion dockTargetRot,
         out float arrivalPlanetRadius)
@@ -1443,43 +1423,15 @@ public class InterplanetaryTransitManager : MonoBehaviour
             ? visualData.radius * (visualData.hasAtmosphere ? Mathf.Max(1f, visualData.atmosphereHeight) : 1f)
             : MeasurePlanetRadius(_departurePlanetObj);
 
-        if (visualData != null && visualData.stationMode == OrbitalStationMode.DetachedSatellite)
-        {
-            float detachedDist = OrbitalStructure.GetEffectiveDetachedOrbitDistance(visualData);
-            dockTargetPos = planetPos - (travelAxis * detachedDist);
-
-            Vector3 orbAxis = visualData.detachedOrbitAxis.sqrMagnitude > 0.001f
-                ? visualData.detachedOrbitAxis.normalized
-                : Vector3.up;
-            Vector3 tangent = Vector3.Cross(orbAxis, travelAxis).normalized;
-            if (tangent.sqrMagnitude < 0.001f)
-            {
-                tangent = Vector3.Cross(upAxis, travelAxis).normalized;
-            }
-            dockTargetRot = Quaternion.LookRotation(tangent, travelAxis);
-        }
-        else
-        {
-            dockTargetPos = planetPos;
-            dockTargetRot = (wasDetachedDeparture && station != null)
-                ? station.GetCanonicalWorldRotation()
-                : (station != null ? station.transform.rotation : Quaternion.identity);
-        }
+        dockTargetPos = planetPos;
+        dockTargetRot = station != null ? station.transform.rotation : Quaternion.identity;
     }
 
-    private float GetFinalOrbitCameraDistance(float stationRadius, float planetRadius, bool isDetachedSatellite = false)
+    private float GetFinalOrbitCameraDistance(float stationRadius, float planetRadius)
     {
         float preferred = PlanetOrbitCamera.Instance != null ? PlanetOrbitCamera.Instance.distance : 5.0f;
         float minBound = PlanetOrbitCamera.Instance != null ? PlanetOrbitCamera.Instance.minDistance : 3.5f;
         float maxBound = PlanetOrbitCamera.Instance != null ? PlanetOrbitCamera.Instance.maxDistance : 7.5f;
-
-        if (isDetachedSatellite)
-        {
-            // In StationView su giganti gassosi, la camera orbita la stazione (min 3.0, max 7.5) e non il pianeta:
-            // manteniamo la distanza dentro i limiti di StationView così EndExternalCinematic non esegue alcuno snap.
-            float detachedTarget = Mathf.Max(preferred, stationRadius * 3.0f);
-            return Mathf.Clamp(detachedTarget, 3.0f, 7.5f);
-        }
 
         if (planetRadius > 1.25f)
         {
@@ -1990,11 +1942,8 @@ public class InterplanetaryTransitManager : MonoBehaviour
 
         SyncBuiltStationVisuals();
 
-        PlanetData currentPlanet = PlanetManager.Instance != null ? PlanetManager.Instance.GetCurrentPlanetData() : null;
-        bool isDetached = currentPlanet != null && currentPlanet.visualData != null && currentPlanet.visualData.stationMode == OrbitalStationMode.DetachedSatellite;
-
         OrbitalStructure station = FindFirstObjectByType<OrbitalStructure>();
-        if (station != null && !isDetached)
+        if (station != null)
         {
             station.ResetToCanonicalOrbitalPose();
         }
@@ -2009,7 +1958,7 @@ public class InterplanetaryTransitManager : MonoBehaviour
             SpaceTransitBackgroundController.Instance.SetTransitMode(false, 0f);
         }
 
-        if (PlanetOrbitCamera.Instance != null && !isDetached)
+        if (PlanetOrbitCamera.Instance != null)
         {
             PlanetOrbitCamera.Instance.RestoreDefaultPlanetTarget();
         }

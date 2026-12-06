@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 47_res_t12_click
   title: Intervento del Creatore
-  description: Il tuo tocco plasma l'energia (+10.0x per liv).
+  description: Potenzia il moltiplicatore dell'Energy Button (+0.15x per livello).
   icon: {fileID: 21300000, guid: 19bb4ecfb3b83c13169e92d87150abbc, type: 3}
   costType: 0
   tier: 12
   type: 0
   target: 1
-  bonusValue: 10
+  bonusValue: 0.15
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 1
-    exponent: 52
-  costFactor: 3
+    mantissa: 6.16
+    exponent: 29
+  costFactor: 1.85
   maxLevel: 10
   manualCosts: []

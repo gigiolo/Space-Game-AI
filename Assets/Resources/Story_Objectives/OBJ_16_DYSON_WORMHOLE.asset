@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a4c494ea1f8bfa47880a33c2f826469, type: 3}
+  m_Name: OBJ_16_DYSON_WORMHOLE
+  m_EditorClassIdentifier: Assembly-CSharp::StoryObjectiveSO
+  objectiveId: OBJ_16_DYSON_WORMHOLE
+  orderIndex: 16
+  storyPhase: 4
+  title: Attiva la Sfera di Dyson
+  description: Colonizza al 100% Helios Prime per aprire il Wormhole spaziotemporale.
+  objectiveType: 11
+  targetIntValue: 1
+  targetBigDoubleValue: 0
+  targetStringId: 
+  targetSector: {fileID: 0}
+  rewardStoryChapter: {fileID: 0}
+  mapBeaconSectorOverride: {fileID: 11400000, guid: 5df61287ebaf58eea89bc428f60839ca, type: 2}
+  rewardType: 1
+  rewardEnergyMinutes: 0
+  rewardMinEnergy: 0
+  rewardIridiumAmount: 120

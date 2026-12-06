@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 02_res_t1_cap
   title: Protocolli di Espansione
-  description: Numero di Emitter +2
+  description: Aumenta il limite massimo di Emitter di +2 per livello.
   icon: {fileID: 21300000, guid: 3e7509d180a49fcfd76a082db5c49b7b, type: 3}
   costType: 0
   tier: 1
@@ -24,8 +24,8 @@ MonoBehaviour:
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 5
+    mantissa: 4
     exponent: -1
-  costFactor: 1.4
+  costFactor: 1.29
   maxLevel: 30
   manualCosts: []

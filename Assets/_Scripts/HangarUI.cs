@@ -162,7 +162,7 @@ public class HangarUI : MonoBehaviour
     /// </summary>
     public void OpenMenu(bool forceRadarTab = false)
     {
-        if (forceRadarTab)
+        if (forceRadarTab || dedicatedDronesOnly)
         {
             OpenHoloMap();
             return;
@@ -229,6 +229,19 @@ public class HangarUI : MonoBehaviour
 
     public void ToggleMenu()
     {
+        if (dedicatedDronesOnly)
+        {
+            if (PlanetOrbitCamera.Instance != null)
+            {
+                PlanetOrbitCamera.Instance.ToggleHoloMap();
+            }
+            else
+            {
+                OpenHoloMap();
+            }
+            return;
+        }
+
         if (menuPanel == null) return;
         
         _openedViaButton = true;
@@ -251,6 +264,19 @@ public class HangarUI : MonoBehaviour
     /// </summary>
     public void OpenDronesTab()
     {
+        if (dedicatedDronesOnly)
+        {
+            if (DroneManager.Instance != null)
+            {
+                DroneManager.Instance.OpenDroneStatusPanel();
+            }
+            else
+            {
+                OpenHoloMap();
+            }
+            return;
+        }
+
         if (menuPanel == null) return;
 
         _openedViaButton = true;

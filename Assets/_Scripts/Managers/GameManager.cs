@@ -89,6 +89,26 @@ public class GameManager : MonoBehaviour
     // --- VALUTA IRIDIO (PERSISTENTE) ---
     public BigDouble PureIridium { get; private set; } = 0;
     
+    public const float BASELINE_MAIN_LOOP_HOURS = 6.0f;
+
+    [Header("=== MASTER LOOP PACING (SINGLE CLOCK) ===")]
+    [Tooltip("Durata attiva equivalente attesa per l'intera campagna lineare P1 -> P6 (default 6.0 ore). Riduce o dilata uniformemente produzione, crescita emettitori, voli sonde e iridio passivo mantenendo invariati costi, bottleneck e traguardi.")]
+    [Range(0.25f, 48.0f)]
+    public float mainLoopTimeExpectedHours = BASELINE_MAIN_LOOP_HOURS;
+
+    /// <summary> Fattore di velocità temporale rispetto alla baseline di 6.0 ore (es. 3h -> 2.0x velocità; 12h -> 0.5x). </summary>
+    public float MainLoopTempoScale => BASELINE_MAIN_LOOP_HOURS / Mathf.Max(0.25f, mainLoopTimeExpectedHours);
+
+    /// <summary> Fattore di scala delle durate rispetto alla baseline di 6.0 ore (es. 3h -> 0.5x durata; 12h -> 2.0x). </summary>
+    public float MainLoopDurationScale => Mathf.Max(0.25f, mainLoopTimeExpectedHours) / BASELINE_MAIN_LOOP_HOURS;
+
+    /// <summary> Moltiplicatore effettivo complessivo applicato alla durata di volo delle sonde (combina parametro unico e scalar fine). </summary>
+    public float GetEffectiveProbeDurationMultiplier()
+    {
+        float baseGlobal = globalProbeDurationMultiplier > 0f ? globalProbeDurationMultiplier : 1.0f;
+        return baseGlobal * MainLoopDurationScale;
+    }
+
     [Header("=== MASTER BALANCING & LIVE TUNING (Inspector Global Scalars) ===")]
     [Tooltip("Moltiplicatore globale a tutti i costi delle ricerche. (1.0 = standard, 0.5 = costi dimezzati).")]
     [Range(0.001f, 10f)]
@@ -122,10 +142,11 @@ public class GameManager : MonoBehaviour
     public BigDouble baseEmissionPerUnit = 0.01; 
     public BigDouble BaseEmissionPerUnit => baseEmissionPerUnit;
 
-    public BigDouble initialLogisticsCap = 10; 
+    public BigDouble initialLogisticsCap = 4; 
     public double baseMaxOfflineSeconds = 7200;
 
-    public BigDouble LogisticsCap { get; private set; }
+    private BigDouble _baseLogisticsCap = 4;
+    public BigDouble LogisticsCap => _baseLogisticsCap * MainLoopTempoScale;
     public double MaxOfflineSeconds { get; private set; }
     public int EmitterCap { get; private set; } = 1; 
 
@@ -137,9 +158,10 @@ public class GameManager : MonoBehaviour
     
     public float ClickPowerResearchBonus { get; set; } = 0.0f; 
 
-    public double BaseAutoGrowthSpeed = 0.3; 
+    public double BaseAutoGrowthSpeed = 0.5; 
     public double EmitterSpeedResearchBonus { get; set; } = 0; 
     public float CoolingResearchBonus { get; set; } = 0f;
+    public float StationCoolingBonus { get; set; } = 0f;
 
     [Header("--- TERMODINAMICA DELLA RETE ENERGETICA (0.0 .. 1.0) ---")]
     [Range(0f, 1f)]
@@ -180,7 +202,7 @@ public class GameManager : MonoBehaviour
         get 
         {
             double theoryGrowthBonus = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.EmitterGrowthSpeed) : 0;
-            return (BaseAutoGrowthSpeed + EmitterSpeedResearchBonus) * (1.0 + theoryGrowthBonus);
+            return (BaseAutoGrowthSpeed + EmitterSpeedResearchBonus) * (1.0 + theoryGrowthBonus) * MainLoopTempoScale;
         }
     }
     
@@ -240,6 +262,7 @@ public class GameManager : MonoBehaviour
     private float _totalRecoveryTime = 1f;
     private List<ResearchSaveData> _cachedSavedResearches = new List<ResearchSaveData>();
     private List<ResearchSaveData> _cachedSavedSpaceships = new List<ResearchSaveData>();
+    private SaveData _cachedSavedStationSnapshot = null;
     private string _lastProcessedOfflineTimeBinary = "";
 
     public string StoredLaunchSitePosition { get; set; } = "";
@@ -271,7 +294,7 @@ public class GameManager : MonoBehaviour
             int frame = Time.frameCount;
             if (_cachedRawPassiveFrame == frame)
             {
-                return _cachedFrameRawPassive;
+                return _cachedFrameRawPassive * MainLoopTempoScale;
             }
 
             BigDouble baseProd = EmitterCount * BaseEmissionPerUnit;
@@ -282,7 +305,7 @@ public class GameManager : MonoBehaviour
             BigDouble finalMultiplier = ResearchMultiplier * EarningsBonus * planetMultiplier * (1.0 + theoryIncomeBonus) * stationLabBonus * energyScalar;
             _cachedFrameRawPassive = baseProd * finalMultiplier;
             _cachedRawPassiveFrame = frame;
-            return _cachedFrameRawPassive;
+            return _cachedFrameRawPassive * MainLoopTempoScale;
         }
     }
 
@@ -316,13 +339,16 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Produzione stabile nominale (senza penalità termica) usata per il calcolo dell'Energy Production Value.
+    /// Produzione stabile nominale strutturale (indipendente da penalità termica e MainLoopTempoScale),
+    /// usata per il calcolo invariante dell'Energy Production Value.
     /// </summary>
     public BigDouble NominalStableIncomePerSec
     {
         get
         {
-            return BigDouble.Min(RawPassiveProduction, LogisticsCap);
+            float scale = MainLoopTempoScale;
+            BigDouble throughput = BigDouble.Min(RawPassiveProduction, LogisticsCap);
+            return scale > 0f ? (throughput / scale) : throughput;
         }
     }
 
@@ -698,7 +724,7 @@ public class GameManager : MonoBehaviour
 
         // 2. Calcolo Dissipazione Termica (Q_out)
         double theoryCoolingBonus = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.CoolingDissipationBonus) : 0;
-        float qOut = (baseNaturalDissipation + CoolingResearchBonus) * (float)(1.0 + theoryCoolingBonus);
+        float qOut = (baseNaturalDissipation + CoolingResearchBonus + StationCoolingBonus) * (float)(1.0 + theoryCoolingBonus);
 
         // Bilancio termico netto per le frecce di tendenza UI
         NetThermalRate = qIn - qOut;
@@ -784,15 +810,14 @@ public class GameManager : MonoBehaviour
         BigDouble baseLogistics = initialLogisticsCap + (LogisticsLevel * 5) + LogisticsResearchBonus;
         
         double theoryLogisticsBonus = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.LogisticsCap) : 0;
-        LogisticsCap = baseLogistics * LogisticsMultiplier * planetMultiplier * (1.0 + theoryLogisticsBonus);
+        _baseLogisticsCap = baseLogistics * LogisticsMultiplier * planetMultiplier * (1.0 + theoryLogisticsBonus);
 
         double researchSeconds = StorageResearchBonus.ToDouble() * 1800;
         double condenserBonus = StationBonuses.Instance != null ? StationBonuses.Instance.GetCondenserOfflineMultiplier() : 1.0;
         MaxOfflineSeconds = (baseMaxOfflineSeconds + researchSeconds) * (1.0 + theoryStorageBonus) * condenserBonus; 
         
-        int researchEmitterCap = 1 + EmitterCapResearchBonus;
-        int planetCap = GetCurrentPlanetMaxCapacity();
-        EmitterCap = (planetCap > 0) ? Mathf.Min(researchEmitterCap, planetCap) : researchEmitterCap;
+        // Opzione A: EmitterCap determinato esclusivamente dalle ricerche EmitterMaxCap
+        EmitterCap = 1 + EmitterCapResearchBonus;
         if (_isGameFullyLoaded && EmitterCount > EmitterCap) EmitterCount = EmitterCap;
     }
 
@@ -1156,16 +1181,28 @@ public class GameManager : MonoBehaviour
         }
 
         // --- ORBITAL STATION MANAGER ---
-        if (OrbitalStationManager.Instance != null)
+        OrbitalStationManager stationSave = OrbitalStationManager.ActiveInstance;
+        if (stationSave == null && !_isApplicationQuitting)
+        {
+            stationSave = FindFirstObjectByType<OrbitalStationManager>();
+        }
+
+        if (stationSave != null)
         {
             try
             {
-                OrbitalStationManager.Instance.SaveData(data);
+                stationSave.SaveData(data);
+                CacheStationSnapshot(data);
             }
             catch (System.Exception e)
             {
                 Debug.LogWarning($"[GameManager.SaveGame] Errore salvataggio OrbitalStationManager: {e.Message}");
             }
+        }
+        else if (_cachedSavedStationSnapshot != null)
+        {
+            // Safeguard: se OrbitalStationManager è stato distrutto prima di SaveGame (es. uscita PlayMode/cambio scena), preserva lo stato stazione
+            ApplyCachedStationSnapshot(data);
         }
 
         SaveManager.Save(data);
@@ -1362,6 +1399,7 @@ public class GameManager : MonoBehaviour
         }
 
         // --- ORBITAL STATION MANAGER ---
+        CacheStationSnapshot(data);
         if (OrbitalStationManager.Instance != null)
         {
             try
@@ -1477,7 +1515,7 @@ public class GameManager : MonoBehaviour
 
             float qIn = (float)(overloadRatio * bottleneckHeatCoefficient);
             double theoryCoolingBonus = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.CoolingDissipationBonus) : 0;
-            float qOut = (baseNaturalDissipation + CoolingResearchBonus) * (float)(1.0 + theoryCoolingBonus);
+            float qOut = (baseNaturalDissipation + CoolingResearchBonus + StationCoolingBonus) * (float)(1.0 + theoryCoolingBonus);
 
             if (qIn > qOut)
             {
@@ -1511,7 +1549,8 @@ public class GameManager : MonoBehaviour
             // --- OFFLINE IRIDIUM PROGRESS DAI SETTORI COLONIZZATI ---
             if (DroneManager.Instance != null && DroneManager.Instance.sectorDatabase != null)
             {
-                int offlineIridium = DroneManager.Instance.ProcessOfflineColonies(actualSeconds);
+                double pacedOfflineSeconds = actualSeconds * MainLoopTempoScale;
+                int offlineIridium = DroneManager.Instance.ProcessOfflineColonies(pacedOfflineSeconds);
                 if (offlineIridium > 0)
                 {
                     LastOfflineIridiumGained = offlineIridium;
@@ -1776,7 +1815,17 @@ public class GameManager : MonoBehaviour
         }
 
         if (planetVisuals != null) planetVisuals.ResetVisuals();
-        
+
+        _cachedSavedStationSnapshot = null;
+        if (OrbitalStationManager.ActiveInstance != null)
+        {
+            OrbitalStationManager.ActiveInstance.ResetAllForHardReset();
+        }
+        if (StationBonuses.Instance != null)
+        {
+            StationBonuses.Instance.SetModuleLevels(1, 1, 1, 0, 0);
+        }
+        StationCoolingBonus = 0f;
         InitializeGameState();
         
         if (PlanetManager.Instance != null && PlanetManager.Instance.planets.Count > 0)
@@ -1924,4 +1973,88 @@ public class GameManager : MonoBehaviour
     public void CloseStatisticsPanel() => StatisticsUI.CloseStats();
     public void ToggleStatisticsPanel() => StatisticsUI.ToggleStats();
     #endregion
+
+    private void CacheStationSnapshot(SaveData src)
+    {
+        if (src == null) return;
+        var snap = new SaveData
+        {
+            orbitalStationVisualStage = src.orbitalStationVisualStage,
+            stationLogisticsBayLevel = src.stationLogisticsBayLevel,
+            stationCommunicationLevel = src.stationCommunicationLevel,
+            stationOrbitalLabLevel = src.stationOrbitalLabLevel,
+            stationVaultLevel = src.stationVaultLevel,
+            stationSolarLevel = src.stationSolarLevel,
+            stationCondenserLevel = src.stationCondenserLevel,
+            purchasedStationPieces = src.purchasedStationPieces != null
+                ? new List<string>(src.purchasedStationPieces)
+                : new List<string>(),
+            activeStationConstructions = new List<StationConstructionSaveData>()
+        };
+
+        if (src.activeStationConstructions != null)
+        {
+            for (int i = 0; i < src.activeStationConstructions.Count; i++)
+            {
+                var c = src.activeStationConstructions[i];
+                if (c == null) continue;
+                snap.activeStationConstructions.Add(new StationConstructionSaveData
+                {
+                    pieceId = c.pieceId,
+                    targetLevel = c.targetLevel,
+                    startTimestampUTC = c.startTimestampUTC,
+                    durationSeconds = c.durationSeconds
+                });
+            }
+        }
+
+        _cachedSavedStationSnapshot = snap;
+    }
+
+    private void ApplyCachedStationSnapshot(SaveData dst)
+    {
+        if (dst == null || _cachedSavedStationSnapshot == null) return;
+        dst.orbitalStationVisualStage = _cachedSavedStationSnapshot.orbitalStationVisualStage;
+        dst.stationLogisticsBayLevel = _cachedSavedStationSnapshot.stationLogisticsBayLevel;
+        dst.stationCommunicationLevel = _cachedSavedStationSnapshot.stationCommunicationLevel;
+        dst.stationOrbitalLabLevel = _cachedSavedStationSnapshot.stationOrbitalLabLevel;
+        dst.stationVaultLevel = _cachedSavedStationSnapshot.stationVaultLevel;
+        dst.stationSolarLevel = _cachedSavedStationSnapshot.stationSolarLevel;
+        dst.stationCondenserLevel = _cachedSavedStationSnapshot.stationCondenserLevel;
+
+        if (dst.purchasedStationPieces == null) dst.purchasedStationPieces = new List<string>();
+        else dst.purchasedStationPieces.Clear();
+        if (_cachedSavedStationSnapshot.purchasedStationPieces != null)
+        {
+            dst.purchasedStationPieces.AddRange(_cachedSavedStationSnapshot.purchasedStationPieces);
+        }
+
+        if (dst.activeStationConstructions == null) dst.activeStationConstructions = new List<StationConstructionSaveData>();
+        else dst.activeStationConstructions.Clear();
+        if (_cachedSavedStationSnapshot.activeStationConstructions != null)
+        {
+            for (int i = 0; i < _cachedSavedStationSnapshot.activeStationConstructions.Count; i++)
+            {
+                var c = _cachedSavedStationSnapshot.activeStationConstructions[i];
+                if (c == null) continue;
+                dst.activeStationConstructions.Add(new StationConstructionSaveData
+                {
+                    pieceId = c.pieceId,
+                    targetLevel = c.targetLevel,
+                    startTimestampUTC = c.startTimestampUTC,
+                    durationSeconds = c.durationSeconds
+                });
+            }
+        }
+    }
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        if (Application.isPlaying && Instance == this)
+        {
+            OnEconomyUpdated?.Invoke();
+        }
+    }
+#endif
 }

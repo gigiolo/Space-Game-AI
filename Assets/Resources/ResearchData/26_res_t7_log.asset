@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 26_res_t7_log
   title: Ponti di Einstein-Rosen
-  description: "Aumenta la capacit\xE0 logistica (+1500% per livello)."
+  description: "Aumenta la capacit\xE0 logistica del +1200% per livello."
   icon: {fileID: 21300000, guid: b88e68656712a0a51f2bde7258fca9a9, type: 3}
   costType: 0
   tier: 7
   type: 1
   target: 3
-  bonusValue: 15
+  bonusValue: 12
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 4
-    exponent: 17
-  costFactor: 1.65
-  maxLevel: 50
+    mantissa: 4.4
+    exponent: 13
+  costFactor: 1.175
+  maxLevel: 36
   manualCosts: []

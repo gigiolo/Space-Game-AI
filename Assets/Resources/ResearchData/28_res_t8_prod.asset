@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 28_res_t8_prod
   title: Estrai-Buchi Neri
-  description: Aumenta la produzione globale (+2500% per livello).
+  description: Aumenta la produzione globale del +400% per livello.
   icon: {fileID: 21300000, guid: fe5f7a82f3c231c3cab65a226a3b7b87, type: 3}
   costType: 0
   tier: 8
   type: 1
   target: 0
-  bonusValue: 25
+  bonusValue: 4
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 1
-    exponent: 23
-  costFactor: 1.75
-  maxLevel: 50
+    mantissa: 5.04
+    exponent: 16
+  costFactor: 1.195
+  maxLevel: 38
   manualCosts: []

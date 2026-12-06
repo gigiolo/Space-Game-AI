@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 29_res_t8_cap
   title: Colonizzazione di Ammassi
-  description: Aumenta il limite di Emitter (+100 per livello).
+  description: Aumenta il limite di Emitter di +100 per livello.
   icon: {fileID: 21300000, guid: 58633dd91eb0a79b0f506b97e2aaed8c, type: 3}
   costType: 0
   tier: 8
@@ -24,8 +24,8 @@ MonoBehaviour:
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 3
-    exponent: 23
-  costFactor: 2.3
-  maxLevel: 13
+    mantissa: 7.56
+    exponent: 16
+  costFactor: 1.9
+  maxLevel: 11
   manualCosts: []

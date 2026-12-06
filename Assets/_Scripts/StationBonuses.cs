@@ -65,13 +65,6 @@ public class StationBonuses : MonoBehaviour
     [Range(0.05f, 1f)]
     [SerializeField] private float minDurationMultiplier = 0.20f;
 
-    [Header("--- PARAMETRI BONUS: MODULO COMUNICAZIONE ---")]
-    [Tooltip("Slot sonda base disponibili a livello 1.")]
-    [SerializeField] private int baseProbeSlots = 1;
-
-    [Tooltip("Slot sonda aggiuntivi per ciascun livello dopo il primo.")]
-    [SerializeField] private int additionalSlotsPerLevel = 1;
-
     [Header("--- PARAMETRI BONUS: LABORATORIO ORBITALE ---")]
     [Tooltip("Moltiplicatore di produzione energia aggiuntivo per ciascun livello dopo il primo (es. 0.25 = +25% per livello).")]
     [SerializeField] private double energyMultiplierBonusPerLevel = 0.25;
@@ -241,6 +234,10 @@ public class StationBonuses : MonoBehaviour
             if (HangarUI.Instance != null)
             {
                 HangarUI.Instance.RefreshDronesTab();
+            }
+            if (HolographicMap3DController.Instance != null)
+            {
+                HolographicMap3DController.Instance.RefreshProbeDockImmediate();
             }
         }
 

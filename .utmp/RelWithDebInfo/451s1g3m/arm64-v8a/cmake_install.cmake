@@ -45,6 +45,7 @@ endif()
 if(NOT CMAKE_INSTALL_LOCAL_ONLY)
   # Include the install script for each subdirectory.
   include("C:/Users/giova/Space_game/.utmp/RelWithDebInfo/451s1g3m/arm64-v8a/GameActivity/cmake_install.cmake")
+  include("C:/Users/giova/Space_game/.utmp/RelWithDebInfo/451s1g3m/arm64-v8a/FramePacing/cmake_install.cmake")
 
 endif()
 

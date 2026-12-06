@@ -3,3 +3,6 @@ C:/Users/giova/Space_game/.utmp/RelWithDebInfo/451s1g3m/arm64-v8a/CMakeFiles/reb
 C:/Users/giova/Space_game/.utmp/RelWithDebInfo/451s1g3m/arm64-v8a/GameActivity/CMakeFiles/game.dir
 C:/Users/giova/Space_game/.utmp/RelWithDebInfo/451s1g3m/arm64-v8a/GameActivity/CMakeFiles/edit_cache.dir
 C:/Users/giova/Space_game/.utmp/RelWithDebInfo/451s1g3m/arm64-v8a/GameActivity/CMakeFiles/rebuild_cache.dir
+C:/Users/giova/Space_game/.utmp/RelWithDebInfo/451s1g3m/arm64-v8a/FramePacing/CMakeFiles/swappywrapper.dir
+C:/Users/giova/Space_game/.utmp/RelWithDebInfo/451s1g3m/arm64-v8a/FramePacing/CMakeFiles/edit_cache.dir
+C:/Users/giova/Space_game/.utmp/RelWithDebInfo/451s1g3m/arm64-v8a/FramePacing/CMakeFiles/rebuild_cache.dir

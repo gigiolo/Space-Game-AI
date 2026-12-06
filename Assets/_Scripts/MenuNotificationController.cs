@@ -151,14 +151,18 @@ public class MenuNotificationController : MonoBehaviour
         planetButtonEffect.SetActive(isReadyForWormhole);
     }
 
-    // --- NUOVO: LOGICA HANGAR ---
+    // --- LOGICA MAPPA 3D / SONDE ---
     private void CheckHangarAvailability()
     {
         // Se manca il riferimento o il manager, usciamo
         if (hangarButtonEffect == null || DroneManager.Instance == null) return;
 
-        // Se il pannello dell'hangar è già aperto, spegni l'effetto
-        if (HangarUI.Instance != null && HangarUI.Instance.IsMenuOpen)
+        // Se la Mappa 3D (o l'eventuale pannello legacy) è già aperta, spegni l'effetto
+        bool isMapOpen = (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen)
+                      || (PlanetOrbitCamera.Instance != null && PlanetOrbitCamera.Instance.IsInHoloMapMode)
+                      || (HangarUI.Instance != null && HangarUI.Instance.IsMenuOpen);
+
+        if (isMapOpen)
         {
             hangarButtonEffect.SetActive(false);
             return;
@@ -169,7 +173,7 @@ public class MenuNotificationController : MonoBehaviour
         // Controlliamo se c'è almeno un drone con la missione completata (pronto per essere letto)
         foreach (var drone in DroneManager.Instance.activeDrones)
         {
-            if (drone.isCompleted)
+            if (drone != null && drone.isCompleted)
             {
                 hasCompletedDrones = true;
                 break;

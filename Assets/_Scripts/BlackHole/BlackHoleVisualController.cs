@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// Controller visivo principale per il Buco Nero fotorealistico (Gargantua - stile Interstellar).
@@ -127,11 +129,74 @@ public class BlackHoleVisualController : MonoBehaviour
     private static readonly int PropEdgeFeather = Shader.PropertyToID("_EdgeFeather");
 
     private MaterialPropertyBlock _propBlock;
+    private bool _countedActive = false;
+
+    private static int _activeBlackHoleCount = 0;
+    private static bool _hasSavedPipelineFlags = false;
+    private static bool _savedDepthTex = false;
+    private static bool _savedOpaqueTex = false;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticTracking()
+    {
+        _activeBlackHoleCount = 0;
+        _hasSavedPipelineFlags = false;
+        _savedDepthTex = false;
+        _savedOpaqueTex = false;
+    }
 
     public RenderPreset CurrentPreset => preset;
 
+    private void OnEnable()
+    {
+        if (Application.isPlaying && !_countedActive)
+        {
+            _countedActive = true;
+            _activeBlackHoleCount++;
+            UpdatePipelineSceneTexturesForActiveBlackHoles();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (Application.isPlaying && _countedActive)
+        {
+            _countedActive = false;
+            _activeBlackHoleCount = Mathf.Max(0, _activeBlackHoleCount - 1);
+            UpdatePipelineSceneTexturesForActiveBlackHoles();
+        }
+    }
+
+    private static void UpdatePipelineSceneTexturesForActiveBlackHoles()
+    {
+        var urpAsset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+        if (urpAsset == null) return;
+
+        if (_activeBlackHoleCount > 0)
+        {
+            if (!_hasSavedPipelineFlags)
+            {
+                _savedDepthTex = urpAsset.supportsCameraDepthTexture;
+                _savedOpaqueTex = urpAsset.supportsCameraOpaqueTexture;
+                _hasSavedPipelineFlags = true;
+            }
+            urpAsset.supportsCameraDepthTexture = true;
+            urpAsset.supportsCameraOpaqueTexture = true;
+        }
+        else if (_hasSavedPipelineFlags)
+        {
+            urpAsset.supportsCameraDepthTexture = _savedDepthTex;
+            urpAsset.supportsCameraOpaqueTexture = _savedOpaqueTex;
+            _hasSavedPipelineFlags = false;
+        }
+    }
+
     private void Awake()
     {
+        if (Application.isPlaying && Application.isMobilePlatform && preset == RenderPreset.Cinematic_Ultra)
+        {
+            preset = RenderPreset.Balanced_Mobile;
+        }
         EnsureComponentReferences();
         if (autoEnsureMeshes) EnsureProceduralMeshes();
         ApplyPreset(preset);
@@ -140,6 +205,10 @@ public class BlackHoleVisualController : MonoBehaviour
 
     private void Start()
     {
+        if (Application.isPlaying && Application.isMobilePlatform && preset == RenderPreset.Cinematic_Ultra)
+        {
+            preset = RenderPreset.Balanced_Mobile;
+        }
         EnsureComponentReferences();
         if (autoEnsureMeshes) EnsureProceduralMeshes();
         ApplyPreset(preset);

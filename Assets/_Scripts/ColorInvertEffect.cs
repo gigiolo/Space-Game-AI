@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using System.Collections;
+using System.Collections.Generic;
 
 public class ColorInvertEffect : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
 {
@@ -19,6 +20,7 @@ public class ColorInvertEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
     private AttentionPulseEffect _pulseEffect; 
     private bool _isPressed = false; 
     private bool _isInitialized = false;
+    private readonly HashSet<int> _activePointerIds = new HashSet<int>();
 
     private void Awake()
     {
@@ -95,6 +97,8 @@ public class ColorInvertEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
     public void OnPointerDown(PointerEventData eventData)
     {
         EnsureInitialized();
+        if (eventData != null) _activePointerIds.Add(eventData.pointerId);
+        if (_isPressed) return;
         _isPressed = true;
         
         // 1. Diciamo all'animazione di pulsazione di bloccarsi e resettare i colori
@@ -108,12 +112,14 @@ public class ColorInvertEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        if (_isPressed) RestoreColors();
+        if (eventData != null) _activePointerIds.Remove(eventData.pointerId);
+        if (_isPressed && _activePointerIds.Count == 0) RestoreColors();
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        if (_isPressed) RestoreColors();
+        if (eventData != null) _activePointerIds.Remove(eventData.pointerId);
+        if (_isPressed && _activePointerIds.Count == 0) RestoreColors();
     }
 
     private void RestoreColors()

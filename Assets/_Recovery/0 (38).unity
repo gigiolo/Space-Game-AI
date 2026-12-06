@@ -30278,8 +30278,8 @@ MonoBehaviour:
   enginesHeaderSubtitle: 
   activeJobs: []
   useUnifiedConstructionTimes: 1
-  introLevel1ConstructionSeconds: 25
-  standardConstructionSeconds: 180
+  introLevel1ConstructionSeconds: 10
+  standardConstructionSeconds: 10
 --- !u!114 &384621810
 MonoBehaviour:
   m_ObjectHideFlags: 0

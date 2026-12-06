@@ -68,6 +68,19 @@ public class CargoShipFlight : MonoBehaviour
     [Tooltip("Attesa dopo l'ultimo frammento prima di accendere i motori di ripartenza (in secondi)")]
     public float postDischargeDelay = 1.0f;
 
+    [Header("3b. Formazione Multi-Cargo (Fino a 3 Navi)")]
+    [Tooltip("Distanza laterale degli slot 1 e 2 rispetto allo slot centrale 0")]
+    [Range(0.05f, 3.0f)]
+    public float formationLateralSpacing = 0.42f;
+
+    [Tooltip("Leggero arretramento in profondità ad arco degli slot laterali 1 e 2")]
+    [Range(0f, 1.5f)]
+    public float formationDepthOffset = 0.12f;
+
+    [Tooltip("Leggero innalzamento verticale degli slot laterali 1 e 2")]
+    [Range(0f, 1.5f)]
+    public float formationHeightOffset = 0.08f;
+
     [Header("4. Traiettoria di Avvicinamento (Lenta & Orbitale)")]
     [Tooltip("Velocità iniziale di ingresso dallo spazio profondo (in unità/secondo)")]
     [Range(0.1f, 10.0f)]
@@ -147,7 +160,10 @@ public class CargoShipFlight : MonoBehaviour
     private Transform _targetTransform;
     private string _colonyName = "Avamposto";
     private int _totalIridium = 10;
+    private int _dockSlotIndex = 0;
+    private Action _onSlotReleasedCallback;
     private Action _onCompletedCallback;
+    private bool _slotReleased = false;
 
     private Vector3 _modelLocalForward = Vector3.forward;
     private Vector3 _originalLocalScale = Vector3.one;
@@ -189,6 +205,10 @@ public class CargoShipFlight : MonoBehaviour
         hoverFloatFrequency = template.hoverFloatFrequency;
         preDischargeDelay = template.preDischargeDelay;
         postDischargeDelay = template.postDischargeDelay;
+
+        formationLateralSpacing = template.formationLateralSpacing;
+        formationDepthOffset = template.formationDepthOffset;
+        formationHeightOffset = template.formationHeightOffset;
 
         approachSpeedStart = template.approachSpeedStart;
         approachSpeedEnd = template.approachSpeedEnd;
@@ -371,17 +391,39 @@ public class CargoShipFlight : MonoBehaviour
         tangent.Normalize();
 
         dockForward = (tangent + normal * 0.12f).normalized;
+
+        // Formazione ad arco/ventaglio per arrivi simultanei (Slot 0 = centro, Slot 1 = sinistra, Slot 2 = destra)
+        if (_dockSlotIndex == 1 || _dockSlotIndex == 2)
+        {
+            Vector3 right = Vector3.Cross(dockNormal, dockForward).normalized;
+            if (right.sqrMagnitude < 0.001f) right = Vector3.right;
+
+            float sideSign = (_dockSlotIndex == 1) ? -1f : 1f;
+            dockPos += (right * (sideSign * formationLateralSpacing))
+                     - (dockForward * formationDepthOffset)
+                     + (dockNormal * formationHeightOffset);
+        }
     }
 
     /// <summary>
-    /// Avvia la missione completa della nave cargo:
-    /// Calcola i vettori di rotta tangenziali al target GameObject del deposito e lancia la routine di volo.
+    /// Avvia la missione completa della nave cargo nello slot 0 (compatibilità).
     /// </summary>
     public void BeginDelivery(string colonyName, int iridiumAmount, Action onCompleted)
     {
+        BeginDelivery(colonyName, iridiumAmount, 0, null, onCompleted);
+    }
+
+    /// <summary>
+    /// Avvia la missione completa della nave cargo su uno slot specifico della formazione (0, 1 o 2).
+    /// </summary>
+    public void BeginDelivery(string colonyName, int iridiumAmount, int slotIndex, Action onSlotReleased, Action onCompleted)
+    {
         _colonyName = !string.IsNullOrEmpty(colonyName) ? colonyName : "Avamposto";
         _totalIridium = Mathf.Max(1, iridiumAmount);
+        _dockSlotIndex = Mathf.Clamp(slotIndex, 0, 2);
+        _onSlotReleasedCallback = onSlotReleased;
         _onCompletedCallback = onCompleted;
+        _slotReleased = false;
         _approachProgress = 0f;
 
         if (multiplyPrefabScale)
@@ -406,9 +448,11 @@ public class CargoShipFlight : MonoBehaviour
 
         DetectMainAxis();
 
-        // Calcolo posizione di spawn iniziale nello spazio profondo
+        // Calcolo posizione di spawn iniziale nello spazio profondo, leggermente aperta a ventaglio per evitare collisioni in ingresso
         GetDynamicDockPose(out Vector3 initialDockPos, out Vector3 initialNormal, out Vector3 initialForward);
-        Vector3 spawnDirection = (-initialForward + initialNormal * 0.35f + Vector3.Cross(initialNormal, initialForward) * 0.2f).normalized;
+        Vector3 right = Vector3.Cross(initialNormal, initialForward).normalized;
+        float lateralBias = _dockSlotIndex == 1 ? -0.35f : (_dockSlotIndex == 2 ? 0.35f : 0.15f);
+        Vector3 spawnDirection = (-initialForward + initialNormal * 0.35f + right * lateralBias).normalized;
         _spawnPosition = initialDockPos + (spawnDirection * spawnDistance);
 
         transform.position = _spawnPosition;
@@ -562,6 +606,7 @@ public class CargoShipFlight : MonoBehaviour
         // FASE 4: RIPARTENZA VERSO LO SPAZIO PROFONDO (Molto Lenta & Graduale)
         // =========================================================================
         currentState = CargoState.Departing;
+        ReleaseDockSlot();
         SetEngineEmission(true);
 
         GetDynamicDockPose(out _, out Vector3 depNormal, out Vector3 depForward);
@@ -600,8 +645,22 @@ public class CargoShipFlight : MonoBehaviour
         }
 
         currentState = CargoState.Completed;
+        ReleaseDockSlot();
         _onCompletedCallback?.Invoke();
         Destroy(gameObject);
+    }
+
+    private void ReleaseDockSlot()
+    {
+        if (_slotReleased) return;
+        _slotReleased = true;
+        _onSlotReleasedCallback?.Invoke();
+        _onSlotReleasedCallback = null;
+    }
+
+    private void OnDestroy()
+    {
+        ReleaseDockSlot();
     }
 
     /// <summary>

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a4c494ea1f8bfa47880a33c2f826469, type: 3}
+  m_Name: OBJ_18_UNLOCK_TIER5
+  m_EditorClassIdentifier: Assembly-CSharp::StoryObjectiveSO
+  objectiveId: OBJ_18_UNLOCK_TIER5
+  orderIndex: 18
+  storyPhase: 5
+  title: Sblocca il Tier 5 (Spazio Profondo)
+  description: Completa i settori del Tier 4 per aprire l'accesso allo Spazio Profondo.
+  objectiveType: 12
+  targetIntValue: 5
+  targetBigDoubleValue: 0
+  targetStringId: 
+  targetSector: {fileID: 0}
+  rewardStoryChapter: {fileID: 0}
+  mapBeaconSectorOverride: {fileID: 0}
+  rewardType: 0
+  rewardEnergyMinutes: 15
+  rewardMinEnergy: 500000000000
+  rewardIridiumAmount: 0

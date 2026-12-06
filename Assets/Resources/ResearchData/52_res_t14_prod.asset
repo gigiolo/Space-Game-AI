@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 52_res_t14_prod
   title: Il Fine Ultimo
-  description: Moltiplica ESPONENZIALMENTE la produzione (x5).
+  description: Moltiplica ESPONENZIALMENTE la produzione (x2.5 per livello).
   icon: {fileID: 21300000, guid: 9dcf25d9868e6608072503fb09da18e1, type: 3}
   costType: 0
   tier: 14
   type: 1
   target: 0
-  bonusValue: 5
+  bonusValue: 2.5
   isExponentialBonus: 1
   costCurve: 1
   baseCost:
-    mantissa: 1
-    exponent: 72
-  costFactor: 4.5
+    mantissa: 6.15
+    exponent: 36
+  costFactor: 3.2
   maxLevel: 5
   manualCosts: []

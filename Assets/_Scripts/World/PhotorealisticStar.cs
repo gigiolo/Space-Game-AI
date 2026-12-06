@@ -107,6 +107,7 @@ public class PhotorealisticStar : MonoBehaviour
     private float _initialCoronaIntensity = 1.0f;
     private SunHaloController _cachedHaloController;
     private Camera _cachedCamera;
+    private float _lastAppliedScaleX = -1f;
 
     public StarSpectralType SpectralType
     {
@@ -233,10 +234,16 @@ public class PhotorealisticStar : MonoBehaviour
             transform.Rotate(Vector3.up, rotationSpeed * dt, Space.Self);
         }
 
-        // 2. Sincronizzazione dinamica raggio e distanze se transform o scala sono variati
+        // 2. Sincronizzazione dinamica raggio e distanze solo se la scala effettiva e' variata
+        // (evita che la sola rotazione faccia scattare ApplyAllMaterialProperties() a ogni frame)
         if (transform.hasChanged)
         {
-            ApplyAllMaterialProperties();
+            float currentScaleX = transform.lossyScale.x;
+            if (!Mathf.Approximately(_lastAppliedScaleX, currentScaleX))
+            {
+                _lastAppliedScaleX = currentScaleX;
+                ApplyAllMaterialProperties();
+            }
             transform.hasChanged = false;
         }
 
@@ -281,6 +288,7 @@ public class PhotorealisticStar : MonoBehaviour
     public void ApplyAllMaterialProperties()
     {
         float worldRadius = starRadius * transform.lossyScale.x;
+        _lastAppliedScaleX = transform.lossyScale.x;
 
         if (photosphereRenderers != null)
         {

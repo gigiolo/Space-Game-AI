@@ -21,12 +21,6 @@ public class IridiumShard : MonoBehaviour
     [Tooltip("Se abilitato, genera una scia luminosa al passaggio del frammento (disabilitato su specifica utente)")]
     [SerializeField] private bool enableTrail = false;
 
-    [Tooltip("Larghezza iniziale della scia luminosa TrailRenderer (se abilitata)")]
-    [SerializeField] private float baseTrailStartWidth = 0.035f;
-
-    [Tooltip("Larghezza finale della scia luminosa TrailRenderer")]
-    [SerializeField] private float baseTrailEndWidth = 0.002f;
-
     [Header("Effetti Visivi & Scintillio (Detriti Cosmici & Luccichio)")]
     [Tooltip("Intervallo medio (in secondi) tra un luccichio e il successivo")]
     [SerializeField] private float glintInterval = 2.8f;

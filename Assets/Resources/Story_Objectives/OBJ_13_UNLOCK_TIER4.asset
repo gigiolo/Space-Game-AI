@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a4c494ea1f8bfa47880a33c2f826469, type: 3}
+  m_Name: OBJ_13_UNLOCK_TIER4
+  m_EditorClassIdentifier: Assembly-CSharp::StoryObjectiveSO
+  objectiveId: OBJ_13_UNLOCK_TIER4
+  orderIndex: 13
+  storyPhase: 4
+  title: Sblocca il Tier 4 (Interstellare)
+  description: Completa i settori del Tier 3 per raggiungere la Nube di Oort.
+  objectiveType: 12
+  targetIntValue: 4
+  targetBigDoubleValue: 0
+  targetStringId: 
+  targetSector: {fileID: 0}
+  rewardStoryChapter: {fileID: 0}
+  mapBeaconSectorOverride: {fileID: 0}
+  rewardType: 0
+  rewardEnergyMinutes: 10
+  rewardMinEnergy: 1000000000
+  rewardIridiumAmount: 0

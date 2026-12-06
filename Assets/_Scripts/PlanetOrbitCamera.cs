@@ -3,12 +3,6 @@ using System.Collections;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
-public enum CameraDualViewMode
-{
-    StationView,
-    PlanetView
-}
-
 public class PlanetOrbitCamera : MonoBehaviour
 {
     public static PlanetOrbitCamera Instance
@@ -192,6 +186,14 @@ public class PlanetOrbitCamera : MonoBehaviour
 
     public bool IsInHoloMapMode => _isInHoloMapMode || (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen);
     public bool IsTransitioningHoloMap => _isTransitioningHoloMap || (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsReturningToPlanet);
+    public bool IsMovingOrAnimating =>
+        _isAnimating ||
+        _isTransitioningHoloMap ||
+        _isExternalCinematic ||
+        _isInTransitMode ||
+        Mathf.Abs(Mathf.DeltaAngle(currentAngleH, targetAngleH)) > 0.03f ||
+        Mathf.Abs(targetAngleV - currentAngleV) > 0.03f ||
+        Mathf.Abs(targetDistance - currentDistance) > 0.005f;
 
     // Riferimenti e valori predefiniti per switch dinamico del target
     private Transform _defaultPlanetTarget;
@@ -202,29 +204,6 @@ public class PlanetOrbitCamera : MonoBehaviour
     private bool _hasCapturedDefaults = false;
     private Vector3 _currentFocusPoint;
     private bool _hasFocusInitialized = false;
-
-    [Header("DUAL-VIEW (PIANETI GIGANTI / SATELLITE DISTACCATO)")]
-    [Tooltip("Se VERO, abilita la transizione fluida tramite pinch/scroll o tasto UI tra vista Stazione e vista Pianeta.")]
-    public bool enableDualView = true;
-
-    public event System.Action<CameraDualViewMode> OnDualViewModeChanged;
-
-    private CameraDualViewMode _currentDualViewMode = CameraDualViewMode.StationView;
-    private bool _isDualViewActive = false;
-    private Transform _stationTransform;
-    private Transform _planetTransform;
-
-    private float _stationMinDist = 3.0f;
-    private float _stationMaxDist = 7.5f;
-    private float _stationDefaultDist = 5.0f;
-
-    private float _planetMinDist = 8.0f;
-    private float _planetMaxDist = 25.0f;
-    private float _planetDefaultDist = 14.0f;
-    private Vector3 _lastStationOrbitalDir = Vector3.zero;
-
-    public CameraDualViewMode CurrentDualViewMode => _currentDualViewMode;
-    public bool IsDualViewActive => _isDualViewActive;
 
     // Proprietà pubbliche di comodo per lettura stato
     public float CurrentAngleH => currentAngleH;
@@ -427,34 +406,6 @@ public class PlanetOrbitCamera : MonoBehaviour
             }
         }
 
-        // In StationView su satelliti distaccati, la telecamera segue la rivoluzione orbitale della stazione attorno al pianeta
-        // mantenendo il gigante sullo sfondo dietro la stazione.
-        if (_isDualViewActive && _currentDualViewMode == CameraDualViewMode.StationView &&
-            !_isInTransitMode && !_isInHoloMapMode && !_isAnimating &&
-            _stationTransform != null && _planetTransform != null)
-        {
-            Vector3 currentRadial = _stationTransform.position - _planetTransform.position;
-            currentRadial.y = 0f;
-            if (currentRadial.sqrMagnitude > 0.001f)
-            {
-                currentRadial.Normalize();
-                if (_lastStationOrbitalDir.sqrMagnitude > 0.5f)
-                {
-                    float deltaYaw = Vector3.SignedAngle(_lastStationOrbitalDir, currentRadial, Vector3.up);
-                    if (Mathf.Abs(deltaYaw) > 0.0001f && Mathf.Abs(deltaYaw) < 30f)
-                    {
-                        currentAngleH += deltaYaw;
-                        targetAngleH += deltaYaw;
-                    }
-                }
-                _lastStationOrbitalDir = currentRadial;
-            }
-        }
-        else
-        {
-            _lastStationOrbitalDir = Vector3.zero;
-        }
-
         // Movimento fluido (Lerp) per tutti gli assi e per lo zoom
         currentAngleH = Mathf.Lerp(currentAngleH, targetAngleH, Time.deltaTime * damping);
         currentAngleV = Mathf.Lerp(currentAngleV, targetAngleV, Time.deltaTime * damping);
@@ -521,24 +472,8 @@ public class PlanetOrbitCamera : MonoBehaviour
             {
                 _lastInputTime = Time.time;
 
-                if (_isDualViewActive)
-                {
-                    // Se siamo in StationView e stiamo zoomando indietro al limite massimo
-                    if (_currentDualViewMode == CameraDualViewMode.StationView && scroll < -0.05f && targetDistance >= (maxDistance - 0.15f))
-                    {
-                        SetDualViewMode(CameraDualViewMode.PlanetView, immediate: false);
-                        return;
-                    }
-                    // Se siamo in PlanetView e stiamo zoomando avanti al limite minimo
-                    else if (_currentDualViewMode == CameraDualViewMode.PlanetView && scroll > 0.05f && targetDistance <= (minDistance + 0.15f))
-                    {
-                        SetDualViewMode(CameraDualViewMode.StationView, immediate: false);
-                        return;
-                    }
-                }
-
                 // Rilevamento Overscroll per transizione verso la Mappa Olografica 3D
-                if (enableHoloMapTransition && !_isDualViewActive && !_isInTransitMode)
+                if (enableHoloMapTransition && !_isInTransitMode)
                 {
                     if (scroll < -0.05f && targetDistance >= (maxDistance - 0.15f))
                     {
@@ -613,24 +548,8 @@ public class PlanetOrbitCamera : MonoBehaviour
                     float currDist = Vector2.Distance(t0.position, t1.position);
                     float deltaDist = currDist - prevDist;
 
-                    if (_isDualViewActive)
-                    {
-                        // Pinch-out / dita si avvicinano (currDist < prevDist, deltaDist < 0 -> zoom out)
-                        if (_currentDualViewMode == CameraDualViewMode.StationView && deltaDist < -30f && targetDistance >= (maxDistance - 0.25f))
-                        {
-                            SetDualViewMode(CameraDualViewMode.PlanetView, immediate: false);
-                            return;
-                        }
-                        // Pinch-in / dita si allontanano (currDist > prevDist, deltaDist > 0 -> zoom in)
-                        else if (_currentDualViewMode == CameraDualViewMode.PlanetView && deltaDist > 30f && targetDistance <= (minDistance + 0.25f))
-                        {
-                            SetDualViewMode(CameraDualViewMode.StationView, immediate: false);
-                            return;
-                        }
-                    }
-
                     // Rilevamento Overscroll pinch-out verso la Mappa Olografica 3D
-                    if (enableHoloMapTransition && !_isDualViewActive && !_isInTransitMode)
+                    if (enableHoloMapTransition && !_isInTransitMode)
                     {
                         // deltaDist < 0: dita si avvicinano / pinch-out (zoom out)
                         if (deltaDist < -8f && targetDistance >= (maxDistance - 0.2f))
@@ -666,22 +585,9 @@ public class PlanetOrbitCamera : MonoBehaviour
             if (isShiftHeld && enableZoom)
             {
                 float deltaY = Input.GetAxis("Mouse Y");
-                if (_isDualViewActive)
-                {
-                    if (_currentDualViewMode == CameraDualViewMode.StationView && deltaY < -0.1f && targetDistance >= (maxDistance - 0.2f))
-                    {
-                        SetDualViewMode(CameraDualViewMode.PlanetView, immediate: false);
-                        return;
-                    }
-                    else if (_currentDualViewMode == CameraDualViewMode.PlanetView && deltaY > 0.1f && targetDistance <= (minDistance + 0.2f))
-                    {
-                        SetDualViewMode(CameraDualViewMode.StationView, immediate: false);
-                        return;
-                    }
-                }
 
                 // Rilevamento Overscroll per transizione Mappa 3D da Shift+Drag (ideale nel Device Simulator)
-                if (enableHoloMapTransition && !_isDualViewActive && !_isInTransitMode)
+                if (enableHoloMapTransition && !_isInTransitMode)
                 {
                     if (deltaY < -0.05f && targetDistance >= (maxDistance - 0.2f))
                     {
@@ -723,7 +629,7 @@ public class PlanetOrbitCamera : MonoBehaviour
             // Trascina con il Tasto Destro del Mouse per zoomare (standard Unity / editor 3D)
             float deltaY = Input.GetAxis("Mouse Y");
 
-            if (enableHoloMapTransition && !_isDualViewActive && !_isInTransitMode)
+            if (enableHoloMapTransition && !_isInTransitMode)
             {
                 if (deltaY < -0.05f && targetDistance >= (maxDistance - 0.2f))
                 {
@@ -1069,12 +975,6 @@ public class PlanetOrbitCamera : MonoBehaviour
     /// </summary>
     public void ResetCamera(bool immediate = false)
     {
-        if (_isDualViewActive && _currentDualViewMode == CameraDualViewMode.StationView)
-        {
-            AlignStationViewToCurrentOrbitalPose(immediate);
-            return;
-        }
-
         targetAngleH = startAngle;
         targetAngleV = Mathf.Clamp(startVerticalAngle, -maxVerticalAngleSouth, maxVerticalAngleNorth);
         targetDistance = Mathf.Clamp(distance, minDistance, maxDistance);
@@ -1097,7 +997,7 @@ public class PlanetOrbitCamera : MonoBehaviour
         }
     }
 
-    #region Dual-View Architecture (Giganti / Satellite Distaccato)
+    #region External Cinematic Control
     /// <summary>
     /// Attiva il controllo cinematico esterno (es. coreografia Wormhole di InterplanetaryTransitManager),
     /// sospendendo l'aggiornamento orbitale di LateUpdate senza disattivare il componente.
@@ -1151,7 +1051,7 @@ public class PlanetOrbitCamera : MonoBehaviour
     }
 
     /// <summary>
-    /// Controlla il pianeta corrente e attiva la configurazione Dual-View se è un satellite distaccato.
+    /// Controlla il pianeta corrente e riallinea i limiti della telecamera al suo PlanetVisualData.
     /// </summary>
     public void CheckAndApplyPlanetMode()
     {
@@ -1163,194 +1063,7 @@ public class PlanetOrbitCamera : MonoBehaviour
     {
         if (PlanetManager.Instance == null) return;
         PlanetData pData = PlanetManager.Instance.GetCurrentPlanetData();
-        if (pData != null && pData.visualData != null)
-        {
-            ConfigureDualView(pData.visualData, snapImmediately);
-        }
-        else
-        {
-            _isDualViewActive = false;
-            RestoreDefaultPlanetTarget(null, snapDistance: snapImmediately);
-        }
-    }
-
-    /// <summary>
-    /// Configura il sistema Dual-View per il pianeta corrente in base ai dati di PlanetVisualData.
-    /// </summary>
-    public void ConfigureDualView(PlanetVisualData visualData)
-    {
-        ConfigureDualView(visualData, snapImmediately: true);
-    }
-
-    public void ConfigureDualView(PlanetVisualData visualData, bool snapImmediately)
-    {
-        EnsureDefaultSettingsCaptured();
-
-        if (visualData != null && visualData.stationMode == OrbitalStationMode.DetachedSatellite && enableDualView)
-        {
-            OrbitalStructure station = FindFirstObjectByType<OrbitalStructure>();
-            if (station != null)
-            {
-                _stationTransform = station.transform;
-            }
-
-            if (_defaultPlanetTarget != null && _defaultPlanetTarget != _stationTransform)
-            {
-                _planetTransform = _defaultPlanetTarget;
-            }
-            else
-            {
-                var pVisuals = FindFirstObjectByType<PlanetPopulationVisuals>();
-                if (pVisuals != null) _planetTransform = pVisuals.transform;
-                else if (planetTarget != _stationTransform) _planetTransform = planetTarget;
-            }
-
-            float orbitDist = OrbitalStructure.GetEffectiveDetachedOrbitDistance(visualData);
-
-            // Assicura che la stazione sia posizionata alla giusta quota orbitale anche se PlanetOrbitCamera gira prima di OrbitalStructure.Start()
-            if (station != null && _planetTransform != null && !station.IsCruising)
-            {
-                float currentStationDist = Vector3.Distance(station.transform.position, _planetTransform.position);
-                if (station.stationMode != OrbitalStationMode.DetachedSatellite || Mathf.Abs(currentStationDist - orbitDist) > 0.25f)
-                {
-                    station.ConfigureForPlanet(visualData, _planetTransform);
-                }
-            }
-
-            float safeRadius = visualData.radius > 0.1f ? visualData.radius : 1.0f;
-            _planetMinDist = Mathf.Max(4.0f, safeRadius * 1.75f);
-            _planetDefaultDist = Mathf.Max(orbitDist * 1.55f, safeRadius * 2.4f);
-            _planetMaxDist = Mathf.Max(orbitDist * 2.8f, _planetDefaultDist * 1.6f);
-
-            _isDualViewActive = true;
-            if (snapImmediately)
-            {
-                SetDualViewMode(CameraDualViewMode.StationView, immediate: true);
-            }
-            else
-            {
-                _currentDualViewMode = CameraDualViewMode.StationView;
-                if (_stationTransform != null) planetTarget = _stationTransform;
-                heightOffset = 0f;
-                minDistance = _stationMinDist;
-                maxDistance = _stationMaxDist;
-                distance = _stationDefaultDist;
-                targetDistance = _stationDefaultDist;
-                _lastConfiguredDistance = distance;
-                currentDistance = Mathf.Clamp(currentDistance, minDistance, maxDistance);
-
-                if (_stationTransform != null && _planetTransform != null)
-                {
-                    Vector3 radial = _stationTransform.position - _planetTransform.position;
-                    Vector3 horizRadial = new Vector3(radial.x, 0f, radial.z);
-                    _lastStationOrbitalDir = horizRadial.sqrMagnitude > 0.001f ? horizRadial.normalized : Vector3.zero;
-                }
-
-                OnDualViewModeChanged?.Invoke(_currentDualViewMode);
-            }
-        }
-        else
-        {
-            _isDualViewActive = false;
-            RestoreDefaultPlanetTarget(visualData, snapDistance: snapImmediately);
-        }
-    }
-
-    /// <summary>
-    /// Imposta la modalità visuale della camera sui pianeti a satellite distaccato (StationView o PlanetView).
-    /// </summary>
-    public void SetDualViewMode(CameraDualViewMode mode, bool immediate = false)
-    {
-        EnsureDefaultSettingsCaptured();
-        _currentDualViewMode = mode;
-        _lastInputTime = Time.time;
-
-        if (mode == CameraDualViewMode.StationView)
-        {
-            if (_stationTransform != null)
-            {
-                planetTarget = _stationTransform;
-            }
-
-            heightOffset = 0f;
-            minDistance = _stationMinDist;
-            maxDistance = _stationMaxDist;
-            distance = _stationDefaultDist;
-            targetDistance = _stationDefaultDist;
-            _lastConfiguredDistance = distance;
-
-            AlignStationViewToCurrentOrbitalPose(immediate);
-
-            OnDualViewModeChanged?.Invoke(_currentDualViewMode);
-            Debug.Log("[PlanetOrbitCamera] Passato a StationView (Hero Shot verso il gigante).");
-        }
-        else
-        {
-            if (_planetTransform != null)
-            {
-                planetTarget = _planetTransform;
-            }
-
-            heightOffset = _defaultHeightOffset;
-            minDistance = _planetMinDist;
-            maxDistance = _planetMaxDist;
-            distance = _planetDefaultDist;
-            targetDistance = _planetDefaultDist;
-            _lastConfiguredDistance = distance;
-            targetAngleV = 15.0f;
-
-            if (immediate)
-            {
-                SnapFocusToTarget();
-                currentDistance = targetDistance;
-                currentAngleV = targetAngleV;
-                UpdateCameraPosition();
-            }
-
-            OnDualViewModeChanged?.Invoke(_currentDualViewMode);
-            Debug.Log("[PlanetOrbitCamera] Passato a PlanetView (Panoramica globale).");
-        }
-    }
-
-    /// <summary>
-    /// Riallinea la camera in StationView per inquadrare la stazione con il pianeta sullo sfondo.
-    /// </summary>
-    public void AlignStationViewToCurrentOrbitalPose(bool immediate = false)
-    {
-        if (_stationTransform != null && _planetTransform != null)
-        {
-            Vector3 toPlanet = _planetTransform.position - _stationTransform.position;
-            if (toPlanet.sqrMagnitude > 0.001f)
-            {
-                Vector3 dirToCam = -toPlanet.normalized;
-                float heroYaw = Mathf.Atan2(-dirToCam.x, -dirToCam.z) * Mathf.Rad2Deg;
-                targetAngleH = heroYaw;
-                targetAngleV = 12.0f;
-
-                Vector3 horizRadial = new Vector3(dirToCam.x, 0f, dirToCam.z);
-                _lastStationOrbitalDir = horizRadial.sqrMagnitude > 0.001f ? horizRadial.normalized : Vector3.zero;
-            }
-        }
-
-        if (immediate)
-        {
-            SnapFocusToTarget();
-            currentAngleH = targetAngleH;
-            currentAngleV = targetAngleV;
-            currentDistance = targetDistance;
-            UpdateCameraPosition();
-        }
-    }
-
-    /// <summary>
-    /// Alterna la visuale tra Stazione e Pianeta (utilizzabile da UI Button o Swipe).
-    /// </summary>
-    public void ToggleDualView()
-    {
-        if (!_isDualViewActive) return;
-        SetDualViewMode(_currentDualViewMode == CameraDualViewMode.StationView 
-            ? CameraDualViewMode.PlanetView 
-            : CameraDualViewMode.StationView, immediate: false);
+        RestoreDefaultPlanetTarget(pData != null ? pData.visualData : null, snapDistance: snapImmediately);
     }
     #endregion
 
@@ -1379,6 +1092,12 @@ public class PlanetOrbitCamera : MonoBehaviour
     public void StartTransitionToHoloMap()
     {
         if (!enableHoloMapTransition || _isInHoloMapMode || _isTransitioningHoloMap || _isInTransitMode) return;
+
+        if (NotificationManager.Instance != null)
+        {
+            NotificationManager.Instance.DismissAllNotificationsByCategory(NotificationCategory.ProbeArrival);
+        }
+
         StartCoroutine(TransitionToHoloMapRoutine());
     }
 

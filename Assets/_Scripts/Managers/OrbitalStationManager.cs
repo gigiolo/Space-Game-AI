@@ -28,7 +28,7 @@ public class RingStageConfig
     public string iconName;
     public float constructionTimeSeconds;
 
-    public RingStageConfig(string title, string desc, StationPieceCurrency curr, BigDouble c, string icon, float timeSec = 30f)
+    public RingStageConfig(string title, string desc, StationPieceCurrency curr, BigDouble c, string icon, float timeSec = 10f)
     {
         stageTitle = title;
         stageDescription = desc;
@@ -94,8 +94,8 @@ public class StationPieceItem
     public string iconName = "saturn";
 
     [Header("Tempi di Costruzione")]
-    public float baseConstructionTime = 20f;
-    public float timeMultiplier = 1.5f;
+    public float baseConstructionTime = 10f;
+    public float timeMultiplier = 1.0f;
 
     // Configurazioni per i singoli stadi progressivi (usato per l'anello orbitale che ha costi e descrizioni per stadio)
     public List<RingStageConfig> stageConfigs = new List<RingStageConfig>();
@@ -113,11 +113,11 @@ public class StationPieceItem
         {
             if (currentLevel < stageConfigs.Count)
                 return stageConfigs[currentLevel].constructionTimeSeconds;
-            return 180f;
+            return 10f;
         }
 
         if (timeMultiplier <= 1f)
-            return currentLevel == 0 ? baseConstructionTime : 180f;
+            return currentLevel == 0 ? baseConstructionTime : 10f;
         if (currentLevel == 0) return baseConstructionTime;
         return baseConstructionTime * Mathf.Pow(timeMultiplier, currentLevel);
     }
@@ -202,20 +202,20 @@ public class StationPieceItem
 /// </summary>
 public class OrbitalStationManager : MonoBehaviour
 {
+    public static OrbitalStationManager ActiveInstance => _instance;
+
     public static OrbitalStationManager Instance
     {
         get
         {
+            if (_instance != null) return _instance;
             if (_isApplicationQuitting) return null;
+            _instance = FindFirstObjectByType<OrbitalStationManager>();
             if (_instance == null)
             {
-                _instance = FindFirstObjectByType<OrbitalStationManager>();
-                if (_instance == null)
-                {
-                    GameObject go = new GameObject("OrbitalStationManager");
-                    _instance = go.AddComponent<OrbitalStationManager>();
-                    if (Application.isPlaying) DontDestroyOnLoad(go);
-                }
+                GameObject go = new GameObject("OrbitalStationManager");
+                _instance = go.AddComponent<OrbitalStationManager>();
+                if (Application.isPlaying) DontDestroyOnLoad(go);
             }
             return _instance;
         }
@@ -256,13 +256,13 @@ public class OrbitalStationManager : MonoBehaviour
     [Tooltip("Se attivo, applica a Anello, Dock e Moduli un tempo unico fisso (con eccezione per il Livello 1 introduttivo).")]
     public bool useUnifiedConstructionTimes = true;
 
-    [Tooltip("Durata in secondi per il Livello 1 / Stadio 1 introduttivo di ogni struttura (consigliato 20-30s).")]
+    [Tooltip("Durata in secondi per il Livello 1 / Stadio 1 introduttivo di ogni struttura (default 10s).")]
     [Min(0f)]
-    public float introLevel1ConstructionSeconds = 25f;
+    public float introLevel1ConstructionSeconds = 10f;
 
-    [Tooltip("Durata unica fissa in secondi dal Livello 2 / Stadio 2 in poi (default 180s = 3 minuti).")]
+    [Tooltip("Durata unica fissa in secondi dal Livello 2 / Stadio 2 in poi (default 10s).")]
     [Min(0f)]
-    public float standardConstructionSeconds = 180f;
+    public float standardConstructionSeconds = 10f;
 
     public static bool TryGetUnifiedConstructionTime(int currentLevel, out float seconds)
     {
@@ -284,6 +284,21 @@ public class OrbitalStationManager : MonoBehaviour
     private List<StationPieceSlotUI> _activeSlots = new List<StationPieceSlotUI>();
     private bool _isInitialized = false;
     private bool _isLoaded = false;
+    public bool IsLoaded => _isLoaded;
+
+    public void ResetAllForHardReset()
+    {
+        activeJobs.Clear();
+        if (allPieces != null)
+        {
+            for (int i = 0; i < allPieces.Count; i++)
+            {
+                if (allPieces[i] != null) allPieces[i].currentLevel = 0;
+            }
+        }
+        _isLoaded = false;
+        RefreshAllSlots();
+    }
 
     public bool IsPieceUnderConstruction(string pieceId)
     {
@@ -520,20 +535,20 @@ public class OrbitalStationManager : MonoBehaviour
 
     private void PopulateDefaultCondenserStages(StationPieceItem condenserPiece)
     {
-        condenserPiece.stageConfigs.Add(new RingStageConfig("Super Condensatore - Livello 1", "Livello 1/5: Costruisci il Super Condensatore Orbitante per convogliare visivamente l'energia degli emitter ed estendere la capacità offline (+20%).", StationPieceCurrency.Energy, 0.10, "flash", 25f));
-        condenserPiece.stageConfigs.Add(new RingStageConfig("Super Condensatore - Livello 2", "Livello 2/5: Bobine di contenimento magnetico ad alta densità (+40% capacità offline totale).", StationPieceCurrency.Energy, 1e10, "flash", 180f));
-        condenserPiece.stageConfigs.Add(new RingStageConfig("Super Condensatore - Livello 3", "Livello 3/5: Matrice superconduttrice rinforzata all'Iridio (+60% capacità offline totale).", StationPieceCurrency.PureIridium, 50, "flash", 180f));
-        condenserPiece.stageConfigs.Add(new RingStageConfig("Super Condensatore - Livello 4", "Livello 4/5: Nucleo di accumulo risonante ad alta tensione (+80% capacità offline totale).", StationPieceCurrency.Energy, 1e14, "flash", 180f));
-        condenserPiece.stageConfigs.Add(new RingStageConfig("Super Condensatore - Livello 5", "Livello 5/5: Super Condensatore Orbitante al massimo potenziale (+100% capacità offline totale).", StationPieceCurrency.PureIridium, 200, "flash", 180f));
+        condenserPiece.stageConfigs.Add(new RingStageConfig("Super Condensatore - Livello 1", "Livello 1/5: Costruisci il Super Condensatore Orbitante per convogliare visivamente l'energia degli emitter ed estendere la capacità offline (+20%).", StationPieceCurrency.Energy, 0.10, "flash", 10f));
+        condenserPiece.stageConfigs.Add(new RingStageConfig("Super Condensatore - Livello 2", "Livello 2/5: Bobine di contenimento magnetico ad alta densità (+40% capacità offline totale).", StationPieceCurrency.Energy, 1e10, "flash", 10f));
+        condenserPiece.stageConfigs.Add(new RingStageConfig("Super Condensatore - Livello 3", "Livello 3/5: Matrice superconduttrice rinforzata all'Iridio (+60% capacità offline totale).", StationPieceCurrency.PureIridium, 50, "flash", 10f));
+        condenserPiece.stageConfigs.Add(new RingStageConfig("Super Condensatore - Livello 4", "Livello 4/5: Nucleo di accumulo risonante ad alta tensione (+80% capacità offline totale).", StationPieceCurrency.Energy, 1e14, "flash", 10f));
+        condenserPiece.stageConfigs.Add(new RingStageConfig("Super Condensatore - Livello 5", "Livello 5/5: Super Condensatore Orbitante al massimo potenziale (+100% capacità offline totale).", StationPieceCurrency.PureIridium, 200, "flash", 10f));
     }
 
     private void PopulateDefaultVaultStages(StationPieceItem vaultPiece)
     {
-        vaultPiece.stageConfigs.Add(new RingStageConfig("Magazzino Iridio - Livello 1", "Livello 1/5: Costruisci il magazzino orbitale per poter raccogliere e stoccare i frammenti di Iridio Puro dagli asteroidi (+20% resa Iridio).", StationPieceCurrency.Energy, 15, "iridium", 25f));
-        vaultPiece.stageConfigs.Add(new RingStageConfig("Magazzino Iridio - Livello 2", "Livello 2/5: Espande i campi di contenimento magnetico del deposito (+40% resa Iridio totale).", StationPieceCurrency.PureIridium, 25, "iridium", 180f));
-        vaultPiece.stageConfigs.Add(new RingStageConfig("Magazzino Iridio - Livello 3", "Livello 3/5: Ottimizza i collettori di cattura orbitale dei frammenti (+60% resa Iridio totale).", StationPieceCurrency.PureIridium, 75, "iridium", 180f));
-        vaultPiece.stageConfigs.Add(new RingStageConfig("Magazzino Iridio - Livello 4", "Livello 4/5: Raffinazione ad alta densità nel nucleo del deposito (+80% resa Iridio totale).", StationPieceCurrency.PureIridium, 225, "iridium", 180f));
-        vaultPiece.stageConfigs.Add(new RingStageConfig("Magazzino Iridio - Livello 5", "Livello 5/5: Deposito Vault Iridio Orbitale al massimo potenziale (+100% resa Iridio totale).", StationPieceCurrency.PureIridium, 600, "iridium", 180f));
+        vaultPiece.stageConfigs.Add(new RingStageConfig("Magazzino Iridio - Livello 1", "Livello 1/5: Costruisci il magazzino orbitale per poter raccogliere e stoccare i frammenti di Iridio Puro dagli asteroidi (+20% resa Iridio).", StationPieceCurrency.Energy, 15, "iridium", 10f));
+        vaultPiece.stageConfigs.Add(new RingStageConfig("Magazzino Iridio - Livello 2", "Livello 2/5: Espande i campi di contenimento magnetico del deposito (+40% resa Iridio totale).", StationPieceCurrency.PureIridium, 25, "iridium", 10f));
+        vaultPiece.stageConfigs.Add(new RingStageConfig("Magazzino Iridio - Livello 3", "Livello 3/5: Ottimizza i collettori di cattura orbitale dei frammenti (+60% resa Iridio totale).", StationPieceCurrency.PureIridium, 75, "iridium", 10f));
+        vaultPiece.stageConfigs.Add(new RingStageConfig("Magazzino Iridio - Livello 4", "Livello 4/5: Raffinazione ad alta densità nel nucleo del deposito (+80% resa Iridio totale).", StationPieceCurrency.PureIridium, 225, "iridium", 10f));
+        vaultPiece.stageConfigs.Add(new RingStageConfig("Magazzino Iridio - Livello 5", "Livello 5/5: Deposito Vault Iridio Orbitale al massimo potenziale (+100% resa Iridio totale).", StationPieceCurrency.PureIridium, 600, "iridium", 10f));
     }
 
     private void PopulateRingStagesFromManagerOrDefaults(StationPieceItem ringPiece)
@@ -583,9 +598,9 @@ public class OrbitalStationManager : MonoBehaviour
 
     private void PopulateDefaultDockStages(StationPieceItem dockPiece)
     {
-        dockPiece.stageConfigs.Add(new RingStageConfig("Dock Sonde - Livello 1", "Livello 1/3: Costruisci il primo molo orbitale per le sonde. Riduce il tempo di volo di tutte le missioni del 5%.", StationPieceCurrency.Energy, 5e10, "probe_dock", 25f));
-        dockPiece.stageConfigs.Add(new RingStageConfig("Dock Sonde - Livello 2", "Livello 2/3: Raddoppia i condotti di attracco e rifornimento pressurizzato. Ulteriore riduzione del tempo di volo (-10% totale).", StationPieceCurrency.PureIridium, 50, "probe_dock", 180f));
-        dockPiece.stageConfigs.Add(new RingStageConfig("Dock Sonde - Livello 3", "Livello 3/3: Hangar Docks Sonde completo a 3 bracci di lancio. Massima efficienza aerospaziale (-15% durata voli).", StationPieceCurrency.Energy, 5e14, "probe_dock", 180f));
+        dockPiece.stageConfigs.Add(new RingStageConfig("Dock Sonde - Livello 1", "Livello 1/3: Costruisci il primo molo orbitale per le sonde. Riduce il tempo di volo di tutte le missioni del 5%.", StationPieceCurrency.Energy, 5e10, "probe_dock", 10f));
+        dockPiece.stageConfigs.Add(new RingStageConfig("Dock Sonde - Livello 2", "Livello 2/3: Raddoppia i condotti di attracco e rifornimento pressurizzato. Ulteriore riduzione del tempo di volo (-10% totale).", StationPieceCurrency.PureIridium, 50, "probe_dock", 10f));
+        dockPiece.stageConfigs.Add(new RingStageConfig("Dock Sonde - Livello 3", "Livello 3/3: Hangar Docks Sonde completo a 3 bracci di lancio. Massima efficienza aerospaziale (-15% durata voli).", StationPieceCurrency.Energy, 5e14, "probe_dock", 10f));
     }
 
     public void RefreshRingEconomicsFromManager()
@@ -620,9 +635,9 @@ public class OrbitalStationManager : MonoBehaviour
 
     private void PopulateDefaultEnginesStages(StationPieceItem enginesPiece)
     {
-        enginesPiece.stageConfigs.Add(new RingStageConfig("Motori Stazione - Livello 1", "Livello 1/3: Installa i propulsori a ioni di assetto e orientamento orbitale della stazione.", StationPieceCurrency.Energy, 1e11, "Engine_Icons/engine_ring_t1", 25f));
-        enginesPiece.stageConfigs.Add(new RingStageConfig("Motori Stazione - Livello 2", "Livello 2/3: Propulsori vettoriali al plasma per correzioni dinamiche e stabilizzazione gravitazionale.", StationPieceCurrency.PureIridium, 75, "Engine_Icons/engine_ring_t2", 180f));
-        enginesPiece.stageConfigs.Add(new RingStageConfig("Motori Stazione - Livello 3", "Livello 3/3: Reattori a fusione termonucleare e curvatura sub-luce. Sistema motori completato.", StationPieceCurrency.Energy, 1e15, "Engine_Icons/engine_ring_t3", 180f));
+        enginesPiece.stageConfigs.Add(new RingStageConfig("Motori Stazione - Livello 1", "Livello 1/3: Installa i propulsori a ioni di assetto e orientamento orbitale della stazione.", StationPieceCurrency.Energy, 1e11, "Engine_Icons/engine_ring_t1", 10f));
+        enginesPiece.stageConfigs.Add(new RingStageConfig("Motori Stazione - Livello 2", "Livello 2/3: Propulsori vettoriali al plasma per correzioni dinamiche e stabilizzazione gravitazionale.", StationPieceCurrency.PureIridium, 75, "Engine_Icons/engine_ring_t2", 10f));
+        enginesPiece.stageConfigs.Add(new RingStageConfig("Motori Stazione - Livello 3", "Livello 3/3: Reattori a fusione termonucleare e curvatura sub-luce. Sistema motori completato.", StationPieceCurrency.Energy, 1e15, "Engine_Icons/engine_ring_t3", 10f));
     }
 
     public void RefreshEnginesEconomicsFromManager()
@@ -650,7 +665,7 @@ public class OrbitalStationManager : MonoBehaviour
 
     private StationPieceItem CreateOrGetModuleItem(StationModuleConfig[] sceneConfigs, string defaultId, StationModuleType type,
         string defaultTitle, string defaultDesc, StationPieceCurrency defaultCurr, BigDouble defaultBaseCost, float defaultMultiplier, int defaultMaxLvl, string defaultIcon,
-        float defaultBaseTime = 25f, float defaultTimeMultiplier = 1.0f)
+        float defaultBaseTime = 10f, float defaultTimeMultiplier = 1.0f)
     {
         StationModuleConfig matchedConfig = null;
         if (sceneConfigs != null)
@@ -1143,7 +1158,7 @@ public class OrbitalStationManager : MonoBehaviour
             case "mod_solar":
                 if (GameManager.Instance != null)
                 {
-                    GameManager.Instance.CoolingResearchBonus += 0.15f;
+                    GameManager.Instance.StationCoolingBonus += 0.15f;
                 }
                 break;
             case "mod_vault":
@@ -1367,13 +1382,24 @@ public class OrbitalStationManager : MonoBehaviour
                 }
                 else
                 {
-                    // Costruzione ancora in corso
+                    // Costruzione ancora in corso: limita la durata residua al massimo globale di 10s
+                    float maxDuration = useUnifiedConstructionTimes
+                        ? Mathf.Max(0f, saved.targetLevel <= 1 ? introLevel1ConstructionSeconds : standardConstructionSeconds)
+                        : 10f;
+                    float targetDuration = saved.durationSeconds;
+                    long effectiveStartUTC = saved.startTimestampUTC;
+                    if (targetDuration - elapsed > maxDuration)
+                    {
+                        targetDuration = maxDuration;
+                        effectiveStartUTC = nowUTC;
+                    }
+
                     activeJobs.Add(new StationConstructionJob
                     {
                         pieceId = saved.pieceId,
                         targetLevel = saved.targetLevel,
-                        startTimestampUTC = saved.startTimestampUTC,
-                        durationSeconds = saved.durationSeconds
+                        startTimestampUTC = effectiveStartUTC,
+                        durationSeconds = targetDuration
                     });
                 }
             }

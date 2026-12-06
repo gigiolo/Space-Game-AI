@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a4c494ea1f8bfa47880a33c2f826469, type: 3}
+  m_Name: OBJ_12_STORY_T3
+  m_EditorClassIdentifier: Assembly-CSharp::StoryObjectiveSO
+  objectiveId: OBJ_12_STORY_T3
+  orderIndex: 12
+  storyPhase: 3
+  title: Esplora Nebulosa d'Iridio Puro
+  description: Completa la scansione del settore Storia nel Tier 3 per sbloccare
+    il Capitolo 4.
+  objectiveType: 8
+  targetIntValue: 5
+  targetBigDoubleValue: 0
+  targetStringId: 
+  targetSector: {fileID: 11400000, guid: 0af22cde70af5d8dabb83b9aa7047f3d, type: 2}
+  rewardStoryChapter: {fileID: 11400000, guid: 4ea7bfdf94664404996051ba9181e170, type: 2}
+  mapBeaconSectorOverride: {fileID: 11400000, guid: 0af22cde70af5d8dabb83b9aa7047f3d, type: 2}
+  rewardType: 1
+  rewardEnergyMinutes: 0
+  rewardMinEnergy: 0
+  rewardIridiumAmount: 45

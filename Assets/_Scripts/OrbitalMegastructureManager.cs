@@ -22,8 +22,8 @@ public class MegastructureStage
     [Tooltip("Nome icona (es. 'saturn', 'iridium')")]
     public string iconName = "";
 
-    [Tooltip("Tempo di costruzione in secondi di questo specifico stadio (25s al Livello 1, 180s dal 2 in poi)")]
-    public float constructionTimeSeconds = 180f;
+    [Tooltip("Tempo di costruzione in secondi di questo specifico stadio (default 10s)")]
+    public float constructionTimeSeconds = 10f;
 
     [Tooltip("La ricerca che sblocca questo modello (legacy)")]
     public ResearchDefinition requiredResearch;
@@ -220,7 +220,7 @@ public class OrbitalMegastructureManager : MonoBehaviour
 
     public static float GetDefaultConstructionTime(int index)
     {
-        return index == 0 ? 25f : 180f;
+        return 10f;
     }
 
     public static RingStageConfig CreateDefaultRingStageConfig(int index)

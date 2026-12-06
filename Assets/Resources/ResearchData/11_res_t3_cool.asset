@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dac902865c54b7e479540201146bfee3, type: 3}
+  m_Name: 11_res_t3_cool
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  id: 11_res_t3_cool
+  title: Radiatori a Elio Liquido
+  description: Potenzia la dissipazione termica criogenica (+0.0010/s per livello).
+  icon: {fileID: 21300000, guid: 29141956a8ef18f4094d7d1ad3cc568d, type: 3}
+  costType: 0
+  tier: 3
+  type: 0
+  target: 7
+  bonusValue: 0.001
+  isExponentialBonus: 0
+  costCurve: 1
+  baseCost:
+    mantissa: 2.5
+    exponent: 4
+  costFactor: 1.8
+  maxLevel: 10
+  manualCosts: []

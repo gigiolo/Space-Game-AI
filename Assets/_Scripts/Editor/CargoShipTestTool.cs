@@ -24,13 +24,13 @@ public static class CargoShipTestTool
         Debug.Log("<color=#00FFFF>[Cargo Test]</color> Spedizione avviata: Nave Cargo in arrivo da 'Alpha Centauri Prime' con 15 Iridio.");
     }
 
-    [MenuItem("Space Game/Test/Invia 3 Navi Cargo in Coda")]
-    public static void TestMultipleCargoQueue()
+    [MenuItem("Space Game/Test/Invia 3 Navi Cargo Assieme (Formazione)")]
+    public static void TestMultipleCargoSimultaneous()
     {
         if (!Application.isPlaying)
         {
             EditorUtility.DisplayDialog("Play Mode Richiesto", 
-                "Per testare la sequenza e la coda di più navi cargo, avvia prima il gioco premendo Play.", 
+                "Per testare l'arrivo simultaneo in formazione di 3 navi cargo, avvia prima il gioco premendo Play.", 
                 "OK");
             return;
         }
@@ -38,7 +38,25 @@ public static class CargoShipTestTool
         CargoShipManager.Instance.DispatchCargo("Avamposto Marte", 12);
         CargoShipManager.Instance.DispatchCargo("Colonia Titano", 25);
         CargoShipManager.Instance.DispatchCargo("Stazione Europa", 40);
-        Debug.Log("<color=#00FFFF>[Cargo Test]</color> Coda avviata: 3 navi cargo registrate. Arriveranno una dopo l'altra senza sovrapporsi.");
+        Debug.Log("<color=#00FFFF>[Cargo Test]</color> Formazione avviata: 3 navi cargo in arrivo simultaneo sui 3 slot.");
+    }
+
+    [MenuItem("Space Game/Test/Invia 4 Navi Cargo (3 Assieme + 1 in Coda)")]
+    public static void TestMultipleCargoWithQueue()
+    {
+        if (!Application.isPlaying)
+        {
+            EditorUtility.DisplayDialog("Play Mode Richiesto", 
+                "Per testare 3 navi simultanee più 1 in coda, avvia prima il gioco premendo Play.", 
+                "OK");
+            return;
+        }
+
+        CargoShipManager.Instance.DispatchCargo("Avamposto Marte", 12);
+        CargoShipManager.Instance.DispatchCargo("Colonia Titano", 25);
+        CargoShipManager.Instance.DispatchCargo("Stazione Europa", 40);
+        CargoShipManager.Instance.DispatchCargo("Base Ganimede", 30);
+        Debug.Log("<color=#00FFFF>[Cargo Test]</color> 4 navi cargo registrate: 3 arrivano assieme in formazione, la 4ª parte appena si libera uno slot.");
     }
 }
 #endif

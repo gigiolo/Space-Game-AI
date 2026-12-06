@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a4c494ea1f8bfa47880a33c2f826469, type: 3}
+  m_Name: OBJ_15_STORY_T4
+  m_EditorClassIdentifier: Assembly-CSharp::StoryObjectiveSO
+  objectiveId: OBJ_15_STORY_T4
+  orderIndex: 15
+  storyPhase: 4
+  title: Esplora Stella Remota Helios Prime
+  description: Completa le scansioni di Helios Prime nel Tier 4 per sbloccare il
+    Capitolo 5.
+  objectiveType: 8
+  targetIntValue: 6
+  targetBigDoubleValue: 0
+  targetStringId: 
+  targetSector: {fileID: 11400000, guid: 5df61287ebaf58eea89bc428f60839ca, type: 2}
+  rewardStoryChapter: {fileID: 11400000, guid: 05afb57a94c77b047ba04b38bf18526c, type: 2}
+  mapBeaconSectorOverride: {fileID: 11400000, guid: 5df61287ebaf58eea89bc428f60839ca, type: 2}
+  rewardType: 1
+  rewardEnergyMinutes: 0
+  rewardMinEnergy: 0
+  rewardIridiumAmount: 80

@@ -347921,7 +347921,7 @@ MonoBehaviour:
   flowMaterialAsset: {fileID: 2100000, guid: 959b356698f636143a41b3e3fdff5f52, type: 2}
   baseTravelDuration: 18.5
   boostTravelDuration: 10.5
-  baseParticleSize: 0.055
+  baseParticleSize: 0.0275
   boostParticleSize: 0.095
   maxEmitRateHigh: 22
   maxEmitRateLow: 6.5

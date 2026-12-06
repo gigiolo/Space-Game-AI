@@ -55,22 +55,29 @@ public class CargoShipManager : MonoBehaviour
     [Range(0.005f, 2.0f)]
     [SerializeField] private float cargoShipScale = 1.0f;
 
-    [Header("Parametri Coda & Attesa tra Spedizioni")]
-    [Tooltip("Pausa minima di sicurezza tra la partenza di un cargo e l'arrivo del successivo nella coda")]
+    [Header("Parametri Formazione & Coda (Max 3 Navi)")]
+    [Tooltip("Numero massimo di navi cargo che possono arrivare e scaricare contemporaneamente (consigliato: 3)")]
+    [Range(1, 3)]
+    [SerializeField] private int maxSimultaneousCargoShips = 3;
+
+    [Tooltip("Pausa minima di sicurezza quando si libera uno slot prima di far partire una nave in coda")]
     [SerializeField] private float delayBetweenDeliveries = 1.0f;
 
     [Header("Debug & Monitoraggio Coda")]
     [SerializeField] private bool isDelivering = false;
+    [SerializeField] private int activeSlotCount = 0;
     [SerializeField] private int queuedCount = 0;
 
     private readonly Queue<DeliveryRequest> _queue = new Queue<DeliveryRequest>();
-    private CargoShipFlight _activeCargoShip;
+    private readonly CargoShipFlight[] _dockSlots = new CargoShipFlight[3];
+    private readonly List<CargoShipFlight> _departingShips = new List<CargoShipFlight>();
 
     public bool IsDelivering => isDelivering;
     public int QueuedDeliveriesCount => _queue.Count;
-    public CargoShipFlight ActiveCargoShip => _activeCargoShip;
-    public bool HasActiveCargo => _activeCargoShip != null && _activeCargoShip.CurrentState != CargoShipFlight.CargoState.Idle && _activeCargoShip.CurrentState != CargoShipFlight.CargoState.Completed;
-    public float ActiveCargoRemainingApproachTime => _activeCargoShip != null ? _activeCargoShip.RemainingApproachTime : 0f;
+    public int ActiveCargoCount => GetOccupiedSlotCount();
+    public CargoShipFlight ActiveCargoShip => GetPrimaryActiveShip();
+    public bool HasActiveCargo => ActiveCargoShip != null && ActiveCargoShip.CurrentState != CargoShipFlight.CargoState.Idle && ActiveCargoShip.CurrentState != CargoShipFlight.CargoState.Completed;
+    public float ActiveCargoRemainingApproachTime => GetMinRemainingApproachTime();
 
     private void Awake()
     {
@@ -109,10 +116,7 @@ public class CargoShipManager : MonoBehaviour
         _queue.Enqueue(request);
         queuedCount = _queue.Count;
 
-        if (!isDelivering)
-        {
-            ProcessNextInQueue();
-        }
+        ProcessQueue();
     }
 
     /// <summary>
@@ -124,23 +128,114 @@ public class CargoShipManager : MonoBehaviour
         DispatchCargo(sectorName, iridiumAmount, onComplete);
     }
 
-    private void ProcessNextInQueue()
+    private void ProcessQueue()
     {
-        if (_queue.Count == 0)
+        int maxSlots = Mathf.Clamp(maxSimultaneousCargoShips, 1, _dockSlots.Length);
+
+        while (_queue.Count > 0)
         {
-            isDelivering = false;
-            queuedCount = 0;
-            return;
+            int freeSlot = FindFirstFreeSlot(maxSlots);
+            if (freeSlot < 0)
+            {
+                break;
+            }
+
+            DeliveryRequest current = _queue.Dequeue();
+            SpawnAndLaunchCargo(current, freeSlot);
         }
 
-        isDelivering = true;
-        queuedCount = _queue.Count;
-        DeliveryRequest current = _queue.Dequeue();
-
-        SpawnAndLaunchCargo(current);
+        UpdateDeliveryState();
     }
 
-    private void SpawnAndLaunchCargo(DeliveryRequest request)
+    private int FindFirstFreeSlot(int maxSlots)
+    {
+        for (int i = 0; i < maxSlots; i++)
+        {
+            if (_dockSlots[i] == null)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private int GetOccupiedSlotCount()
+    {
+        int count = 0;
+        for (int i = 0; i < _dockSlots.Length; i++)
+        {
+            if (_dockSlots[i] != null) count++;
+        }
+        return count;
+    }
+
+    private void UpdateDeliveryState()
+    {
+        activeSlotCount = GetOccupiedSlotCount();
+        queuedCount = _queue.Count;
+        isDelivering = activeSlotCount > 0 || _departingShips.Count > 0;
+    }
+
+    private CargoShipFlight GetPrimaryActiveShip()
+    {
+        CargoShipFlight best = null;
+        float bestTime = float.MaxValue;
+
+        for (int i = 0; i < _dockSlots.Length; i++)
+        {
+            CargoShipFlight ship = _dockSlots[i];
+            if (ship == null) continue;
+
+            if (ship.CurrentState == CargoShipFlight.CargoState.Hovering ||
+                ship.CurrentState == CargoShipFlight.CargoState.Discharging)
+            {
+                return ship;
+            }
+
+            if (ship.RemainingApproachTime < bestTime)
+            {
+                bestTime = ship.RemainingApproachTime;
+                best = ship;
+            }
+        }
+
+        if (best != null) return best;
+
+        for (int i = 0; i < _departingShips.Count; i++)
+        {
+            if (_departingShips[i] != null) return _departingShips[i];
+        }
+
+        return null;
+    }
+
+    private float GetMinRemainingApproachTime()
+    {
+        float minTime = float.MaxValue;
+        bool found = false;
+
+        for (int i = 0; i < _dockSlots.Length; i++)
+        {
+            CargoShipFlight ship = _dockSlots[i];
+            if (ship == null) continue;
+
+            if (ship.CurrentState == CargoShipFlight.CargoState.Hovering ||
+                ship.CurrentState == CargoShipFlight.CargoState.Discharging)
+            {
+                return 0f;
+            }
+
+            if (ship.CurrentState == CargoShipFlight.CargoState.Approaching)
+            {
+                minTime = Mathf.Min(minTime, ship.RemainingApproachTime);
+                found = true;
+            }
+        }
+
+        return found ? minTime : 0f;
+    }
+
+    private void SpawnAndLaunchCargo(DeliveryRequest request, int slotIndex)
     {
         if (cargoShipPrefab == null)
         {
@@ -166,8 +261,7 @@ public class CargoShipManager : MonoBehaviour
         }
         else
         {
-            // Placeholder procedurale immediato se il prefab non è ancora stato assegnato
-            shipInstance = new GameObject($"CargoShip_{request.colonyName}");
+            shipInstance = new GameObject($"CargoShip_{request.colonyName}_Slot{slotIndex}");
             shipInstance.AddComponent<CargoShipFlight>();
         }
 
@@ -183,16 +277,36 @@ public class CargoShipManager : MonoBehaviour
         }
 
         flight.cargoScale = cargoShipScale;
-        _activeCargoShip = flight;
+        _dockSlots[slotIndex] = flight;
+        UpdateDeliveryState();
 
-        flight.BeginDelivery(request.colonyName, request.iridiumAmount, () =>
-        {
-            _activeCargoShip = null;
-            request.onComplete?.Invoke();
-
-            // Attende la pausa di sicurezza prima di far arrivare la prossima nave cargo
-            StartCoroutine(WaitAndProcessNext());
-        });
+        flight.BeginDelivery(
+            request.colonyName,
+            request.iridiumAmount,
+            slotIndex,
+            onSlotReleased: () =>
+            {
+                if (_dockSlots[slotIndex] == flight)
+                {
+                    _dockSlots[slotIndex] = null;
+                    if (!_departingShips.Contains(flight))
+                    {
+                        _departingShips.Add(flight);
+                    }
+                    UpdateDeliveryState();
+                    StartCoroutine(WaitAndProcessNext());
+                }
+            },
+            onCompleted: () =>
+            {
+                if (_dockSlots[slotIndex] == flight)
+                {
+                    _dockSlots[slotIndex] = null;
+                }
+                _departingShips.Remove(flight);
+                UpdateDeliveryState();
+                request.onComplete?.Invoke();
+            });
     }
 
     private System.Collections.IEnumerator WaitAndProcessNext()
@@ -202,7 +316,7 @@ public class CargoShipManager : MonoBehaviour
             yield return new WaitForSeconds(delayBetweenDeliveries);
         }
 
-        ProcessNextInQueue();
+        ProcessQueue();
     }
 
     #region Metodi di Test e ContextMenu per l'Inspector

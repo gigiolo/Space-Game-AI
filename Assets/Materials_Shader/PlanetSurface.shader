@@ -43,9 +43,9 @@ Shader "Aetheris/PlanetSurface"
         [Header(Close Up High Definition Detail)]
         _PlanetRadius ("Planet Radius (Auto)", Float) = 1.0
         _IsGasGiant ("Is Gas Giant (Auto)", Float) = 0.0
-        _DetailIntensity ("Close-Up HD Detail Intensity", Range(0.0, 1.0)) = 0.35
-        _DetailRelief ("Close-Up Relief Shading", Range(0.0, 1.0)) = 0.28
-        _TextureSharpness ("Close-Up Texture Sharpening", Range(0.0, 1.5)) = 0.65
+        _DetailIntensity ("Close-Up HD Detail Intensity", Range(0.0, 1.0)) = 0.12
+        _DetailRelief ("Close-Up Relief Shading", Range(0.0, 1.0)) = 0.08
+        _TextureSharpness ("Close-Up Texture Sharpening", Range(0.0, 1.5)) = 0.30
         _TurbulenceWarp ("Gas Giant Micro-Turbulence", Range(0.0, 0.01)) = 0.0020
     }
 
@@ -108,6 +108,7 @@ Shader "Aetheris/PlanetSurface"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
+                float4 _BaseMap_TexelSize;
                 float4 _BaseColor;
                 float _BumpScale;
                 float4 _SunDirection;
@@ -220,12 +221,14 @@ Shader "Aetheris/PlanetSurface"
                 }
 
                 // 2. Campionamento Albedo + Dettaglio HD procedurale 3D in primo piano
-                float2 uvDeriv = fwidth(input.uv * float2(2048.0, 1024.0));
+                float2 texSize = max(_BaseMap_TexelSize.zw, float2(2048.0, 1024.0));
+                float2 uvDeriv = fwidth(input.uv * texSize);
                 float texelStep = max(uvDeriv.x, uvDeriv.y);
                 float magFactor = 1.0 - smoothstep(0.35, 1.45, texelStep);
 
                 float2 sampleUV = input.uv;
                 float proceduralDetail = 0.0;
+                float reliefHeight = 0.0;
 
                 if (magFactor > 0.005)
                 {
@@ -235,10 +238,11 @@ Shader "Aetheris/PlanetSurface"
                     float3 pDetail = (_IsGasGiant > 0.5) ? (p * float3(1.0, 2.35, 1.0)) : p;
 
                     float n1 = FastValueNoise3D(pDetail * (14.0 * radiusScale) + float3(3.1, 7.4, 1.9)) - 0.5;
-                    float n2 = FastValueNoise3D(pDetail * (42.0 * radiusScale) + float3(19.7, 2.3, 11.5)) - 0.5;
-                    float n3 = FastValueNoise3D(pDetail * (120.0 * radiusScale) + float3(41.2, 13.8, 5.4)) - 0.5;
+                    float n2 = FastValueNoise3D(pDetail * (36.0 * radiusScale) + float3(19.7, 2.3, 11.5)) - 0.5;
+                    float n3 = FastValueNoise3D(pDetail * (84.0 * radiusScale) + float3(41.2, 13.8, 5.4)) - 0.5;
 
-                    proceduralDetail = (n1 * 0.50 + n2 * 0.35 + n3 * 0.25);
+                    proceduralDetail = (n1 * 0.55 + n2 * 0.30 + n3 * 0.15);
+                    reliefHeight = (n1 * 0.65 + n2 * 0.35);
 
                     if (_IsGasGiant > 0.5 && _TurbulenceWarp > 0.0001)
                     {
@@ -249,9 +253,9 @@ Shader "Aetheris/PlanetSurface"
                     }
                 }
 
-                float rawDetailSlope = (ddx(proceduralDetail) + ddy(proceduralDetail)) * 18.0;
+                float rawDetailSlope = (ddx(reliefHeight) + ddy(reliefHeight)) * 8.0;
                 float safeDetailSlope = (rawDetailSlope >= -100.0 && rawDetailSlope <= 100.0)
-                    ? clamp(rawDetailSlope, -0.30, 0.30)
+                    ? clamp(rawDetailSlope, -0.20, 0.20)
                     : 0.0;
                 float detailSlope = safeDetailSlope * (_DetailRelief * smoothstep(0.05, 0.25, magFactor));
 
@@ -262,7 +266,7 @@ Shader "Aetheris/PlanetSurface"
                 {
                     if (_TextureSharpness > 0.001)
                     {
-                        float2 duv = float2(1.0 / 2048.0, 1.0 / 1024.0) * 1.25;
+                        float2 duv = (_BaseMap_TexelSize.x > 0.0) ? _BaseMap_TexelSize.xy : float2(1.0 / 4096.0, 1.0 / 2048.0);
                         float3 nUp    = SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, sampleUV + float2(0.0, duv.y), 0).rgb;
                         float3 nDown  = SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, sampleUV - float2(0.0, duv.y), 0).rgb;
                         float3 nRight = SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, sampleUV + float2(duv.x, 0.0), 0).rgb;

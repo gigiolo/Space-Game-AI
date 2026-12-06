@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 37_res_t10_cap
   title: Punto Omega
-  description: Aumenta il limite di Emitter (+125 per livello).
+  description: Aumenta il limite di Emitter di +125 per livello.
   icon: {fileID: 21300000, guid: 2e729ecdc0dca4cbabb00cfdb98354af, type: 3}
   costType: 0
   tier: 10
@@ -24,8 +24,8 @@ MonoBehaviour:
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 3
-    exponent: 37
-  costFactor: 2.5
+    mantissa: 5
+    exponent: 23
+  costFactor: 1.8
   maxLevel: 10
   manualCosts: []

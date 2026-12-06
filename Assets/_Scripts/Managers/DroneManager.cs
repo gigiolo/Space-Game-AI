@@ -302,6 +302,13 @@ public class DroneManager : MonoBehaviour
         if (drone == null || drone.hasNotifiedArrival) return;
         if (NotificationManager.Instance == null) return;
 
+        // Se il giocatore è già nella Mappa 3D, le sonde sono già visibili nel carosello:
+        // non mostriamo notifiche laterali finché è dentro la mappa, e non marchiamo come notificata
+        // così se esce senza riscattare riceverà il promemoria nella scena del pianeta.
+        bool isInHoloMap = (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen)
+                        || (PlanetOrbitCamera.Instance != null && PlanetOrbitCamera.Instance.IsInHoloMapMode);
+        if (isInHoloMap) return;
+
         drone.hasNotifiedArrival = true;
 
         string targetName = drone.targetData != null ? drone.targetData.targetName : "Settore";
@@ -343,7 +350,7 @@ public class DroneManager : MonoBehaviour
                 OpenDroneStatusPanel();
             },
             false,
-            "STATO SONDE",
+            "APRI MAPPA 3D",
             notifId,
             NotificationCategory.ProbeArrival
         );
@@ -352,29 +359,37 @@ public class DroneManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Apre il pannello di stato delle sonde (HangarUI sulla scheda Sonde).
+    /// Apre la Mappa Olografica 3D (ed espande il dock sonde) per controllare/riscattare le sonde.
     /// </summary>
     public void OpenDroneStatusPanel()
     {
-        if (HangarUI.Instance != null)
+        if (NotificationManager.Instance != null)
         {
-            HangarUI.Instance.OpenDronesTab();
+            NotificationManager.Instance.DismissAllNotificationsByCategory(NotificationCategory.ProbeArrival);
         }
-        else
+
+        bool alreadyInMap = (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen)
+                         || (PlanetOrbitCamera.Instance != null && PlanetOrbitCamera.Instance.IsInHoloMapMode);
+
+        if (alreadyInMap)
         {
-            HangarUI hangar = FindFirstObjectByType<HangarUI>(FindObjectsInactive.Include);
-            if (hangar != null)
+            if (HolographicMap3DController.Instance != null)
             {
-                hangar.OpenDronesTab();
+                HolographicMap3DController.Instance.SetProbeDockExpanded(true);
             }
-            else
-            {
-                GameObject statusPanel = GameObject.Find("Drone_Status_Panel") ?? GameObject.Find("drone_status_panel");
-                if (statusPanel != null)
-                {
-                    statusPanel.SetActive(true);
-                }
-            }
+            return;
+        }
+
+        if (PlanetOrbitCamera.Instance != null)
+        {
+            PlanetOrbitCamera.Instance.StartTransitionToHoloMap();
+            return;
+        }
+
+        if (HolographicMap3DController.Instance != null)
+        {
+            HolographicMap3DController.Instance.EnterFullscreenMapMode(fadeHUD: true, prepareForEntryZoom: false);
+            HolographicMap3DController.Instance.SetProbeDockExpanded(true);
         }
     }
 
@@ -639,6 +654,8 @@ public class DroneManager : MonoBehaviour
             ? GameManager.Instance.globalIridiumYieldMultiplier
             : 1.0f;
 
+        float tempoScale = GameManager.Instance != null ? GameManager.Instance.MainLoopTempoScale : 1.0f;
+
         foreach (var sector in allSectors)
         {
             if (sector != null && sectorDatabase.TryGetValue(sector.id, out var progress))
@@ -652,7 +669,7 @@ public class DroneManager : MonoBehaviour
                 }
             }
         }
-        return Mathf.RoundToInt(total);
+        return Mathf.RoundToInt(total * tempoScale);
     }
 
     /// <summary>
@@ -938,7 +955,7 @@ public class DroneManager : MonoBehaviour
         // La durata iniziale riflette la condizione attiva al momento del lancio, il modificatore della Baia Logistica, l'eventuale Wormhole e lo scalare globale
         float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
         float wormholeMult = GetWormholeDurationMultiplier(target);
-        float globalDurMult = GameManager.Instance.globalProbeDurationMultiplier > 0 ? GameManager.Instance.globalProbeDurationMultiplier : 1.0f;
+        float globalDurMult = GameManager.Instance.GetEffectiveProbeDurationMultiplier();
         float flightDuration = Mathf.Max(1f, target.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult);
         string assignedEventId = "";
 
@@ -1061,7 +1078,7 @@ public class DroneManager : MonoBehaviour
 
         float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
         float wormholeMult = GetWormholeDurationMultiplier(target);
-        float globalDurMult = GameManager.Instance.globalProbeDurationMultiplier > 0 ? GameManager.Instance.globalProbeDurationMultiplier : 1.0f;
+        float globalDurMult = GameManager.Instance.GetEffectiveProbeDurationMultiplier();
         float flightDuration = Mathf.Max(1f, target.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult);
         string assignedEventId = "";
 
@@ -1179,8 +1196,8 @@ public class DroneManager : MonoBehaviour
 
         float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
         float wormholeMult = GetWormholeDurationMultiplier(target);
-        float globalDurMult = (GameManager.Instance != null && GameManager.Instance.globalProbeDurationMultiplier > 0)
-            ? GameManager.Instance.globalProbeDurationMultiplier
+        float globalDurMult = (GameManager.Instance != null)
+            ? GameManager.Instance.GetEffectiveProbeDurationMultiplier()
             : 1.0f;
         float flightDuration = Mathf.Max(1f, target.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult);
         string assignedEventId = "";
@@ -1878,7 +1895,7 @@ public class DroneManager : MonoBehaviour
         _colonyUpdateTimer += deltaTime;
         if (_colonyUpdateTimer < COLONY_TICK_INTERVAL) return;
 
-        float elapsed = _colonyUpdateTimer;
+        float elapsed = _colonyUpdateTimer * (GameManager.Instance != null ? GameManager.Instance.MainLoopTempoScale : 1.0f);
         _colonyUpdateTimer = 0f;
 
         if (sectorDatabase == null || sectorDatabase.Count == 0) return;
@@ -1981,7 +1998,8 @@ public class DroneManager : MonoBehaviour
         if (sector == null) return 0f;
 
         float intervalSec = sector.GetColonyShipmentIntervalMinutes() * 60f;
-        return Mathf.Max(0f, intervalSec - progress.colonyShipmentTimer);
+        float durationScale = GameManager.Instance != null ? GameManager.Instance.MainLoopDurationScale : 1.0f;
+        return Mathf.Max(0f, intervalSec - progress.colonyShipmentTimer) * durationScale;
     }
 
     /// <summary>
@@ -2014,7 +2032,8 @@ public class DroneManager : MonoBehaviour
             }
         }
 
-        return hasColony ? minRemaining : -1f;
+        float durationScale = GameManager.Instance != null ? GameManager.Instance.MainLoopDurationScale : 1.0f;
+        return hasColony ? (minRemaining * durationScale) : -1f;
     }
 
     public bool AreAllTheoriesMaxed(SectorTargetSO target)

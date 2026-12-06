@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 40_res_t11_prod
   title: Sintesi di Universi Paralleli
-  description: Aumenta la produzione globale (+10000% per livello).
+  description: Aumenta la produzione globale del +20000% per livello.
   icon: {fileID: 21300000, guid: 97948b786d3e195bd4f40c532468cfff, type: 3}
   costType: 0
   tier: 11
   type: 1
   target: 0
-  bonusValue: 100
+  bonusValue: 200
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 1
-    exponent: 43
-  costFactor: 1.85
-  maxLevel: 50
+    mantissa: 1.125
+    exponent: 26
+  costFactor: 1.15
+  maxLevel: 47
   manualCosts: []

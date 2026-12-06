@@ -65,6 +65,8 @@ public class HolographicOrbitRenderer : MonoBehaviour
     [Header("Finestra di Lancio Olografica (Tier 2-4)")]
     [Tooltip("Ampiezza semintervallo della finestra di allineamento orbitale in gradi (totale = 2x).")]
     public float launchWindowHalfSpanDegrees = 30f;
+    [Tooltip("Arretramento massimo in gradi rispetto all'asse Stella-Aurelia per anticipare il lancio e intercettare il bersaglio vicino al punto più prossimo.")]
+    public float launchWindowMaxBackShiftDegrees = 15f;
     [Tooltip("Linea di rendering dell'arco olografico illuminato per la finestra di lancio.")]
     [SerializeField] private LineRenderer windowArcLine;
 
@@ -76,6 +78,7 @@ public class HolographicOrbitRenderer : MonoBehaviour
     private Vector3[] _orbitPoints;
     private Vector3[] _windowArcPoints;
 
+    private SectorTargetSO _sectorData;
     private float _nominalHelioAngleRad;
     private float _nominalY;
     private Vector3 _stationaryPosition;
@@ -88,6 +91,7 @@ public class HolographicOrbitRenderer : MonoBehaviour
 
     public void Setup(SectorTargetSO sector, HolographicCelestialDot dot, int tier, int tierIndex, int totalInTier, Material lineMaterial)
     {
+        _sectorData = sector != null ? sector : (dot != null ? dot.sectorData : null);
         celestialDot = dot;
         tierLevel = tier;
         if (dot != null) dot.parentOrbit = this;
@@ -300,14 +304,20 @@ public class HolographicOrbitRenderer : MonoBehaviour
             float rRatio = heliocentricRadius / playerOrbitRadius;
             orbitalPeriodSeconds = Mathf.Clamp(playerPeriod * Mathf.Pow(rRatio, 1.5f), 15f, 600f);
 
-            // Distribuzione angolare iniziale su 360°
+            // Distribuzione angolare iniziale su 360° (il primo bersaglio parte centrato nella finestra di lancio)
             float tierAngularStep = 360f / Mathf.Max(1, totalInTier);
-            float initialAngleOffsetDeg = (tierAngularStep * tierIndex + (isExternal ? 25f : -25f)) % 360f;
+            float initialAngleOffsetDeg = Mathf.Repeat((tierAngularStep * tierIndex) - launchWindowMaxBackShiftDegrees, 360f);
             _nominalHelioAngleRad = playerAngleRad + (initialAngleOffsetDeg * Mathf.Deg2Rad);
             currentAnomalyDegrees = 0f;
 
             // Quota Y per leggera inclinazione tridimensionale
             _nominalY = Mathf.Sin((tierIndex + 1) * 1.3f) * (inclinationDegrees * 0.035f * tierMultiplier);
+        }
+
+        // Nel Tier 2, 3 e 4 le velocità angolari delle destinazioni sono ridotte a 1/3 (periodo triplicato)
+        if (tier >= 2 && tier <= 4)
+        {
+            orbitalPeriodSeconds *= 3f;
         }
     }
 
@@ -499,14 +509,7 @@ public class HolographicOrbitRenderer : MonoBehaviour
         windowArcLine.startWidth = effectiveWidth;
         windowArcLine.endWidth = effectiveWidth;
 
-        float playerAngleDeg = 0f;
-        if (HolographicMap3DController.Instance != null)
-        {
-            playerAngleDeg = HolographicMap3DController.Instance.GetPlayerPlanetOrbitalAngleDeg();
-        }
-
-        float leadAngleDeg = isExternalOrbit ? 25f : -25f;
-        float idealTargetAngleDeg = Mathf.Repeat(playerAngleDeg + leadAngleDeg, 360f);
+        float idealTargetAngleDeg = GetIdealLaunchWindowAngleDeg();
 
         float halfSpanDeg = launchWindowHalfSpanDegrees;
         float startAngleDeg = idealTargetAngleDeg - halfSpanDeg;
@@ -553,6 +556,53 @@ public class HolographicOrbitRenderer : MonoBehaviour
     }
 
     /// <summary>
+    /// Restituisce l'angolo eliocentrico ideale (in gradi) in cui deve trovarsi il pianeta bersaglio al momento del lancio:
+    /// leggermente arretrato rispetto all'asse Stella-Aurelia (punto di minima distanza) in senso contrario alla rivoluzione,
+    /// così da rendere minimo il percorso complessivo di andata e ritorno.
+    /// </summary>
+    public float GetIdealLaunchWindowAngleDeg()
+    {
+        float playerAngleDeg;
+        if (HolographicMap3DController.Instance != null)
+        {
+            playerAngleDeg = HolographicMap3DController.Instance.GetPlayerPlanetOrbitalAngleDeg();
+        }
+        else
+        {
+            Vector3 dir = starDirection != Vector3.zero ? starDirection.normalized : new Vector3(-0.35f, 0f, 0.936f).normalized;
+            playerAngleDeg = Mathf.Repeat(Mathf.Atan2(-dir.z, -dir.x) * Mathf.Rad2Deg, 360f);
+        }
+
+        float omega = 360f / Mathf.Max(0.1f, orbitalPeriodSeconds);
+        float effectiveDuration = GetEffectiveFlightDurationSeconds();
+        float maxBackShift = Mathf.Clamp(launchWindowMaxBackShiftDegrees, 0f, 45f);
+        float backShiftDeg = effectiveDuration > 0f
+            ? Mathf.Clamp(omega * (effectiveDuration * 0.5f), 0f, maxBackShift)
+            : maxBackShift;
+
+        return Mathf.Repeat(playerAngleDeg - backShiftDeg, 360f);
+    }
+
+    private float GetEffectiveFlightDurationSeconds()
+    {
+        SectorTargetSO sector = _sectorData != null ? _sectorData : (celestialDot != null ? celestialDot.sectorData : null);
+        if (sector == null) return 0f;
+
+        SectorConditionSO condition = SectorConditionManager.Instance != null
+            ? SectorConditionManager.Instance.GetActiveCondition(sector.id)
+            : null;
+
+        float condDurMult = condition != null ? Mathf.Max(0.1f, condition.durationMultiplier) : 1.0f;
+        float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
+        float wormholeMult = DroneManager.Instance != null ? DroneManager.Instance.GetWormholeDurationMultiplier(sector) : 1.0f;
+        float globalDurMult = GameManager.Instance != null
+            ? GameManager.Instance.GetEffectiveProbeDurationMultiplier()
+            : 1.0f;
+
+        return Mathf.Max(1f, sector.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult);
+    }
+
+    /// <summary>
     /// Restituisce se la finestra di lancio è aperta. Se chiusa, secondsUntilOpen indica i secondi all'apertura.
     /// </summary>
     public bool IsLaunchWindowOpen(out float secondsUntilOpen, out float windowDuration)
@@ -566,16 +616,7 @@ public class HolographicOrbitRenderer : MonoBehaviour
             return true;
         }
 
-        float playerAngleDeg = 0f;
-        float playerPeriod = GetPlayerBasePeriod(tierLevel);
-        if (HolographicMap3DController.Instance != null)
-        {
-            playerAngleDeg = HolographicMap3DController.Instance.GetPlayerPlanetOrbitalAngleDeg();
-            playerPeriod = HolographicMap3DController.Instance.GetPlayerOrbitalPeriodSeconds();
-        }
-
-        float leadAngleDeg = isExternalOrbit ? 25f : -25f;
-        float idealTargetAngleDeg = Mathf.Repeat(playerAngleDeg + leadAngleDeg, 360f);
+        float idealTargetAngleDeg = GetIdealLaunchWindowAngleDeg();
         float currentTargetAngleDeg = GetCurrentOrbitalAngleDeg();
 
         float deltaDeg = Mathf.Abs(Mathf.DeltaAngle(currentTargetAngleDeg, idealTargetAngleDeg));
@@ -595,7 +636,7 @@ public class HolographicOrbitRenderer : MonoBehaviour
         float entranceAngleDeg = Mathf.Repeat(idealTargetAngleDeg - halfSpan, 360f);
         float forwardDistanceDeg = Mathf.Repeat(entranceAngleDeg - currentTargetAngleDeg, 360f);
 
-        secondsUntilOpen = Mathf.Clamp(forwardDistanceDeg / omega, 1f, orbitalPeriodSeconds);
+        secondsUntilOpen = Mathf.Clamp(forwardDistanceDeg / omega, 0.1f, orbitalPeriodSeconds);
         return false;
     }
 

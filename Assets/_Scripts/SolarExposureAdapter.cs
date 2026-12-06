@@ -203,6 +203,13 @@ public class SolarExposureAdapter : MonoBehaviour
     private PlanetGenerator _cachedPlanetGenerator;
     private bool _hasInitializedVisibility = false;
 
+    // Cache per evitare aggiornamenti continui di MaterialPropertyBlock e SkyMaterial a camera ferma
+    private float _lastAppliedCoronaVis = -1f;
+    private float _lastAppliedRayOffset = float.NaN;
+    private Vector3 _lastAppliedPlanetCenter = new Vector3(float.NaN, 0f, 0f);
+    private float _lastAppliedPlanetRadius = -1f;
+    private float _lastAppliedStarVis = -1f;
+
     public Color OriginalBaseColor => _originalBaseColor;
     public Color OriginalNebulaColor => _originalNebulaColor;
 
@@ -248,12 +255,23 @@ public class SolarExposureAdapter : MonoBehaviour
     {
         AutoDetectReferences();
         CacheOriginalSkyColors();
+        ResetVisualUpdateCaches();
     }
 
     private void OnDisable()
     {
         RestoreSkyColors();
         RestoreCoronaState();
+        ResetVisualUpdateCaches();
+    }
+
+    private void ResetVisualUpdateCaches()
+    {
+        _lastAppliedCoronaVis = -1f;
+        _lastAppliedRayOffset = float.NaN;
+        _lastAppliedPlanetCenter = new Vector3(float.NaN, 0f, 0f);
+        _lastAppliedPlanetRadius = -1f;
+        _lastAppliedStarVis = -1f;
     }
 
     private void OnDestroy()
@@ -552,6 +570,30 @@ public class SolarExposureAdapter : MonoBehaviour
     {
         bool isVisible = visFraction > 0.0001f;
 
+        float orbitAngle = isVisible ? CalculateCameraOrbitAngle() : 0f;
+        float rayOffset = orbitAngle * cameraRayTrackRatio;
+
+        Vector3 effCenter = Vector3.zero;
+        float effRadius = 0f;
+        if (isVisible && enablePlanetOcclusion && planetTransform != null)
+        {
+            ResolveEffectivePlanetMetrics(out effCenter, out effRadius);
+        }
+
+        if (Application.isPlaying &&
+            Mathf.Abs(visFraction - _lastAppliedCoronaVis) < 0.0002f &&
+            (!isVisible || (Mathf.Abs(rayOffset - _lastAppliedRayOffset) < 0.0002f &&
+                            (effCenter - _lastAppliedPlanetCenter).sqrMagnitude < 1e-6f &&
+                            Mathf.Abs(effRadius - _lastAppliedPlanetRadius) < 0.0002f)))
+        {
+            return;
+        }
+
+        _lastAppliedCoronaVis = visFraction;
+        _lastAppliedRayOffset = rayOffset;
+        _lastAppliedPlanetCenter = effCenter;
+        _lastAppliedPlanetRadius = effRadius;
+
         float sizeFactor = isVisible ? Mathf.Pow(visFraction, coronaSizePower) : 0f;
         float intensityFactor = isVisible ? Mathf.Pow(visFraction, coronaIntensityPower) : 0f;
 
@@ -571,9 +613,6 @@ public class SolarExposureAdapter : MonoBehaviour
                 if (_coronaPropertyBlock == null)
                     _coronaPropertyBlock = new MaterialPropertyBlock();
 
-                float orbitAngle = CalculateCameraOrbitAngle();
-                float rayOffset = orbitAngle * cameraRayTrackRatio;
-
                 sunCoronaRenderer.GetPropertyBlock(_coronaPropertyBlock);
                 _coronaPropertyBlock.SetFloat(OverallIntensityPropID, haloOverallIntensity);
                 _coronaPropertyBlock.SetFloat(CoronaIntensityPropID, haloCoronaIntensity);
@@ -589,7 +628,6 @@ public class SolarExposureAdapter : MonoBehaviour
                 // Occlusione analitica del corpo planetario per il billboard della corona
                 if (enablePlanetOcclusion && planetTransform != null)
                 {
-                    ResolveEffectivePlanetMetrics(out Vector3 effCenter, out float effRadius);
                     _coronaPropertyBlock.SetVector(PlanetCenterWSPropID, effCenter);
                     _coronaPropertyBlock.SetFloat(PlanetRadiusPropID, effRadius);
                     _coronaPropertyBlock.SetFloat(PlanetOcclusionEnabledPropID, 1.0f);
@@ -658,6 +696,12 @@ public class SolarExposureAdapter : MonoBehaviour
 
     private void ApplySkyExposure(float starVisibility)
     {
+        if (Application.isPlaying && Mathf.Abs(starVisibility - _lastAppliedStarVis) < 0.0002f)
+        {
+            return;
+        }
+        _lastAppliedStarVis = starVisibility;
+
         Material mat = GetSkyMaterial();
         if (mat == null) return;
 

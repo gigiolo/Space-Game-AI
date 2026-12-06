@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 41_res_t11_cap
   title: Dominio del Multiverso
-  description: Aumenta il limite di Emitter (+125 per livello).
+  description: Aumenta il limite di Emitter di +150 per livello.
   icon: {fileID: 21300000, guid: e96a7aeaa8cd0c8d07683f5a7f607b9e, type: 3}
   costType: 0
   tier: 11
   type: 0
   target: 2
-  bonusValue: 125
+  bonusValue: 150
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 4
-    exponent: 43
-  costFactor: 2.6
+    mantissa: 1.65
+    exponent: 26
+  costFactor: 1.85
   maxLevel: 10
   manualCosts: []

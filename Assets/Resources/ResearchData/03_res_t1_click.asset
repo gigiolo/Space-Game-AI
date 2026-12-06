@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 03_res_t1_click
   title: Sovraccarico Manuale
-  description: Incrementa il valore massimo dell'impulso gravitazione di +0.5 volte
+  description: Potenzia il moltiplicatore dell'Energy Button (+0.10x per livello).
   icon: {fileID: 21300000, guid: 6861ef9ddb7ab5e0ccd06b6b9aa83819, type: 3}
   costType: 0
   tier: 1
   type: 0
   target: 1
-  bonusValue: 0.5
+  bonusValue: 0.1
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 5
+    mantissa: 4
     exponent: 0
-  costFactor: 1.6
-  maxLevel: 14
+  costFactor: 1.7
+  maxLevel: 8
   manualCosts: []

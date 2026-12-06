@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 25_res_t7_cap
   title: Ingegneria Galattica
-  description: Aumenta il limite di Emitter (+75 per livello).
+  description: Aumenta il limite di Emitter di +75 per livello.
   icon: {fileID: 21300000, guid: 9330726feaaea1728533aa54bcb33141, type: 3}
   costType: 0
   tier: 7
@@ -24,8 +24,8 @@ MonoBehaviour:
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 8
-    exponent: 17
-  costFactor: 2.2
-  maxLevel: 20
+    mantissa: 7.92
+    exponent: 13
+  costFactor: 1.38
+  maxLevel: 18
   manualCosts: []

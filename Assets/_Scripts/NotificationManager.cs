@@ -261,6 +261,25 @@ public class NotificationManager : MonoBehaviour
         }
     }
 
+    public void DismissAllNotificationsByCategory(NotificationCategory category)
+    {
+        PruneNullButtons();
+        for (int i = _activeButtons.Count - 1; i >= 0; i--)
+        {
+            var btn = _activeButtons[i];
+            if (btn != null && btn.Data != null && btn.Data.category == category)
+            {
+                btn.Dismiss();
+                _activeButtons.RemoveAt(i);
+            }
+        }
+
+        if (popupWindow != null && popupWindow.IsOpen && popupWindow.CurrentData != null && popupWindow.CurrentData.category == category)
+        {
+            popupWindow.Close();
+        }
+    }
+
     public void SpawnLogisticsBottleneckNotification()
     {
         if (HasNotification(LOGISTICS_NOTIFICATION_ID)) return;

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 10_res_t3_log
   title: Logistica a Wormhole
-  description: "Aumenta la capacit\xE0 logistica (+200% per livello)."
+  description: "Aumenta la capacit\xE0 logistica del +200% per livello."
   icon: {fileID: 21300000, guid: 7d882d00a299d9e541d285272badccff, type: 3}
   costType: 0
   tier: 3
@@ -24,8 +24,8 @@ MonoBehaviour:
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 3
+    mantissa: 2
     exponent: 4
-  costFactor: 1.5
-  maxLevel: 40
+  costFactor: 1.2
+  maxLevel: 31
   manualCosts: []

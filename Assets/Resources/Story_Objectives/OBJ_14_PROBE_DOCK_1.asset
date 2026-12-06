@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a4c494ea1f8bfa47880a33c2f826469, type: 3}
+  m_Name: OBJ_14_PROBE_DOCK_1
+  m_EditorClassIdentifier: Assembly-CSharp::StoryObjectiveSO
+  objectiveId: OBJ_14_PROBE_DOCK_1
+  orderIndex: 14
+  storyPhase: 4
+  title: Costruisci il Dock Sonde Orbitale
+  description: Completa il Dock Sonde Orbitale (Lv. 1) per ridurre i tempi di volo
+    interstellari.
+  objectiveType: 3
+  targetIntValue: 1
+  targetBigDoubleValue: 0
+  targetStringId: probe_dock
+  targetSector: {fileID: 0}
+  rewardStoryChapter: {fileID: 0}
+  mapBeaconSectorOverride: {fileID: 0}
+  rewardType: 1
+  rewardEnergyMinutes: 0
+  rewardMinEnergy: 0
+  rewardIridiumAmount: 60

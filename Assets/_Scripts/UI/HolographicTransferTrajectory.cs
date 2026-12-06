@@ -1,5 +1,6 @@
 // --- File: _Scripts\UI\HolographicTransferTrajectory.cs ---
 using UnityEngine;
+using UnityEngine.UI;
 using System.Collections.Generic;
 using System;
 
@@ -17,8 +18,15 @@ public class HolographicTransferTrajectory : MonoBehaviour
         public int slotIndex;
         public LineRenderer trajectoryLine;
         public GameObject shipInstance;
+        public SpriteRenderer dotSpriteRenderer;
+        public LineRenderer verticalStemLine;
+        public Transform iconRootTransform;
+        public GameObject instantiatedCustomIcon;
+        public SpriteRenderer iconSpriteRenderer;
         public LineRenderer shipTrail;
         public readonly List<Vector3> trailPoints = new List<Vector3>();
+        public Vector3 lastShipPos;
+        public bool hasShipPos;
         public int lastTier = -1;
         public Color targetColor;
     }
@@ -76,19 +84,42 @@ public class HolographicTransferTrajectory : MonoBehaviour
     public Color trailEndColor = new Color(0.2f, 1f, 0.95f, 0.80f);
 
     [Header("Visualizzazione Sonda 3D")]
-    [Tooltip("Sprite per l'icona della sonda in volo. Se null, viene cercata la configurazione da RadarCartograficoController o da Resources.")]
+    [Tooltip("Sprite per il pallino della sonda in volo sulla traiettoria.")]
     public Sprite probeSprite;
-    [Tooltip("Colore/tinta della sonda 3D in volo.")]
+    [Tooltip("Colore/tinta del pallino della sonda 3D in volo.")]
     public Color probeColor = new Color(0.2f, 1f, 0.95f, 1f);
-    [Tooltip("Scala dell'icona della sonda nel mondo 3D.")]
+    [Tooltip("Scala del pallino della sonda nel mondo 3D.")]
     public float probeScale = 1.25f;
-    [Tooltip("Se true, l'icona della sonda mantiene dimensioni costanti a schermo durante lo zoom della telecamera.")]
+    [Tooltip("Se true, il pallino e il segnalatore della sonda mantengono dimensioni costanti a schermo durante lo zoom della telecamera.")]
     public bool keepConstantScreenSize = true;
     [Tooltip("Distanza focale di riferimento per il calcolo delle dimensioni costanti (Tier 1 = 18).")]
     public float referenceDistance = 18f;
 
+    [Header("Segnalatore Sonda 3D (Stile Destinazioni)")]
+    [Tooltip("Se true, mostra sopra ciascuna sonda in volo lo stelo verticale con il segnalatore identico ai settori.")]
+    public bool showProbeIndicator = true;
+    [Tooltip("Prefab personalizzato dell'icona da istanziare in cima al segmento verticale (es. HoloIconPrefab).")]
+    public GameObject customIconPrefab;
+    [Tooltip("Icona costante mostrata nel segnalatore di tutte le sonde in viaggio (se null carica Icons/spaceship).")]
+    public Sprite probeMarkerIconSprite;
+    [Tooltip("Colore statico del contorno circolare del segnalatore sonda (nessuna colorazione dinamica).")]
+    public Color probeIndicatorRingColor = new Color(0f, 0.95f, 1f, 0.85f);
+    [Tooltip("Altezza base dello stelo verticale che sale dalla traiettoria verso l'icona.")]
+    public float stemHeight = 0.45f;
+    [Tooltip("Spessore del segmento verticale.")]
+    public float stemWidth = 0.012f;
+    [Tooltip("Colore del segmento verticale (se alpha <= 0.05 eredita probeColor).")]
+    public Color stemColor = new Color(0.7f, 0.7f, 0.7f, 1f);
+    [Tooltip("Raggio di riferimento dell'anello per calcolare la scala dell'icona (allineato ai settori).")]
+    public float ringRadius = 0.16f;
+    [Tooltip("Moltiplicatore di scala per l'icona del segnalatore sonda.")]
+    public float iconScaleMultiplier = 1.0f;
+
     private Camera _holoCamera;
-    private Sprite _cachedSatelliteSprite;
+    private Sprite _cachedProceduralCircleSprite;
+    private Sprite _cachedSpaceshipSprite;
+    private Material _sharedSpriteMaterial;
+    private Material _sharedStemMaterial;
     private int _currentTier = 1;
     private readonly Dictionary<int, ActiveFlightVisual> _activeFlights = new Dictionary<int, ActiveFlightVisual>();
     private readonly HashSet<HolographicCelestialDot> _trackedIncomingDots = new HashSet<HolographicCelestialDot>();
@@ -109,27 +140,30 @@ public class HolographicTransferTrajectory : MonoBehaviour
 
     public Sprite GetProbeSprite()
     {
+        return GetProbeDotSprite();
+    }
+
+    public Sprite GetProbeDotSprite()
+    {
         if (probeSprite != null) return probeSprite;
 
-        if (RadarCartograficoController.Instance != null && RadarCartograficoController.Instance.ProbeIconSprite != null)
+        if (_cachedProceduralCircleSprite == null)
         {
-            return RadarCartograficoController.Instance.ProbeIconSprite;
+            _cachedProceduralCircleSprite = HolographicMap3DController.CreateProceduralCircleSprite();
         }
+        return _cachedProceduralCircleSprite;
+    }
 
-        if (NotificationManager.Instance != null && NotificationManager.Instance.probeIcon != null)
-        {
-            return NotificationManager.Instance.probeIcon;
-        }
+    public Sprite GetProbeMarkerIconSprite()
+    {
+        if (probeMarkerIconSprite != null) return probeMarkerIconSprite;
 
-        if (_cachedSatelliteSprite == null)
+        if (_cachedSpaceshipSprite == null)
         {
-            _cachedSatelliteSprite = Resources.Load<Sprite>("Icons/probe_voyager")
-                                  ?? Resources.Load<Sprite>("Icons/probe_pathfinder")
-                                  ?? Resources.Load<Sprite>("Icons/probe_orbital")
-                                  ?? Resources.Load<Sprite>("Icons/satellite")
-                                  ?? Resources.Load<Sprite>("satellite");
+            _cachedSpaceshipSprite = Resources.Load<Sprite>("Icons/spaceship")
+                                  ?? Resources.Load<Sprite>("spaceship");
         }
-        return _cachedSatelliteSprite;
+        return _cachedSpaceshipSprite;
     }
 
     public void SetProbeVisuals(Sprite sprite, Color? color = null, float? scale = null)
@@ -138,23 +172,52 @@ public class HolographicTransferTrajectory : MonoBehaviour
         if (color.HasValue) probeColor = color.Value;
         if (scale.HasValue) probeScale = scale.Value;
 
-        Sprite current = GetProbeSprite();
+        Sprite dotSprite = GetProbeDotSprite();
         foreach (var kvp in _activeFlights)
         {
             if (kvp.Value == null) continue;
-            if (kvp.Value.shipInstance != null)
+            if (kvp.Value.dotSpriteRenderer != null)
             {
-                var sr = kvp.Value.shipInstance.GetComponent<SpriteRenderer>();
-                if (sr != null)
-                {
-                    if (current != null) sr.sprite = current;
-                    sr.color = probeColor;
-                }
+                if (dotSprite != null) kvp.Value.dotSpriteRenderer.sprite = dotSprite;
+                kvp.Value.dotSpriteRenderer.color = probeColor;
             }
             if (kvp.Value.shipTrail != null)
             {
                 kvp.Value.shipTrail.startColor = trailStartColor;
                 kvp.Value.shipTrail.endColor = trailEndColor;
+            }
+        }
+    }
+
+    public void RefreshActiveProbeMarkers()
+    {
+        Sprite dotSprite = GetProbeDotSprite();
+        Color effectiveStemCol = GetEffectiveStemColor();
+
+        foreach (var kvp in _activeFlights)
+        {
+            var visual = kvp.Value;
+            if (visual == null) continue;
+
+            if (visual.dotSpriteRenderer != null)
+            {
+                if (dotSprite != null) visual.dotSpriteRenderer.sprite = dotSprite;
+                visual.dotSpriteRenderer.color = probeColor;
+            }
+
+            if (visual.verticalStemLine != null)
+            {
+                visual.verticalStemLine.startWidth = stemWidth;
+                visual.verticalStemLine.endWidth = stemWidth;
+                visual.verticalStemLine.startColor = effectiveStemCol;
+                visual.verticalStemLine.endColor = effectiveStemCol;
+            }
+
+            SetupProbeIconVisuals(visual);
+
+            if (visual.hasShipPos && visual.shipInstance != null && visual.shipInstance.activeSelf)
+            {
+                UpdateShipVisual(visual, visual.lastShipPos);
             }
         }
     }
@@ -214,6 +277,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
                     if (preVisual.trajectoryLine != null) preVisual.trajectoryLine.enabled = false;
                     if (preVisual.shipInstance != null) preVisual.shipInstance.SetActive(false);
                     if (preVisual.shipTrail != null) preVisual.shipTrail.enabled = false;
+                    preVisual.hasShipPos = false;
                     preVisual.trailPoints.Clear();
                 }
                 continue;
@@ -582,23 +646,124 @@ public class HolographicTransferTrajectory : MonoBehaviour
 
     private void UpdateShipVisual(ActiveFlightVisual visual, Vector3 shipPos)
     {
-        if (visual.shipInstance == null) return;
+        if (visual == null || visual.shipInstance == null) return;
 
+        visual.lastShipPos = shipPos;
+        visual.hasShipPos = true;
         visual.shipInstance.transform.position = shipPos;
+
         if (_holoCamera == null) return;
 
-        visual.shipInstance.transform.rotation = _holoCamera.transform.rotation;
         float dist = Vector3.Distance(_holoCamera.transform.position, shipPos);
-        float scaleFactor = dist / Mathf.Max(0.1f, referenceDistance);
-        visual.shipInstance.transform.localScale = keepConstantScreenSize
-            ? Vector3.one * (probeScale * scaleFactor)
-            : Vector3.one * probeScale;
+        float linearRatio = dist / Mathf.Max(0.1f, referenceDistance);
+        float iconScaleFactor = keepConstantScreenSize ? linearRatio : 1f;
 
-        var sRing = visual.shipInstance.GetComponentInChildren<LineRenderer>();
-        if (sRing != null)
+        float tierMultiplier = HolographicMap3DController.GetTierScaleMultiplier(_currentTier);
+        float baseTierDist = referenceDistance * tierMultiplier;
+        float distRatioFromTierBase = dist / Mathf.Max(0.1f, baseTierDist);
+        float dotScaleFactor = tierMultiplier * Mathf.Pow(Mathf.Max(0.01f, distRatioFromTierBase), 0.35f);
+
+        // 1. Pallino pieno sulla traiettoria (analogo al MapDot dei settori)
+        if (visual.dotSpriteRenderer != null)
         {
-            sRing.startWidth = 0.05f * scaleFactor;
-            sRing.endWidth = 0.05f * scaleFactor;
+            visual.dotSpriteRenderer.transform.localPosition = Vector3.zero;
+            visual.dotSpriteRenderer.transform.rotation = _holoCamera.transform.rotation;
+            float effectiveDotScale = keepConstantScreenSize
+                ? (probeScale * dotScaleFactor)
+                : (probeScale * tierMultiplier);
+            visual.dotSpriteRenderer.transform.localScale = Vector3.one * effectiveDotScale;
+        }
+
+        bool hideIndicatorNearCamera = HolographicMap3DController.Instance != null
+            && (HolographicMap3DController.Instance.IsReturningToPlanet || HolographicMap3DController.Instance.IsEnteringMap)
+            && dist < 7.0f;
+        bool indicatorActive = showProbeIndicator && !hideIndicatorNearCamera;
+
+        // 2. Segmento verticale (stelo)
+        float currentStemHeight = stemHeight * iconScaleFactor;
+        Vector3 basePos = shipPos;
+        Vector3 topPos = basePos + (Vector3.up * currentStemHeight);
+
+        if (visual.verticalStemLine != null)
+        {
+            visual.verticalStemLine.enabled = indicatorActive;
+            if (indicatorActive)
+            {
+                visual.verticalStemLine.startWidth = stemWidth;
+                visual.verticalStemLine.endWidth = stemWidth;
+                visual.verticalStemLine.SetPosition(0, basePos);
+                visual.verticalStemLine.SetPosition(1, topPos);
+            }
+        }
+
+        // 3. Segnalatore grafico della sonda in cima allo stelo (identico ai settori, senza contorno dinamico)
+        if (visual.iconRootTransform != null)
+        {
+            if (visual.iconRootTransform.gameObject.activeSelf != indicatorActive)
+            {
+                visual.iconRootTransform.gameObject.SetActive(indicatorActive);
+            }
+
+            if (indicatorActive)
+            {
+                visual.iconRootTransform.position = topPos;
+                visual.iconRootTransform.rotation = _holoCamera.transform.rotation;
+
+                bool isUIPrefab = customIconPrefab != null && customIconPrefab.GetComponent<RectTransform>() != null;
+                if (isUIPrefab)
+                {
+                    Canvas iconCanvas = visual.iconRootTransform.GetComponent<Canvas>();
+                    if (iconCanvas != null)
+                    {
+                        if (!iconCanvas.enabled) iconCanvas.enabled = true;
+                        if (iconCanvas.worldCamera != _holoCamera) iconCanvas.worldCamera = _holoCamera;
+                    }
+
+                    RectTransform iconRt = visual.instantiatedCustomIcon != null
+                        ? visual.instantiatedCustomIcon.GetComponent<RectTransform>()
+                        : null;
+                    float pixelWidth = 130f;
+                    if (iconRt != null)
+                    {
+                        if (iconRt.rect.width > 5f) pixelWidth = iconRt.rect.width;
+                        else if (iconRt.sizeDelta.x > 5f) pixelWidth = iconRt.sizeDelta.x;
+                    }
+
+                    RectTransform rootRt = visual.iconRootTransform.GetComponent<RectTransform>();
+                    if (rootRt != null)
+                    {
+                        rootRt.sizeDelta = new Vector2(pixelWidth, pixelWidth);
+                    }
+
+                    float targetWorldDiameter = (ringRadius * 2.2f * iconScaleMultiplier) * iconScaleFactor;
+                    float uiScale = targetWorldDiameter / pixelWidth;
+                    visual.iconRootTransform.localScale = Vector3.one * uiScale;
+                }
+                else
+                {
+                    if (visual.iconSpriteRenderer != null && !visual.iconSpriteRenderer.enabled)
+                    {
+                        visual.iconSpriteRenderer.enabled = true;
+                        visual.iconSpriteRenderer.gameObject.SetActive(true);
+                    }
+                    float effectiveIconScale = (ringRadius * 0.72f * iconScaleMultiplier) * iconScaleFactor;
+                    visual.iconRootTransform.localScale = Vector3.one * effectiveIconScale;
+                }
+            }
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (_holoCamera == null) return;
+
+        foreach (var kvp in _activeFlights)
+        {
+            var visual = kvp.Value;
+            if (visual == null || !visual.hasShipPos || visual.shipInstance == null || !visual.shipInstance.activeSelf)
+                continue;
+
+            UpdateShipVisual(visual, visual.lastShipPos);
         }
     }
 
@@ -707,53 +872,308 @@ public class HolographicTransferTrajectory : MonoBehaviour
         visual.shipTrail.endColor = trailEndColor;
         visual.shipTrail.enabled = false;
 
-        // 3. Icona Sonda / Satellite in volo (SpriteRenderer billboard + alone luminoso)
+        // 3. Struttura Segnalatore Sonda (identica ai settori: pallino su traiettoria + stelo verticale + icona spaceship)
         GameObject shipGo = new GameObject($"Ship_Slot_{slotIndex}");
         shipGo.transform.SetParent(transform, false);
+        visual.shipInstance = shipGo;
 
-        Sprite currentSprite = GetProbeSprite();
-        if (currentSprite != null)
+        SetupProbeMapDot(visual);
+        SetupProbeVerticalStem(visual);
+        SetupProbeIconVisuals(visual);
+
+        return visual;
+    }
+
+    private Material GetSharedSpriteMaterial()
+    {
+        if (_sharedSpriteMaterial == null)
         {
-            var sr = shipGo.AddComponent<SpriteRenderer>();
-            sr.sprite = currentSprite;
-            sr.color = probeColor;
-            shipGo.transform.localScale = Vector3.one * probeScale;
+            Shader sShader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+            if (sShader == null) sShader = Shader.Find("Sprites/Default");
+            if (sShader != null)
+            {
+                _sharedSpriteMaterial = new Material(sShader);
+            }
+        }
+        return _sharedSpriteMaterial;
+    }
+
+    private Material GetSharedStemMaterial()
+    {
+        if (_sharedStemMaterial == null)
+        {
+            Shader sShader = Shader.Find("Aetheris/HologramAdditive");
+            if (sShader == null) sShader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (sShader == null) sShader = Shader.Find("Sprites/Default");
+            if (sShader != null)
+            {
+                _sharedStemMaterial = new Material(sShader);
+            }
+        }
+        return _sharedStemMaterial;
+    }
+
+    private Color GetEffectiveStemColor()
+    {
+        return stemColor.a > 0.05f
+            ? stemColor
+            : new Color(probeColor.r, probeColor.g, probeColor.b, 0.65f);
+    }
+
+    private void SetupProbeMapDot(ActiveFlightVisual visual)
+    {
+        if (visual == null || visual.shipInstance == null) return;
+
+        if (visual.dotSpriteRenderer == null)
+        {
+            GameObject dotGo = new GameObject("MapDot");
+            dotGo.transform.SetParent(visual.shipInstance.transform, false);
+            visual.dotSpriteRenderer = dotGo.AddComponent<SpriteRenderer>();
+        }
+
+        visual.dotSpriteRenderer.sprite = GetProbeDotSprite();
+        visual.dotSpriteRenderer.color = probeColor;
+
+        Material spriteMat = GetSharedSpriteMaterial();
+        if (spriteMat != null)
+        {
+            visual.dotSpriteRenderer.sharedMaterial = spriteMat;
+        }
+    }
+
+    private void SetupProbeVerticalStem(ActiveFlightVisual visual)
+    {
+        if (visual == null || visual.shipInstance == null) return;
+
+        if (visual.verticalStemLine == null)
+        {
+            GameObject stemGo = new GameObject("VerticalStem");
+            stemGo.transform.SetParent(visual.shipInstance.transform, false);
+            visual.verticalStemLine = stemGo.AddComponent<LineRenderer>();
+        }
+
+        visual.verticalStemLine.useWorldSpace = true;
+        visual.verticalStemLine.positionCount = 2;
+        visual.verticalStemLine.startWidth = stemWidth;
+        visual.verticalStemLine.endWidth = stemWidth;
+        visual.verticalStemLine.alignment = LineAlignment.View;
+
+        Material stemMat = GetSharedStemMaterial();
+        if (stemMat != null)
+        {
+            visual.verticalStemLine.sharedMaterial = stemMat;
+        }
+        else if (trajectoryMaterial != null)
+        {
+            visual.verticalStemLine.sharedMaterial = trajectoryMaterial;
+        }
+
+        Color effectiveStemCol = GetEffectiveStemColor();
+        visual.verticalStemLine.startColor = effectiveStemCol;
+        visual.verticalStemLine.endColor = effectiveStemCol;
+    }
+
+    private void SetupProbeIconVisuals(ActiveFlightVisual visual)
+    {
+        if (visual == null || visual.shipInstance == null) return;
+
+        if (visual.iconRootTransform == null)
+        {
+            GameObject rootGo = new GameObject("ProbeIconRoot", typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup));
+            rootGo.transform.SetParent(visual.shipInstance.transform, false);
+            visual.iconRootTransform = rootGo.transform;
         }
         else
         {
-            var sphereMesh = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            var mf = shipGo.AddComponent<MeshFilter>();
-            mf.sharedMesh = sphereMesh.GetComponent<MeshFilter>().sharedMesh;
-            DestroyImmediate(sphereMesh);
-            var mr = shipGo.AddComponent<MeshRenderer>();
-            if (trajectoryMaterial != null) mr.sharedMaterial = trajectoryMaterial;
-            shipGo.transform.localScale = Vector3.one * 0.7f;
+            if (visual.iconRootTransform.GetComponent<Canvas>() == null)
+            {
+                visual.iconRootTransform.gameObject.AddComponent<Canvas>();
+            }
+            if (visual.iconRootTransform.GetComponent<CanvasGroup>() == null)
+            {
+                visual.iconRootTransform.gameObject.AddComponent<CanvasGroup>();
+            }
         }
 
-        // Anello luminoso attorno alla sonda in volo (LineAlignment.View)
-        GameObject ringGo = new GameObject("ShipGlowRing");
-        ringGo.transform.SetParent(shipGo.transform, false);
-        var sRing = ringGo.AddComponent<LineRenderer>();
-        sRing.useWorldSpace = false;
-        sRing.alignment = LineAlignment.View;
-        sRing.loop = true;
-        sRing.positionCount = 20;
-        sRing.startWidth = 0.08f;
-        sRing.endWidth = 0.08f;
-        if (trajectoryMaterial != null) sRing.sharedMaterial = trajectoryMaterial;
-        sRing.startColor = new Color(0f, 1f, 0.9f, 0.95f);
-        sRing.endColor = new Color(0f, 1f, 0.9f, 0.95f);
+        Sprite shipIconSprite = GetProbeMarkerIconSprite();
 
-        Vector3[] rPts = new Vector3[20];
-        for (int k = 0; k < 20; k++)
+        if (customIconPrefab != null)
         {
-            float rad = (k / 20f) * Mathf.PI * 2f;
-            rPts[k] = new Vector3(Mathf.Cos(rad) * 0.55f, Mathf.Sin(rad) * 0.55f, 0f);
-        }
-        sRing.SetPositions(rPts);
+            if (visual.iconSpriteRenderer != null && visual.iconSpriteRenderer.gameObject != null)
+            {
+                visual.iconSpriteRenderer.gameObject.SetActive(false);
+            }
 
-        visual.shipInstance = shipGo;
-        return visual;
+            bool isUIPrefab = customIconPrefab.GetComponent<RectTransform>() != null;
+            Canvas iconCanvas = visual.iconRootTransform.GetComponent<Canvas>();
+            if (iconCanvas != null)
+            {
+                iconCanvas.enabled = isUIPrefab;
+                if (isUIPrefab)
+                {
+                    iconCanvas.renderMode = RenderMode.WorldSpace;
+                    iconCanvas.overrideSorting = true;
+                    iconCanvas.sortingOrder = 55;
+                    if (_holoCamera != null) iconCanvas.worldCamera = _holoCamera;
+                }
+            }
+
+            CanvasGroup cg = visual.iconRootTransform.GetComponent<CanvasGroup>();
+            if (cg != null)
+            {
+                cg.alpha = 1f;
+                cg.blocksRaycasts = false;
+                cg.interactable = false;
+            }
+
+            if (visual.instantiatedCustomIcon == null || visual.instantiatedCustomIcon.name != customIconPrefab.name)
+            {
+                if (visual.instantiatedCustomIcon != null) Destroy(visual.instantiatedCustomIcon);
+                visual.instantiatedCustomIcon = Instantiate(customIconPrefab, visual.iconRootTransform, false);
+                visual.instantiatedCustomIcon.name = customIconPrefab.name;
+            }
+
+            if (visual.instantiatedCustomIcon != null)
+            {
+                visual.instantiatedCustomIcon.SetActive(true);
+
+                RectTransform childRt = visual.instantiatedCustomIcon.GetComponent<RectTransform>();
+                RectTransform rootRt = visual.iconRootTransform.GetComponent<RectTransform>();
+                if (childRt != null)
+                {
+                    childRt.anchoredPosition = Vector2.zero;
+                    childRt.localPosition = Vector3.zero;
+                    childRt.localRotation = Quaternion.identity;
+                    float pw = childRt.sizeDelta.x > 10f ? childRt.sizeDelta.x : 130f;
+                    float ph = childRt.sizeDelta.y > 10f ? childRt.sizeDelta.y : 130f;
+                    if (rootRt != null)
+                    {
+                        rootRt.sizeDelta = new Vector2(pw, ph);
+                    }
+                }
+
+                Image[] allImages = visual.instantiatedCustomIcon.GetComponentsInChildren<Image>(true);
+                Image targetIconImg = null;
+                Image ringImg = null;
+                for (int j = 0; j < allImages.Length; j++)
+                {
+                    allImages[j].raycastTarget = false;
+                    string n = allImages[j].gameObject.name.ToLowerInvariant();
+                    if (n.Contains("ringprogress"))
+                    {
+                        allImages[j].gameObject.SetActive(false);
+                    }
+                    else if (n.Contains("icon") || n.Contains("symbol") || n.Contains("dest") || n.Contains("target") || n.Contains("astro"))
+                    {
+                        targetIconImg = allImages[j];
+                    }
+                    else if (n.Contains("ring") || n.Contains("border") || n.Contains("circle") || n.Contains("cerchio"))
+                    {
+                        ringImg = allImages[j];
+                    }
+                }
+
+                if (targetIconImg == null && allImages.Length > 1)
+                {
+                    for (int j = 0; j < allImages.Length; j++)
+                    {
+                        string n = allImages[j].gameObject.name.ToLowerInvariant();
+                        if (!n.Contains("back") && !n.Contains("ring") && !n.Contains("ringprogress") && allImages[j].gameObject != visual.instantiatedCustomIcon)
+                        {
+                            targetIconImg = allImages[j];
+                            break;
+                        }
+                    }
+                }
+                if (targetIconImg == null && allImages.Length > 0)
+                {
+                    targetIconImg = allImages[0];
+                }
+
+                if (targetIconImg != null)
+                {
+                    if (shipIconSprite != null) targetIconImg.sprite = shipIconSprite;
+                    Color cCol = targetIconImg.color;
+                    if (cCol.a < 0.1f) cCol.a = 1f;
+                    targetIconImg.color = cCol;
+                    targetIconImg.gameObject.SetActive(true);
+                }
+
+                if (ringImg != null)
+                {
+                    ThemedUIElement ringTheme = ringImg.GetComponent<ThemedUIElement>();
+                    if (ringTheme != null)
+                    {
+                        Destroy(ringTheme);
+                    }
+                    ringImg.type = Image.Type.Simple;
+                    ringImg.color = probeIndicatorRingColor;
+                }
+
+                var sr = visual.instantiatedCustomIcon.GetComponentInChildren<SpriteRenderer>(true);
+                if (sr != null && shipIconSprite != null) sr.sprite = shipIconSprite;
+
+                Button[] btns = visual.instantiatedCustomIcon.GetComponentsInChildren<Button>(true);
+                for (int b = 0; b < btns.Length; b++)
+                {
+                    if (btns[b] != null)
+                    {
+                        btns[b].onClick.RemoveAllListeners();
+                        btns[b].interactable = false;
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (visual.instantiatedCustomIcon != null)
+            {
+                Destroy(visual.instantiatedCustomIcon);
+                visual.instantiatedCustomIcon = null;
+            }
+
+            Canvas c = visual.iconRootTransform.GetComponent<Canvas>();
+            if (c != null) c.enabled = false;
+
+            if (visual.iconSpriteRenderer == null)
+            {
+                Transform existingIcon = visual.iconRootTransform.Find("ProbeIcon");
+                if (existingIcon != null) visual.iconSpriteRenderer = existingIcon.GetComponent<SpriteRenderer>();
+
+                if (visual.iconSpriteRenderer == null)
+                {
+                    GameObject iconGo = new GameObject("ProbeIcon");
+                    iconGo.transform.SetParent(visual.iconRootTransform, false);
+                    visual.iconSpriteRenderer = iconGo.AddComponent<SpriteRenderer>();
+                }
+            }
+
+            if (visual.iconSpriteRenderer != null)
+            {
+                visual.iconSpriteRenderer.gameObject.SetActive(true);
+                visual.iconSpriteRenderer.sprite = shipIconSprite;
+                visual.iconSpriteRenderer.color = new Color(0.85f, 0.96f, 1f, 0.95f);
+                Material spriteMat = GetSharedSpriteMaterial();
+                if (spriteMat != null)
+                {
+                    visual.iconSpriteRenderer.sharedMaterial = spriteMat;
+                }
+            }
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_sharedSpriteMaterial != null)
+        {
+            Destroy(_sharedSpriteMaterial);
+            _sharedSpriteMaterial = null;
+        }
+        if (_sharedStemMaterial != null)
+        {
+            Destroy(_sharedStemMaterial);
+            _sharedStemMaterial = null;
+        }
     }
 
     private void DestroyFlightVisual(ActiveFlightVisual visual)

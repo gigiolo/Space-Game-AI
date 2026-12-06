@@ -137,6 +137,8 @@ public class HolographicMap3DController : MonoBehaviour
     [Range(0f, 1f)] public float mirroredBrightStarsBrightness = 0.08f;
     [Tooltip("Materiale SkySphere di fallback se la scena attiva non contiene una SkySphere.")]
     public Material fallbackSkySphereMaterial;
+    [Tooltip("Se true, all'apertura della Mappa 3D allinea lo Yaw iniziale alla telecamera del pianeta per mantenere lo sfondo stellare nella stessa posizione.")]
+    public bool syncSkyBackgroundYawOnEnter = true;
 
     [Header("Effetti di Profondità & Post-Processing")]
     [Tooltip("Se true, emette scie di pulviscolo cosmico locale alla telecamera durante i cambi di Tier.")]
@@ -238,14 +240,28 @@ public class HolographicMap3DController : MonoBehaviour
     public bool showIdleNameplates = false;
 
     [Header("Visualizzazione Sonda 3D")]
-    [Tooltip("Sprite per l'icona della sonda in volo nella mappa 3D.")]
+    [Tooltip("Sprite per il pallino della sonda in volo sulla traiettoria nella mappa 3D.")]
     public Sprite probeSprite;
-    [Tooltip("Colore/tinta della sonda 3D in volo.")]
+    [Tooltip("Colore/tinta del pallino della sonda 3D in volo.")]
     public Color probeColor = new Color(0.2f, 1f, 0.95f, 1f);
-    [Tooltip("Scala dell'icona della sonda 3D.")]
+    [Tooltip("Scala del pallino della sonda 3D sulla traiettoria.")]
     public float probeScale = 1.25f;
-    [Tooltip("Se true, l'icona della sonda mantiene dimensioni costanti a schermo durante lo zoom.")]
+    [Tooltip("Se true, il pallino e il segnalatore della sonda mantengono dimensioni costanti a schermo durante lo zoom.")]
     public bool keepProbeConstantScreenSize = true;
+
+    [Header("Segnalatore Sonda 3D (Stile Destinazioni)")]
+    [Tooltip("Se true, mostra sopra ciascuna sonda in volo lo stelo verticale con il segnalatore identico ai settori.")]
+    public bool showProbeIndicator = true;
+    [Tooltip("Icona costante mostrata nel segnalatore di tutte le sonde in viaggio (se null carica automaticamente Icons/spaceship).")]
+    public Sprite probeMarkerIconSprite;
+    [Tooltip("Colore statico del contorno circolare del segnalatore sonda (nessuna colorazione dinamica).")]
+    public Color probeIndicatorRingColor = new Color(0f, 0.95f, 1f, 0.85f);
+    [Tooltip("Altezza dello stelo verticale per le sonde (se <= 0 usa destinationStemHeight).")]
+    public float probeStemHeight = 0f;
+    [Tooltip("Colore dello stelo verticale per le sonde (se alpha <= 0.05 usa destinationStemColor).")]
+    public Color probeStemColor = new Color(0f, 0f, 0f, 0f);
+    [Tooltip("Moltiplicatore di scala del segnalatore sonda rispetto alle destinazioni.")]
+    [Range(0.2f, 3.0f)] public float probeIndicatorScaleMultiplier = 1.0f;
 
     [Header("Traiettorie, Orbite Locali & Scia Sonda")]
     [Tooltip("Se true, mantiene velocità costante tra andata, orbite attorno alla destinazione e ritorno senza accelerazioni o decelerazioni.")]
@@ -286,6 +302,8 @@ public class HolographicMap3DController : MonoBehaviour
     public float tierBarYOffset = 210f;
     [Tooltip("GameObject o Pannello personalizzato nella Canvas della scena per il selettore dei Tier. La sua posizione e le sue coordinate impostate dall'utente non vengono mai alterate.")]
     public GameObject customTierBarUI;
+    [Tooltip("Pannello-carosello personalizzato per le sonde (puoi trascinare un Prefab asset oppure un oggetto gia' posizionato nella Canvas).")]
+    public HoloProbeDockUI customProbeDockUI;
 
     [Header("Eventi")]
     public Action<SectorTargetSO> OnSectorSelected;
@@ -396,6 +414,7 @@ public class HolographicMap3DController : MonoBehaviour
     private bool _isFullscreen = false;
     public bool IsFullscreen => _isFullscreen;
     public bool IsReturningToPlanet => _isReturningToPlanet;
+    public bool IsEnteringMap => _isEnteringMap;
     private Transform _originalParent;
     private Vector2 _originalAnchorMin;
     private Vector2 _originalAnchorMax;
@@ -417,6 +436,10 @@ public class HolographicMap3DController : MonoBehaviour
     private TextMeshProUGUI _fullscreenHeaderSubtitleText;
     private GameObject _fullscreenProbeDock;
     private TextMeshProUGUI _probeDockSummaryText;
+    private HoloProbeDockUI _probeDockUI;
+    private SectorTargetSO _pendingFocusSector;
+    private bool _isAutoRotatingYaw = false;
+    private float _autoTargetYaw = 0f;
     private static Texture2D _cachedDotTexture;
     private DroneManager _subscribedDroneManager;
     private PlanetManager _subscribedPlanetManager;
@@ -460,6 +483,10 @@ public class HolographicMap3DController : MonoBehaviour
         {
             customTierBarUI.SetActive(false);
         }
+        if (customProbeDockUI != null && customProbeDockUI.gameObject.scene.IsValid() && !_isFullscreen)
+        {
+            customProbeDockUI.SetDockVisible(false);
+        }
     }
 
     private void Start()
@@ -477,6 +504,10 @@ public class HolographicMap3DController : MonoBehaviour
         if (customTierBarUI != null && !_isFullscreen)
         {
             customTierBarUI.SetActive(false);
+        }
+        if (customProbeDockUI != null && customProbeDockUI.gameObject.scene.IsValid() && !_isFullscreen)
+        {
+            customProbeDockUI.SetDockVisible(false);
         }
     }
 
@@ -1317,6 +1348,7 @@ public class HolographicMap3DController : MonoBehaviour
         }
 
         UpdatePlayerHeliocentricOrbit(_currentTier);
+        ApplyTransferTrajectorySettings();
     }
 
 #if UNITY_EDITOR
@@ -1367,6 +1399,7 @@ public class HolographicMap3DController : MonoBehaviour
 
     public void SetCameraActive(bool active)
     {
+        bool wasInactive = (_worldRoot == null || !_worldRoot.activeSelf || _holoCamera == null || !_holoCamera.enabled);
         if (active)
         {
             EnsureWorldRootExists();
@@ -1389,6 +1422,11 @@ public class HolographicMap3DController : MonoBehaviour
             EnsureDroneManagerSubscription();
             EnsurePlanetManagerSubscription();
             SyncGalacticSkyFromScene();
+            if (wasInactive && !_isFullscreen)
+            {
+                SyncCameraYawFromPlanetCamera();
+                UpdateCameraTransform();
+            }
             ApplyHoloPostProcessingSettings();
             EnsurePopulated();
             RefreshAllDotsProgress(immediate: true);
@@ -2026,6 +2064,13 @@ public class HolographicMap3DController : MonoBehaviour
                     _isTransitioningTier = false;
                     SetTransitionFadeAlpha(0f);
                     if (_holoCamera != null) _holoCamera.fieldOfView = baseFieldOfView;
+
+                    if (_pendingFocusSector != null && _pendingFocusSector.tierDistanceLevel == _currentTier)
+                    {
+                        var toFocus = _pendingFocusSector;
+                        _pendingFocusSector = null;
+                        ApplySectorFocus(toFocus);
+                    }
                 }
             }
 
@@ -2041,13 +2086,31 @@ public class HolographicMap3DController : MonoBehaviour
         }
 
         // 2. Rotazione orizzontale (Yaw) e inclinazione verticale (Pitch ±maxPitchDeviation)
-        // Decelerazione inerziale fluida
-        if (!_isPointerDownOnMap)
+        // Decelerazione inerziale fluida o rotazione automatica verso settore inquadrato
+        if (_isPointerDownOnMap)
         {
-            _angularVelocityYaw = Mathf.Lerp(_angularVelocityYaw, idleAutoRotationSpeed, Time.unscaledDeltaTime * rotationDamping);
+            _isAutoRotatingYaw = false;
         }
 
-        _currentYaw += _angularVelocityYaw * Time.unscaledDeltaTime;
+        if (_isAutoRotatingYaw)
+        {
+            _currentYaw = Mathf.LerpAngle(_currentYaw, _autoTargetYaw, Time.unscaledDeltaTime * 7f);
+            _angularVelocityYaw = 0f;
+            if (Mathf.Abs(Mathf.DeltaAngle(_currentYaw, _autoTargetYaw)) < 0.4f)
+            {
+                _currentYaw = _autoTargetYaw;
+                _isAutoRotatingYaw = false;
+            }
+        }
+        else
+        {
+            if (!_isPointerDownOnMap)
+            {
+                _angularVelocityYaw = Mathf.Lerp(_angularVelocityYaw, idleAutoRotationSpeed, Time.unscaledDeltaTime * rotationDamping);
+            }
+
+            _currentYaw += _angularVelocityYaw * Time.unscaledDeltaTime;
+        }
 
         if (enableVerticalPitch)
         {
@@ -2443,8 +2506,19 @@ public class HolographicMap3DController : MonoBehaviour
         _transferTrajectory.trailStartColor = probeTrailStartColor;
         _transferTrajectory.trailEndColor = probeTrailEndColor;
 
+        _transferTrajectory.showProbeIndicator = showProbeIndicator;
+        _transferTrajectory.customIconPrefab = destinationIconPrefab;
+        _transferTrajectory.probeMarkerIconSprite = probeMarkerIconSprite;
+        _transferTrajectory.probeIndicatorRingColor = probeIndicatorRingColor;
+        _transferTrajectory.stemHeight = probeStemHeight > 0.05f ? probeStemHeight : destinationStemHeight;
+        _transferTrajectory.stemWidth = destinationStemWidth;
+        _transferTrajectory.stemColor = probeStemColor.a > 0.05f ? probeStemColor : destinationStemColor;
+        _transferTrajectory.ringRadius = destinationRingRadius;
+        _transferTrajectory.iconScaleMultiplier = destinationIconScale * probeIndicatorScaleMultiplier;
+
         _transferTrajectory.SetLineWidth(effectiveWidth);
         _transferTrajectory.SetProbeVisuals(probeSprite, probeColor, probeScale);
+        _transferTrajectory.RefreshActiveProbeMarkers();
     }
 
     private void UpdateFlights()
@@ -2492,6 +2566,7 @@ public class HolographicMap3DController : MonoBehaviour
         _isTransitioningTier = false;
         _currentPitch = fixedPitchAngle;
         _targetPitch = fixedPitchAngle;
+        SyncCameraYawFromPlanetCamera();
 
         if (prepareForEntryZoom)
         {
@@ -2542,8 +2617,21 @@ public class HolographicMap3DController : MonoBehaviour
             RadarCartograficoController.Instance.UpdateTierProgressionAndUI();
         }
 
+        // Chiude eventuali notifiche di arrivo sonde rimaste aperte (ora visibili nel carosello)
+        if (NotificationManager.Instance != null)
+        {
+            NotificationManager.Instance.DismissAllNotificationsByCategory(NotificationCategory.ProbeArrival);
+        }
+
         // Attiva o crea la UI dedicata a schermo intero indipendente e sempre visibile in primo piano
         EnsureDedicatedFullscreenUI();
+        if (_probeDockUI != null)
+        {
+            _probeDockUI.SetDockVisible(true);
+            _probeDockUI.OnMapOpened(smartExpand: true);
+            if (fadeHUD) _probeDockUI.SetAlpha(0f, false);
+            else _probeDockUI.SetAlpha(1f, true);
+        }
         if (_fullscreenCanvasGo != null)
         {
             _fullscreenCanvasGo.SetActive(true);
@@ -2566,6 +2654,11 @@ public class HolographicMap3DController : MonoBehaviour
             }
         }
 
+        if (TutorialManager.Instance != null)
+        {
+            TutorialManager.Instance.NotifyHangarOpened();
+        }
+
         UpdateTierUI(_currentTier);
         UpdateFullscreenProbeDock();
         UpdateCentralPlanetVisuals();
@@ -2580,6 +2673,8 @@ public class HolographicMap3DController : MonoBehaviour
         _isFullscreen = false;
         _isReturningToPlanet = false;
         _isEnteringMap = false;
+        _pendingFocusSector = null;
+        _isAutoRotatingYaw = false;
 
         // 1. Ripristina completamente l'HUD standard della scena dei pianeti
         SetStandardSceneUIActive(true, restoreMainHUD);
@@ -2591,6 +2686,11 @@ public class HolographicMap3DController : MonoBehaviour
         if (_fullscreenCanvasGo != null)
         {
             _fullscreenCanvasGo.SetActive(false);
+        }
+
+        if (_probeDockUI != null)
+        {
+            _probeDockUI.SetDockVisible(false);
         }
 
         if (customTierBarUI != null)
@@ -2728,6 +2828,8 @@ public class HolographicMap3DController : MonoBehaviour
         float startMainAlpha = mainHUD != null ? mainHUD.alpha : 0f;
         CanvasGroup customCg = customTierBarUI != null ? customTierBarUI.GetComponent<CanvasGroup>() : null;
         float startCustomAlpha = customCg != null ? customCg.alpha : 0f;
+        CanvasGroup dockCg = _probeDockUI != null ? _probeDockUI.GetComponent<CanvasGroup>() : null;
+        float startDockAlpha = dockCg != null ? dockCg.alpha : 0f;
 
         CanvasGroup energyCg = null;
         if (keepEnergyTapButton && UIManager.Instance != null && UIManager.Instance.mainEnergyButtonObj != null)
@@ -2745,6 +2847,8 @@ public class HolographicMap3DController : MonoBehaviour
             if (cg != null) cg.blocksRaycasts = false;
             if (mainHUD != null) mainHUD.blocksRaycasts = false;
             if (customCg != null) customCg.blocksRaycasts = false;
+            if (dockCg != null) dockCg.blocksRaycasts = false;
+            if (_probeDockUI != null) _probeDockUI.SetAlpha(startDockAlpha, false);
             if (energyCg != null) energyCg.blocksRaycasts = false;
         }
 
@@ -2755,6 +2859,8 @@ public class HolographicMap3DController : MonoBehaviour
             if (cg != null) cg.alpha = Mathf.Lerp(startAlpha, targetAlpha, t);
             if (mainHUD != null) mainHUD.alpha = Mathf.Lerp(startMainAlpha, targetAlpha, t);
             if (customCg != null) customCg.alpha = Mathf.Lerp(startCustomAlpha, targetAlpha, t);
+            if (_probeDockUI != null) _probeDockUI.SetAlpha(Mathf.Lerp(startDockAlpha, targetAlpha, t), false);
+            else if (dockCg != null) dockCg.alpha = Mathf.Lerp(startDockAlpha, targetAlpha, t);
             if (energyCg != null) energyCg.alpha = Mathf.Lerp(startEnergyAlpha, targetAlpha, t);
             yield return null;
         }
@@ -2762,6 +2868,8 @@ public class HolographicMap3DController : MonoBehaviour
         if (cg != null) cg.alpha = targetAlpha;
         if (mainHUD != null) mainHUD.alpha = targetAlpha;
         if (customCg != null) customCg.alpha = targetAlpha;
+        if (_probeDockUI != null) _probeDockUI.SetAlpha(targetAlpha, targetAlpha >= 0.99f);
+        else if (dockCg != null) dockCg.alpha = targetAlpha;
         if (energyCg != null) energyCg.alpha = targetAlpha;
 
         if (targetAlpha >= 0.99f)
@@ -2780,6 +2888,11 @@ public class HolographicMap3DController : MonoBehaviour
             {
                 customCg.blocksRaycasts = true;
                 customCg.interactable = true;
+            }
+            if (dockCg != null)
+            {
+                dockCg.blocksRaycasts = true;
+                dockCg.interactable = true;
             }
             if (energyCg != null)
             {
@@ -2803,6 +2916,11 @@ public class HolographicMap3DController : MonoBehaviour
             {
                 customCg.blocksRaycasts = false;
                 customCg.interactable = false;
+            }
+            if (dockCg != null)
+            {
+                dockCg.blocksRaycasts = false;
+                dockCg.interactable = false;
             }
             if (energyCg != null)
             {
@@ -3540,6 +3658,16 @@ public class HolographicMap3DController : MonoBehaviour
         }
     }
 
+    private void SyncCameraYawFromPlanetCamera()
+    {
+        if (!syncSkyBackgroundYawOnEnter) return;
+        if (PlanetOrbitCamera.Instance == null) return;
+
+        _currentYaw = PlanetOrbitCamera.Instance.CurrentAngleH;
+        _angularVelocityYaw = 0f;
+        _isAutoRotatingYaw = false;
+    }
+
     private void UpdateGalacticSkyMirrorTransform()
     {
         if (_holoSkyMirrorGo == null || _holoCamera == null || !enableGalacticSkyBackground) return;
@@ -3895,6 +4023,11 @@ public class HolographicMap3DController : MonoBehaviour
             if (_fullscreenExitButton != null) _fullscreenExitButton.gameObject.SetActive(false);
             if (_fullscreenProbeDock != null) _fullscreenProbeDock.SetActive(false);
             if (_fullscreenAstrometricRulerGo != null) _fullscreenAstrometricRulerGo.SetActive(false);
+
+            Transform dockParent = (customTierBarUI != null && customTierBarUI.transform.parent != null)
+                ? customTierBarUI.transform.parent
+                : ct;
+            EnsureFullscreenProbeDock(dockParent);
         }
         else
         {
@@ -3946,10 +4079,7 @@ public class HolographicMap3DController : MonoBehaviour
             else if (n.Contains("fleet") || n.Contains("flotta") || n.Contains("drone") || n.Contains("probes"))
             {
                 btn.onClick.RemoveAllListeners();
-                btn.onClick.AddListener(() =>
-                {
-                    if (HangarUI.Instance != null) HangarUI.Instance.OpenDronesTab();
-                });
+                btn.onClick.AddListener(() => SetProbeDockExpanded(true));
             }
             else if (n.Contains("planet") || n.Contains("exit") || n.Contains("pianeta") || n.Contains("close") || n.Contains("chiudi") || n.Contains("esci"))
             {
@@ -4728,141 +4858,127 @@ public class HolographicMap3DController : MonoBehaviour
 
     private void EnsureFullscreenProbeDock(Transform canvasTransform)
     {
+        if (canvasTransform == null) return;
+
         if (_fullscreenProbeDock != null)
         {
-            if (_fullscreenProbeDock.transform.parent != canvasTransform)
-            {
-                _fullscreenProbeDock.transform.SetParent(canvasTransform, false);
-            }
-            _fullscreenProbeDock.SetActive(true);
-            return;
+            _fullscreenProbeDock.SetActive(false);
         }
 
-        _fullscreenProbeDock = new GameObject("FullscreenProbeDock", typeof(RectTransform), typeof(Image), typeof(Outline));
-        _fullscreenProbeDock.transform.SetParent(canvasTransform, false);
-
-        RectTransform dockRt = _fullscreenProbeDock.GetComponent<RectTransform>();
-        dockRt.anchorMin = new Vector2(0.5f, 0f);
-        dockRt.anchorMax = new Vector2(0.5f, 0f);
-        dockRt.pivot = new Vector2(0.5f, 0f);
-        dockRt.anchoredPosition = new Vector2(0f, 116f); // Posizionato subito sopra la barra dei Tier (48f + 58f + 10f)
-        dockRt.sizeDelta = new Vector2(380f, 44f);
-
-        Image bgImg = _fullscreenProbeDock.GetComponent<Image>();
-        bgImg.color = new Color(0.04f, 0.12f, 0.22f, 0.94f);
-
-        Outline outline = _fullscreenProbeDock.GetComponent<Outline>();
-        outline.effectColor = new Color(0f, 0.85f, 1f, 0.45f);
-        outline.effectDistance = new Vector2(1f, -1f);
-
-        // Testo riepilogativo delle sonde a sinistra/centro
-        GameObject txtGo = new GameObject("Text_ProbeSummary", typeof(RectTransform), typeof(TextMeshProUGUI));
-        txtGo.transform.SetParent(_fullscreenProbeDock.transform, false);
-        RectTransform txtRt = txtGo.GetComponent<RectTransform>();
-        txtRt.anchorMin = new Vector2(0.04f, 0f);
-        txtRt.anchorMax = new Vector2(0.72f, 1f);
-        txtRt.offsetMin = Vector2.zero;
-        txtRt.offsetMax = Vector2.zero;
-
-        _probeDockSummaryText = txtGo.GetComponent<TextMeshProUGUI>();
-        _probeDockSummaryText.text = "SONDE: ...";
-        _probeDockSummaryText.fontSize = 14f;
-        _probeDockSummaryText.fontStyle = FontStyles.Bold;
-        _probeDockSummaryText.alignment = TextAlignmentOptions.MidlineLeft;
-        _probeDockSummaryText.color = new Color(0.65f, 0.88f, 1.0f, 1.0f);
-
-        // Pulsante "FLOTTA" a destra
-        GameObject btnGo = new GameObject("BTN_ManageProbes", typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
-        btnGo.transform.SetParent(_fullscreenProbeDock.transform, false);
-        RectTransform btnRt = btnGo.GetComponent<RectTransform>();
-        btnRt.anchorMin = new Vector2(0.74f, 0.12f);
-        btnRt.anchorMax = new Vector2(0.97f, 0.88f);
-        btnRt.offsetMin = Vector2.zero;
-        btnRt.offsetMax = Vector2.zero;
-
-        Image bImg = btnGo.GetComponent<Image>();
-        bImg.color = new Color(0.08f, 0.25f, 0.42f, 0.95f);
-
-        Outline btnOutline = btnGo.GetComponent<Outline>();
-        btnOutline.effectColor = new Color(0f, 0.9f, 1f, 0.5f);
-        btnOutline.effectDistance = new Vector2(1f, -1f);
-
-        GameObject bTxtGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-        bTxtGo.transform.SetParent(btnGo.transform, false);
-        RectTransform bTxtRt = bTxtGo.GetComponent<RectTransform>();
-        bTxtRt.anchorMin = Vector2.zero;
-        bTxtRt.anchorMax = Vector2.one;
-        bTxtRt.offsetMin = Vector2.zero;
-        bTxtRt.offsetMax = Vector2.zero;
-
-        var bTmp = bTxtGo.GetComponent<TextMeshProUGUI>();
-        bTmp.text = "FLOTTA";
-        bTmp.fontSize = 13.5f;
-        bTmp.fontStyle = FontStyles.Bold;
-        bTmp.alignment = TextAlignmentOptions.Center;
-        bTmp.color = Color.cyan;
-
-        Button btn = btnGo.GetComponent<Button>();
-        btn.onClick.AddListener(() =>
+        if (_probeDockUI == null)
         {
-            if (HangarUI.Instance != null)
+            if (customProbeDockUI != null)
             {
-                HangarUI.Instance.OpenDronesTab();
+                if (customProbeDockUI.gameObject.scene.IsValid())
+                {
+                    _probeDockUI = customProbeDockUI;
+                }
+                else
+                {
+                    _probeDockUI = Instantiate(customProbeDockUI, canvasTransform, false);
+                    _probeDockUI.name = customProbeDockUI.name;
+                }
             }
-        });
+            else
+            {
+                _probeDockUI = FindFirstObjectByType<HoloProbeDockUI>(FindObjectsInactive.Include);
+            }
+
+            if (_probeDockUI == null)
+            {
+                GameObject dockGo = new GameObject("HoloProbeDockUI", typeof(RectTransform), typeof(CanvasGroup));
+                dockGo.transform.SetParent(canvasTransform, false);
+                _probeDockUI = dockGo.AddComponent<HoloProbeDockUI>();
+            }
+
+            _probeDockUI.Initialize(this);
+        }
+        else if (!_probeDockUI.UsesCustomLayout && _probeDockUI.transform.parent != canvasTransform)
+        {
+            _probeDockUI.transform.SetParent(canvasTransform, false);
+        }
+
+        if (!_probeDockUI.UsesCustomLayout && customTierBarUI != null && customTierBarUI.transform.parent == canvasTransform)
+        {
+            int tierIdx = customTierBarUI.transform.GetSiblingIndex();
+            _probeDockUI.transform.SetSiblingIndex(tierIdx);
+        }
+
+        _probeDockUI.gameObject.SetActive(true);
+        RectTransform tierRt = customTierBarUI != null
+            ? customTierBarUI.GetComponent<RectTransform>()
+            : (_fullscreenTierBar != null ? _fullscreenTierBar.GetComponent<RectTransform>() : null);
+        _probeDockUI.UpdateDockPosition(tierRt);
     }
 
     private void UpdateFullscreenProbeDock()
     {
-        if (_fullscreenProbeDock == null || !_fullscreenProbeDock.activeSelf || _probeDockSummaryText == null) return;
+        if (_probeDockUI == null || !_probeDockUI.gameObject.activeSelf) return;
 
-        if (DroneManager.Instance == null)
+        RectTransform tierRt = customTierBarUI != null
+            ? customTierBarUI.GetComponent<RectTransform>()
+            : (_fullscreenTierBar != null ? _fullscreenTierBar.GetComponent<RectTransform>() : null);
+        _probeDockUI.UpdateDockPosition(tierRt);
+        _probeDockUI.RefreshData(forceRebuild: false);
+    }
+
+    public void SetProbeDockExpanded(bool expanded)
+    {
+        if (_probeDockUI != null)
         {
-            _probeDockSummaryText.text = "SONDE: NON DISPONIBILI";
+            _probeDockUI.gameObject.SetActive(true);
+            _probeDockUI.SetExpanded(expanded, rebuildImmediate: true);
+        }
+    }
+
+    public void RefreshProbeDockImmediate(bool autoExpandOnFlight = false)
+    {
+        if (_probeDockUI == null) return;
+        _probeDockUI.RefreshData(forceRebuild: true);
+        if (autoExpandOnFlight && DroneManager.Instance != null && DroneManager.Instance.activeDrones != null && DroneManager.Instance.activeDrones.Count > 0)
+        {
+            _probeDockUI.SetExpanded(true, rebuildImmediate: false);
+        }
+    }
+
+    public void FocusOnSector(SectorTargetSO sector)
+    {
+        if (sector == null) return;
+        EnsurePopulated();
+
+        int targetTier = Mathf.Clamp(sector.tierDistanceLevel, 1, GetEffectiveMaxTiers());
+        if (_currentTier != targetTier)
+        {
+            if (CanNavigateToTier(targetTier))
+            {
+                _pendingFocusSector = sector;
+                SetTier(targetTier);
+            }
             return;
         }
 
-        int activeCount = DroneManager.Instance.activeDrones != null ? DroneManager.Instance.activeDrones.Count : 0;
-        int totalSlots = DroneManager.Instance.unlockedSlots;
-        int freeSlots = Mathf.Max(0, totalSlots - activeCount);
+        _pendingFocusSector = null;
+        ApplySectorFocus(sector);
+    }
 
-        if (activeCount == 0)
+    private void ApplySectorFocus(SectorTargetSO sector)
+    {
+        if (sector == null) return;
+        HolographicCelestialDot dot = GetCelestialDot(sector.id);
+        if (dot == null) return;
+
+        Vector3 pivotOrigin = _worldRoot != null ? _worldRoot.transform.position : Vector3.zero;
+        Vector3 rel = dot.DotWorldPosition - pivotOrigin;
+        rel.y = 0f;
+        if (rel.sqrMagnitude > 0.0001f)
         {
-            _probeDockSummaryText.text = $"<color=#00FFFF>SONDE:</color> {freeSlots}/{totalSlots} libere (Seleziona un settore)";
-            return;
+            // Posiziona la telecamera sul lato del pianeta target (primo piano, non ostruito dal pianeta centrale)
+            _autoTargetYaw = Mathf.Atan2(-rel.x, -rel.z) * Mathf.Rad2Deg;
+            _isAutoRotatingYaw = true;
+            _angularVelocityYaw = 0f;
         }
 
-        DroneManager.ActiveDrone nextDrone = null;
-        TimeSpan minRemaining = TimeSpan.MaxValue;
-
-        for (int i = 0; i < DroneManager.Instance.activeDrones.Count; i++)
-        {
-            var d = DroneManager.Instance.activeDrones[i];
-            if (d == null) continue;
-            TimeSpan rem = d.returnTime - DateTime.UtcNow;
-            if (rem < minRemaining)
-            {
-                minRemaining = rem;
-                nextDrone = d;
-            }
-        }
-
-        if (nextDrone != null)
-        {
-            string targetName = nextDrone.targetData != null ? nextDrone.targetData.targetName : "Astro";
-            int tLevel = nextDrone.targetData != null ? nextDrone.targetData.tierDistanceLevel : 1;
-            if (minRemaining.TotalSeconds <= 0 || nextDrone.isCompleted)
-            {
-                _probeDockSummaryText.text = $"<color=#00FF99>SONDE ({activeCount}/{totalSlots}):</color> ➔ {targetName} [Pronta!]";
-            }
-            else
-            {
-                string timeStr = minRemaining.TotalHours >= 1
-                    ? $"{(int)minRemaining.TotalHours}h {minRemaining.Minutes:D2}m"
-                    : $"{minRemaining.Minutes:D2}:{minRemaining.Seconds:D2}";
-                _probeDockSummaryText.text = $"<color=#00FFFF>SONDE IN VOLO ({activeCount}/{totalSlots}):</color> ➔ {targetName} (T{tLevel}) <color=#FFB829>{timeStr}</color>";
-            }
-        }
+        SelectDot(dot);
     }
 
     /// <summary>
