@@ -15,8 +15,8 @@ MonoBehaviour:
   objectiveId: OBJ_06_UNLOCK_TIER2
   orderIndex: 6
   storyPhase: 2
-  title: Sblocca il Tier 2 (Sistema Interno)
-  description: Completa le destinazioni del Tier 1 per calibrare i sensori sul Tier
+  title: Sblocca la Fascia 2 (Sistema Interno)
+  description: Completa le destinazioni della Fascia 1 per calibrare i sensori sulla Fascia
     2.
   objectiveType: 12
   targetIntValue: 2

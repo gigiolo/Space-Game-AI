@@ -28,6 +28,9 @@ public class MenuNotificationController : MonoBehaviour
     [Tooltip("Ogni quanti secondi controllare se ci sono notifiche (per performance).")]
     public float checkInterval = 1.0f;
 
+    private PlanetStatusButtonController _planetStatusController;
+    private bool _hasCachedPlanetController = false;
+
     private void Start()
     {
         // Avvia il loop di controllo
@@ -89,7 +92,7 @@ public class MenuNotificationController : MonoBehaviour
         var allTheories = DroneManager.Instance.allTheories;
         var theoryDb = DroneManager.Instance.theoryDatabase;
         var activeTheoryIDs = DroneManager.Instance.activeTheoryIDs;
-        bool hasFreeMatrixSlot = activeTheoryIDs != null && activeTheoryIDs.Count < DroneManager.Instance.maxActiveTheories;
+        bool hasFreeMatrixSlot = activeTheoryIDs != null && activeTheoryIDs.Count < DroneManager.Instance.GetMaxActiveTheories();
 
         if (allTheories != null && theoryDb != null)
         {
@@ -134,6 +137,20 @@ public class MenuNotificationController : MonoBehaviour
     private void CheckPlanetAvailability()
     {
         if (planetButtonEffect == null || PlanetManager.Instance == null) return;
+
+        if (!_hasCachedPlanetController)
+        {
+            _planetStatusController = planetButtonEffect.GetComponent<PlanetStatusButtonController>();
+            _hasCachedPlanetController = true;
+        }
+
+        // Se il bottone Planet Status usa già l'animazione dedicata del vortice a due livelli
+        // con soppressione del lampeggio attiva, manteniamo l'icona frontale statica senza inversioni di colore.
+        if (_planetStatusController != null && _planetStatusController.SuppressButtonFlashWhenReady)
+        {
+            planetButtonEffect.SetActive(false);
+            return;
+        }
 
         if (planetPopupPanel != null && planetPopupPanel.activeSelf)
         {

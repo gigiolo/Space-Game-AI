@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Drone_cost_discount_02
   theoryName: Propulsione a vele fotoniche avanzata
-  discoveryLog: Ingegneria avanzata applicata alle missioni-sonda
+  discoveryLog: Vele laser focalizzate che riducono drasticamente il costo energetico dei lanci.
   icon: {fileID: 21300000, guid: 79ad0b2ad17c1fb4f87cc57bedab0cb7, type: 3}
   rarity: 1
-  dropWeight: 40
+  dropWeight: 100
   baseDataRequired: 5
   baseIridiumCost: 15
   bonusType: 10
-  baseBonusValue: 0.3
-  bonusPerLevel: 0.1
+  baseBonusValue: 2
+  bonusPerLevel: 2

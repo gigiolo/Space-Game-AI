@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 20_res_t6_prod
   title: Dyson Swarm
-  description: Aumenta la produzione globale del +350% per livello.
+  description: Aumenta la produzione globale del +14% per livello.
   icon: {fileID: 21300000, guid: ab84a6ed65eafa22cfa36c18269ee7df, type: 3}
   costType: 0
   tier: 6
   type: 1
   target: 0
-  bonusValue: 3.5
+  bonusValue: 0.14
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

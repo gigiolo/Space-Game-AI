@@ -85,6 +85,10 @@ public class ScreenFadeOverlay : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1080, 1920);
         scaler.matchWidthOrHeight = 0.5f;
+        if (gameObject.GetComponent<ResponsiveCanvasScaler>() == null)
+        {
+            gameObject.AddComponent<ResponsiveCanvasScaler>();
+        }
 
         var raycaster = gameObject.GetComponent<GraphicRaycaster>();
         if (raycaster == null) gameObject.AddComponent<GraphicRaycaster>();

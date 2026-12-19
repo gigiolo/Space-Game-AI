@@ -29,7 +29,8 @@ public class NotificationPopup : MonoBehaviour
         if (closeButton != null)
         {
             closeButton.onClick.RemoveListener(Close);
-            closeButton.onClick.AddListener(Close);
+            closeButton.onClick.RemoveListener(OnDismiss);
+            closeButton.onClick.AddListener(OnDismiss);
         }
     }
 
@@ -58,7 +59,7 @@ public class NotificationPopup : MonoBehaviour
 
         if (actionButtonText != null)
         {
-            actionButtonText.text = !string.IsNullOrEmpty(data.buttonText) ? data.buttonText : "Claim";
+            actionButtonText.text = !string.IsNullOrEmpty(data.buttonText) ? data.buttonText : "Riscuoti";
         }
 
         // Setup bottone recluta
@@ -77,8 +78,18 @@ public class NotificationPopup : MonoBehaviour
 
     void OnClaim()
     {
+        NotificationData claimedData = _currentData;
+        _currentData = null;
         Close();
-        _currentData?.onClaimAction?.Invoke();
+        claimedData?.onClaimAction?.Invoke();
+    }
+
+    void OnDismiss()
+    {
+        NotificationData dismissedData = _currentData;
+        _currentData = null;
+        Close();
+        dismissedData?.onDismissAction?.Invoke();
     }
 
     public void Close()

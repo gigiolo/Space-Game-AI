@@ -16,7 +16,7 @@ MonoBehaviour:
   orderIndex: 14
   storyPhase: 4
   title: Costruisci il Dock Sonde Orbitale
-  description: Completa il Dock Sonde Orbitale (Lv. 1) per ridurre i tempi di volo
+  description: Completa il Dock Sonde Orbitale (Liv. 1) per ridurre i tempi di volo
     interstellari.
   objectiveType: 3
   targetIntValue: 1

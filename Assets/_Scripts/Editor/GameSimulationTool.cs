@@ -46,11 +46,19 @@ public class GameSimulationTool : EditorWindow
 
     private struct ProfileFactors
     {
-        public double stationMult;
+        public int ringStages;
+        public int condenserLevel;
+        public double stationProdMult;
+        public double stationLogMult;
+        public float stationCoolingBonus;
         public double theoryIncome;
+        public double theoryLogistics;
+        public double theoryEmitterCap;
+        public double theoryEmitterGrowth;
         public double theoryResearchDiscount;
         public double theoryTravelDiscount;
-        public double theoryLogistics;
+        public double theoryTapEfficiency;
+        public double theoryCooling;
         public double buttonDutyCycle;
     }
 
@@ -328,6 +336,12 @@ public class GameSimulationTool : EditorWindow
                     {
                         logMult *= def.isExponentialBonus ? BigDouble.Pow(def.bonusValue, lv) : (1.0 + def.bonusValue * lv);
                     }
+                    else if (def.target == ResearchTarget.ProductionAndLogistics && def.type == ResearchType.Multiplier)
+                    {
+                        BigDouble hybMult = def.isExponentialBonus ? BigDouble.Pow(def.bonusValue, lv) : (1.0 + def.bonusValue * lv);
+                        resMult *= hybMult;
+                        logMult *= hybMult;
+                    }
                     else if (def.type == ResearchType.Additive)
                     {
                         double totalAdd = def.bonusValue * lv;
@@ -338,11 +352,12 @@ public class GameSimulationTool : EditorWindow
                     }
                 }
 
-                int emitterCap = 1 + capBonus;
+                double rawCap = (1.0 + capBonus) * (1.0 + factors.theoryEmitterCap);
+                int emitterCap = rawCap >= int.MaxValue ? int.MaxValue : Mathf.Max(1, (int)Math.Round(rawCap));
                 finalEmitterCap = emitterCap;
 
-                BigDouble rawPassive = emitters * 0.01 * resMult * planetMult * (1.0 + factors.theoryIncome) * factors.stationMult * tempoScale;
-                BigDouble logCap = 4.0 * logMult * planetMult * (1.0 + factors.theoryLogistics) * tempoScale;
+                BigDouble rawPassive = emitters * 0.01 * resMult * planetMult * (1.0 + factors.theoryIncome) * factors.stationProdMult * tempoScale;
+                BigDouble logCap = 4.0 * logMult * planetMult * (1.0 + factors.theoryLogistics) * factors.stationLogMult * tempoScale;
 
                 double sat = logCap > 0 ? (rawPassive / logCap).ToDouble() : 0.0;
                 if (sat > peakSat) peakSat = sat;
@@ -350,12 +365,12 @@ public class GameSimulationTool : EditorWindow
                 float thermalEff = Mathf.Lerp(1.0f, 0.05f, Mathf.Clamp01(temp));
                 float overload = (rawPassive > logCap) ? Mathf.Min(5.0f, Mathf.Max(0f, (float)(sat - 1.0))) : 0f;
                 float qIn = overload * 0.0040f * thermalEff;
-                float qOut = 0.0020f + coolBonus;
+                float qOut = (0.0020f + coolBonus + factors.stationCoolingBonus) * (float)(1.0 + factors.theoryCooling);
                 temp = Mathf.Clamp01(temp + (qIn - qOut) * (float)dt);
                 if (temp > peakTemp) peakTemp = temp;
                 thermalEff = Mathf.Lerp(1.0f, 0.05f, temp);
 
-                double avgButtonMult = 1.0 + factors.buttonDutyCycle * ((3.0 + clickBonus) - 1.0);
+                double avgButtonMult = 1.0 + factors.buttonDutyCycle * (((3.0 + clickBonus) * (1.0 + factors.theoryTapEfficiency)) - 1.0);
                 BigDouble effIncome = BigDouble.Min(rawPassive * avgButtonMult, logCap * avgButtonMult) * thermalEff;
                 BigDouble nomStable = BigDouble.Min(rawPassive, logCap) / tempoScale;
                 BigDouble currentPlanetValue = nomStable * emitterCap * balanceFactor;
@@ -374,7 +389,7 @@ public class GameSimulationTool : EditorWindow
 
                 if (emitters < emitterCap)
                 {
-                    double growthSpeed = (0.5 + speedBonus) * tempoScale;
+                    double growthSpeed = (0.5 + speedBonus) * (1.0 + factors.theoryEmitterGrowth) * tempoScale;
                     emitterAccumulator += growthSpeed * dt;
                     if (emitterAccumulator >= 1.0)
                     {
@@ -419,7 +434,7 @@ public class GameSimulationTool : EditorWindow
                             double priorityWeight = 1.0;
                             if (def.target == ResearchTarget.ClickPower || def.target == ResearchTarget.CoolingCapacity || def.target == ResearchTarget.EmitterProductionSpeed)
                                 priorityWeight = 2.5;
-                            else if (curSat > 0.95 && def.target == ResearchTarget.LogisticsCapacity)
+                            else if (curSat > 0.95 && (def.target == ResearchTarget.LogisticsCapacity || def.target == ResearchTarget.ProductionAndLogistics))
                                 priorityWeight = 0.5;
 
                             BigDouble score = cost * priorityWeight;
@@ -547,14 +562,16 @@ public class GameSimulationTool : EditorWindow
         var rAvg3 = RunCampaignSimulation(CampaignPlayerProfile.AveragePlayer, 3.0f);
         var rAvg6 = RunCampaignSimulation(CampaignPlayerProfile.AveragePlayer, 6.0f);
         var rAvg12 = RunCampaignSimulation(CampaignPlayerProfile.AveragePlayer, 12.0f);
+        var rOpt6 = RunCampaignSimulation(CampaignPlayerProfile.OptimisticStation, 6.0f);
         var rZero6 = RunCampaignSimulation(CampaignPlayerProfile.PureZeroBonus, 6.0f);
 
         StringBuilder sb = new StringBuilder();
-        sb.AppendLine("=== CONFRONTO PROPORZIONALITA' & BILANCIAMENTO ===");
-        sb.AppendLine($"Average @ 3.0h  -> {rAvg3.totalMinutes:F1}m ({rAvg3.totalHours:F2}h)");
-        sb.AppendLine($"Average @ 6.0h  -> {rAvg6.totalMinutes:F1}m ({rAvg6.totalHours:F2}h) | Sat=[{string.Join("%, ", rAvg6.planets.Select(p => $"{p.peakSaturationPercent:F0}"))}%]");
-        sb.AppendLine($"Average @ 12.0h -> {rAvg12.totalMinutes:F1}m ({rAvg12.totalHours:F2}h)");
-        sb.AppendLine($"Pure 0-Bonus @ 6.0h -> {rZero6.totalMinutes:F1}m ({rZero6.totalHours:F2}h)");
+        sb.AppendLine("=== CONFRONTO PROPORZIONALITA' & BILANCIAMENTO (3 PILASTRI) ===");
+        sb.AppendLine($"Average @ 3.0h  -> {rAvg3.totalMinutes:F1}m ({rAvg3.totalHours:F2}h) | Done={rAvg3.allPlanetsCompleted}");
+        sb.AppendLine($"Average @ 6.0h  -> {rAvg6.totalMinutes:F1}m ({rAvg6.totalHours:F2}h) | Done={rAvg6.allPlanetsCompleted} | Sat=[{string.Join("%, ", rAvg6.planets.Select(p => $"{p.peakSaturationPercent:F0}"))}%]");
+        sb.AppendLine($"Average @ 12.0h -> {rAvg12.totalMinutes:F1}m ({rAvg12.totalHours:F2}h) | Done={rAvg12.allPlanetsCompleted}");
+        sb.AppendLine($"Optimistic @ 6.0h -> {rOpt6.totalMinutes:F1}m ({rOpt6.totalHours:F2}h) | Done={rOpt6.allPlanetsCompleted}");
+        sb.AppendLine($"Pure 0-Bonus @ 6.0h -> {rZero6.totalMinutes:F1}m ({rZero6.totalHours:F2}h) | Done={rZero6.allPlanetsCompleted} (P6Done={(rZero6.planets.Count >= 6 && rZero6.planets[5].completed)})");
         sb.AppendLine($"Monotonia 80%: {(rAvg6.isCurveStrictlyMonotonic ? "OK" : "FAIL")}");
         return sb.ToString();
     }
@@ -567,36 +584,161 @@ public class GameSimulationTool : EditorWindow
             .ToList();
     }
 
+    private static int ComputeRingStagesFromIridium(double iridiumAvailableForRing)
+    {
+        int stages = 1; // Stadio 1 costa 2500 Energia
+        double rem = iridiumAvailableForRing;
+        for (int stageIdx = 1; stageIdx < OrbitalMegastructureManager.DefaultTotalRingStages; stageIdx++)
+        {
+            string costStr = OrbitalMegastructureManager.GetDefaultStageCostString(stageIdx);
+            if (!double.TryParse(costStr, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double cost) || cost <= 0.0)
+            {
+                break;
+            }
+            if (rem >= cost)
+            {
+                rem -= cost;
+                stages++;
+            }
+            else
+            {
+                break;
+            }
+        }
+        return stages;
+    }
+
+    private static Dictionary<string, MasterBalanceApplierTool.TheoryPresetEntry> _cachedTheoryPresets;
+
+    private static Dictionary<string, MasterBalanceApplierTool.TheoryPresetEntry> GetTheoryPresetLookup()
+    {
+        if (_cachedTheoryPresets == null)
+        {
+            var presets = MasterBalanceApplierTool.GetTheoryPresets();
+            _cachedTheoryPresets = new Dictionary<string, MasterBalanceApplierTool.TheoryPresetEntry>(presets.Length);
+            for (int i = 0; i < presets.Length; i++)
+            {
+                _cachedTheoryPresets[presets[i].id] = presets[i];
+            }
+        }
+        return _cachedTheoryPresets;
+    }
+
     private static ProfileFactors GetProfileFactors(CampaignPlayerProfile profile, int planetIdx)
     {
         if (profile == CampaignPlayerProfile.PureZeroBonus)
         {
-            return new ProfileFactors { stationMult = 1.0, theoryIncome = 0.0, theoryResearchDiscount = 0.0, theoryTravelDiscount = 0.0, theoryLogistics = 0.0, buttonDutyCycle = 0.0 };
+            return new ProfileFactors
+            {
+                ringStages = 0,
+                condenserLevel = 0,
+                stationProdMult = 1.0,
+                stationLogMult = 1.0,
+                stationCoolingBonus = 0f,
+                buttonDutyCycle = 0.0
+            };
         }
 
+        // 1. Curva reale Stazione 3D (Iridio cumulativo disponibile per l'Anello Orbitale dopo Dock/Vault/Condenser)
+        double[] avgRingIridium = { 10.0, 60.0, 900.0, 5600.0, 12000.0, 22600.0 };
+        double[] optRingIridium = { 25.0, 110.0, 1150.0, 5600.0, 14200.0, 22600.0 };
+        int[] avgCondenserLevels = { 0, 1, 2, 3, 4, 5 };
+        int[] optCondenserLevels = { 1, 2, 3, 4, 5, 5 };
+
+        int idx = Mathf.Clamp(planetIdx, 0, 5);
+        double ringIridium = profile == CampaignPlayerProfile.OptimisticStation ? optRingIridium[idx] : avgRingIridium[idx];
+        int ringStages = ComputeRingStagesFromIridium(ringIridium);
+        int condenserLvl = profile == CampaignPlayerProfile.OptimisticStation ? optCondenserLevels[idx] : avgCondenserLevels[idx];
+        double ringMult = StationBonuses.CalculateOrbitalRingMultiplierForStages(ringStages);
+
+        var factors = new ProfileFactors
+        {
+            ringStages = ringStages,
+            condenserLevel = condenserLvl,
+            stationProdMult = ringMult,
+            stationLogMult = ringMult,
+            stationCoolingBonus = condenserLvl * 0.0005f,
+            buttonDutyCycle = profile == CampaignPlayerProfile.OptimisticStation ? 0.08 : 0.06
+        };
+
+        // 2. Curva reale Teorie Fisiche equipaggiate (3 -> 4 -> 5 slot in base a pianeta e Anello Mk I/II)
+        int maxSlots = 3;
+        if (idx >= 2 || ringStages >= 8) maxSlots = 4;
+        if (idx >= 4 || ringStages >= 16) maxSlots = 5;
+
+        (string id, int level)[] loadout;
         if (profile == CampaignPlayerProfile.OptimisticStation)
         {
-            switch (planetIdx)
+            switch (idx)
             {
-                case 0: return new ProfileFactors { stationMult = 1.00, theoryIncome = 0.10, theoryResearchDiscount = 0.00, theoryTravelDiscount = 0.00, theoryLogistics = 0.00, buttonDutyCycle = 0.08 };
-                case 1: return new ProfileFactors { stationMult = 1.05, theoryIncome = 0.15, theoryResearchDiscount = 0.10, theoryTravelDiscount = 0.10, theoryLogistics = 0.10, buttonDutyCycle = 0.08 };
-                case 2: return new ProfileFactors { stationMult = 1.30, theoryIncome = 0.25, theoryResearchDiscount = 0.15, theoryTravelDiscount = 0.15, theoryLogistics = 0.25, buttonDutyCycle = 0.08 };
-                case 3: return new ProfileFactors { stationMult = 1.55, theoryIncome = 0.30, theoryResearchDiscount = 0.20, theoryTravelDiscount = 0.20, theoryLogistics = 0.35, buttonDutyCycle = 0.07 };
-                case 4: return new ProfileFactors { stationMult = 1.80, theoryIncome = 0.35, theoryResearchDiscount = 0.22, theoryTravelDiscount = 0.22, theoryLogistics = 0.50, buttonDutyCycle = 0.07 };
-                default: return new ProfileFactors { stationMult = 2.05, theoryIncome = 0.45, theoryResearchDiscount = 0.25, theoryTravelDiscount = 0.25, theoryLogistics = 0.65, buttonDutyCycle = 0.07 };
+                case 0:
+                    loadout = new[] { ("Theory_Income_01", 1), ("Theory_Logistic_01", 1), ("Theory_Cooling_01", 1) };
+                    break;
+                case 1:
+                    loadout = new[] { ("Theory_Income_01", 2), ("Theory_Logistic_01", 2), ("Theory_Research_cost_discount_01", 1) };
+                    break;
+                case 2:
+                    loadout = new[] { ("Theory_Income_02", 2), ("Theory_Logistic_02", 2), ("Theory_Emitter_Cap_01", 3), ("Theory_Research_cost_discount_02", 1) };
+                    break;
+                case 3:
+                    loadout = new[] { ("Theory_Income_03", 1), ("Theory_Logistic_03", 1), ("Theory_Emitter_Cap_02", 3), ("Theory_Research_cost_discount_02", 3), ("Theory_Spacecraft_Discount_02", 3) };
+                    break;
+                case 4:
+                    loadout = new[] { ("Theory_Income_03", 3), ("Theory_Logistic_03", 3), ("Theory_Emitter_Cap_03", 2), ("Theory_Research_cost_discount_03", 2), ("Theory_Spacecraft_Discount_03", 2) };
+                    break;
+                default:
+                    loadout = new[] { ("Theory_Income_04", 2), ("Theory_Logistic_04", 2), ("Theory_Emitter_Cap_03", 3), ("Theory_Research_cost_discount_04", 1), ("Theory_Spacecraft_Discount_03", 3) };
+                    break;
+            }
+        }
+        else
+        {
+            switch (idx)
+            {
+                case 0:
+                    loadout = new[] { ("Theory_Cooling_01", 1), ("Theory_Income_01", 1) };
+                    break;
+                case 1:
+                    loadout = new[] { ("Theory_Income_01", 1), ("Theory_Logistic_01", 1), ("Theory_Research_cost_discount_01", 1) };
+                    break;
+                case 2:
+                    loadout = new[] { ("Theory_Income_02", 1), ("Theory_Logistic_02", 1), ("Theory_Emitter_Cap_01", 2), ("Theory_Research_cost_discount_02", 1) };
+                    break;
+                case 3:
+                    loadout = new[] { ("Theory_Income_02", 3), ("Theory_Logistic_02", 3), ("Theory_Emitter_Cap_02", 3), ("Theory_Research_cost_discount_02", 3), ("Theory_Spacecraft_Discount_02", 2) };
+                    break;
+                case 4:
+                    loadout = new[] { ("Theory_Income_03", 2), ("Theory_Logistic_03", 2), ("Theory_Emitter_Cap_03", 2), ("Theory_Research_cost_discount_03", 2), ("Theory_Spacecraft_Discount_03", 1) };
+                    break;
+                default:
+                    loadout = new[] { ("Theory_Income_04", 1), ("Theory_Logistic_04", 1), ("Theory_Emitter_Cap_03", 3), ("Theory_Research_cost_discount_04", 1), ("Theory_Spacecraft_Discount_03", 3) };
+                    break;
             }
         }
 
-        // Default: AveragePlayer (uso moderato di Stazione Orbitale, Teorie e Pulsante Energia)
-        switch (planetIdx)
+        var theoryLookup = GetTheoryPresetLookup();
+        int activeCount = Mathf.Min(maxSlots, loadout.Length);
+        for (int i = 0; i < activeCount; i++)
         {
-            case 0: return new ProfileFactors { stationMult = 1.00, theoryIncome = 0.10, theoryResearchDiscount = 0.00, theoryTravelDiscount = 0.00, theoryLogistics = 0.00, buttonDutyCycle = 0.08 };
-            case 1: return new ProfileFactors { stationMult = 1.05, theoryIncome = 0.12, theoryResearchDiscount = 0.08, theoryTravelDiscount = 0.08, theoryLogistics = 0.08, buttonDutyCycle = 0.08 };
-            case 2: return new ProfileFactors { stationMult = 1.20, theoryIncome = 0.20, theoryResearchDiscount = 0.12, theoryTravelDiscount = 0.12, theoryLogistics = 0.20, buttonDutyCycle = 0.08 };
-            case 3: return new ProfileFactors { stationMult = 1.38, theoryIncome = 0.25, theoryResearchDiscount = 0.15, theoryTravelDiscount = 0.15, theoryLogistics = 0.30, buttonDutyCycle = 0.07 };
-            case 4: return new ProfileFactors { stationMult = 1.55, theoryIncome = 0.30, theoryResearchDiscount = 0.18, theoryTravelDiscount = 0.18, theoryLogistics = 0.40, buttonDutyCycle = 0.07 };
-            default: return new ProfileFactors { stationMult = 1.75, theoryIncome = 0.38, theoryResearchDiscount = 0.20, theoryTravelDiscount = 0.20, theoryLogistics = 0.50, buttonDutyCycle = 0.07 };
+            if (theoryLookup.TryGetValue(loadout[i].id, out var preset))
+            {
+                int lv = Mathf.Clamp(loadout[i].level, 1, PhysicalTheorySO.MAX_LEVEL);
+                double bonus = preset.baseBonusValue + (preset.bonusPerLevel * (lv - 1));
+                switch (preset.bonusType)
+                {
+                    case TheoryBonusType.GlobalIncome: factors.theoryIncome += bonus; break;
+                    case TheoryBonusType.LogisticsCap: factors.theoryLogistics += bonus; break;
+                    case TheoryBonusType.EmitterCap: factors.theoryEmitterCap += bonus; break;
+                    case TheoryBonusType.EmitterGrowthSpeed: factors.theoryEmitterGrowth += bonus; break;
+                    case TheoryBonusType.ResearchCostDiscount: factors.theoryResearchDiscount += bonus; break;
+                    case TheoryBonusType.SpacecraftAndTravelDiscount: factors.theoryTravelDiscount += bonus; break;
+                    case TheoryBonusType.TapEfficiency: factors.theoryTapEfficiency += bonus; break;
+                    case TheoryBonusType.CoolingDissipationBonus: factors.theoryCooling += bonus; break;
+                }
+            }
         }
+
+        return factors;
     }
 
     // --- LOGICA CORE DI SIMULAZIONE PLAYMODE ---
@@ -714,8 +856,7 @@ public class GameSimulationTool : EditorWindow
 
     private string FormatNumber(BigDouble number)
     {
-        if (number < 1000) return number.ToString("F2");
-        return $"{number.Mantissa:F2}e{number.Exponent}";
+        return NumberFormatter.Format(number);
     }
 
     private string FormatTime(double totalSeconds)

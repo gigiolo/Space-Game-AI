@@ -1,24 +1,24 @@
-[ResearchIconLinker] Avvio linking alle 06/12/2026 23:19:01
+[ResearchIconLinker] Avvio linking alle 19/12/2026 23:49:11
 OK: 01_res_t1_prod -> 01_res_t1_prod
 OK: 02_res_t1_cap -> 02_res_t1_cap
 OK: 03_res_t1_click -> 03_res_t1_click
 OK: 03b_res_t1_cool -> 03b_res_t1_cool
+OK: 03c_res_t1_log -> Icona Spin
 OK: 04_res_t2_cap -> 04_res_t2_cap
-OK: 05_res_t2_prod -> 05_res_t2_prod
-OK: 06_res_t2_log -> 06_res_t2_log
 OK: 07_res_t2_speed -> 07_res_t2_speed
+OK: 07b_res_t2_hyb -> Icona Atomo (3)
 OK: 08_res_t3_cap -> 08_res_t3_cap
 OK: 09_res_t3_prod -> 09_res_t3_prod
+OK: 09b_res_t3_long_prod -> electric-factory
 OK: 10_res_t3_log -> 10_res_t3_log
 OK: 11_res_t3_cool -> 11_res_t3_cool
 OK: 12_res_t4_prod -> 12_res_t4_prod
 OK: 13_res_t4_cap -> 13_res_t4_cap
 OK: 14_res_t4_log -> 14_res_t4_log
 OK: 15_res_t4_click -> 15_res_t4_click
-OK: 16_res_t5_prod -> 16_res_t5_prod
 OK: 17_res_t5_cap -> 17_res_t5_cap
-OK: 18_res_t5_log -> 18_res_t5_log
 OK: 19_res_t5_speed -> 19_res_t5_speed
+OK: 19b_res_t5_hyb -> Icona Atomo (3)
 OK: 20_res_t6_prod -> 20_res_t6_prod
 OK: 21_res_t6_cap -> 21_res_t6_cap
 OK: 22_res_t6_log -> 22_res_t6_log
@@ -26,11 +26,11 @@ OK: 23_res_t6_cool -> 23_res_t6_cool
 OK: 24_res_t7_prod -> 24_res_t7_prod
 OK: 25_res_t7_cap -> 25_res_t7_cap
 OK: 26_res_t7_log -> 26_res_t7_log
+OK: 26b_res_t7_long_log -> Icona Spin
 OK: 27_res_t7_speed -> 27_res_t7_speed
-OK: 28_res_t8_prod -> 28_res_t8_prod
 OK: 29_res_t8_cap -> 29_res_t8_cap
-OK: 30_res_t8_log -> 30_res_t8_log
 OK: 31_res_t8_cool -> 31_res_t8_cool
+OK: 31b_res_t8_hyb -> Icona Atomo (3)
 OK: 32_res_t9_prod -> 32_res_t9_prod
 OK: 33_res_t9_cap -> 33_res_t9_cap
 OK: 34_res_t9_log -> 34_res_t9_log
@@ -39,20 +39,17 @@ OK: 36_res_t10_prod -> 36_res_t10_prod
 OK: 37_res_t10_cap -> 37_res_t10_cap
 OK: 38_res_t10_log -> 38_res_t10_log
 OK: 39_res_t10_speed -> 39_res_t10_speed
-OK: 40_res_t11_prod -> 40_res_t11_prod
 OK: 41_res_t11_cap -> 41_res_t11_cap
-OK: 42_res_t11_log -> 42_res_t11_log
 OK: 43_res_t11_cool -> 43_res_t11_cool
-OK: 44_res_t12_prod -> 44_res_t12_prod
+OK: 43b_res_t11_hyb -> Icona Atomo (3)
 OK: 45_res_t12_cap -> 45_res_t12_cap
-OK: 46_res_t12_log -> 46_res_t12_log
+OK: 46b_res_t12_long_hyb -> Icona Atomo (3)
 OK: 47_res_t12_click -> 47_res_t12_click
-OK: 48_res_t13_prod -> 48_res_t13_prod
 OK: 49_res_t13_cap -> 49_res_t13_cap
-OK: 50_res_t13_log -> 50_res_t13_log
 OK: 51_res_t13_speed -> 51_res_t13_speed
+OK: 51b_res_t13_hyb -> Icona Atomo (3)
 OK: 52_res_t14_prod -> 52_res_t14_prod
 OK: 53_res_t14_cap -> 53_res_t14_cap
 OK: 54_res_t14_log -> 54_res_t14_log
-Core_Systems.prefab aggiornato con 55 ricerche!
-Completato: 55/55 collegate!
+Core_Systems.prefab aggiornato con 52 ricerche!
+Completato: 52/52 collegate!

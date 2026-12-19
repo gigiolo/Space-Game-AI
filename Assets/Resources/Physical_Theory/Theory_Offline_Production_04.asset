@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Offline_Production_04
   theoryName: Cronomeccanica unificata
-  discoveryLog: Comprensione definitiva della struttura del tempo
+  discoveryLog: Continuità temporale assoluta per massimizzare i guadagni a gioco chiuso.
   icon: {fileID: 21300000, guid: 13956ef6307983841a14da94f1885227, type: 3}
   rarity: 3
-  dropWeight: 2
+  dropWeight: 100
   baseDataRequired: 12
   baseIridiumCost: 150
   bonusType: 5
-  baseBonusValue: 3
+  baseBonusValue: 2
   bonusPerLevel: 1

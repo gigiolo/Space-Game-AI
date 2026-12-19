@@ -151,12 +151,13 @@ public class AsteroidEvent : MonoBehaviour
         // Iridio Base
         int baseIridium = Random.Range(2, 11);
         
-        // --- APPLICAZIONE BONUS TEORIA: Ricompensa Iridio ---
+        // --- APPLICAZIONE BONUS TEORIA & STAZIONE: Ricompensa Iridio ---
         float iridiumBonus = DroneManager.Instance != null ? (float)DroneManager.Instance.GetTheoryBonus(TheoryBonusType.AsteroidIridiumReward) : 0f;
+        float vaultMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetVaultIridiumMultiplier() : 1.0f;
         float globalIri = (GameManager.Instance != null && GameManager.Instance.globalIridiumYieldMultiplier > 0)
             ? GameManager.Instance.globalIridiumYieldMultiplier
             : 1f;
-        int iridiumReward = Mathf.RoundToInt(baseIridium * (1f + iridiumBonus) * globalIri);
+        int iridiumReward = Mathf.RoundToInt(baseIridium * (1f + iridiumBonus) * vaultMult * globalIri);
 
         if (isGolden)
         {

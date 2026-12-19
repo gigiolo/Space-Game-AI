@@ -31,8 +31,10 @@ public class DroneManager : MonoBehaviour
     public bool invertDirection = false;
 
     [Header("Impostazioni Hangar & Teorie")]
-    public int unlockedSlots = 1; 
-    public int maxActiveTheories = 3; 
+    public int unlockedSlots = 0; 
+    public const int BASE_ACTIVE_THEORY_SLOTS = 0;
+    public const int MAX_ACTIVE_THEORY_SLOTS = 5;
+    public int maxActiveTheories = BASE_ACTIVE_THEORY_SLOTS; 
 
     // --- Eventi Colonizzazione & Avamposti ---
     public event Action<SectorTargetSO> OnSectorColonized;
@@ -51,6 +53,7 @@ public class DroneManager : MonoBehaviour
         public string launchConditionId = "";
         public float conditionIridiumMultiplier = 1.0f;
         public float conditionScanMultiplier = 1.0f;
+        public float theoryDurationMultiplier = 1.0f;
         public DroneMissionType missionType = DroneMissionType.Exploration;
         
         [NonSerialized] public bool isLanding; 
@@ -60,9 +63,6 @@ public class DroneManager : MonoBehaviour
         [NonSerialized] public bool hasPendingResult;
         [NonSerialized] public DroneTripResult pendingResult;
         [NonSerialized] public int pendingScanSteps;
-
-        public bool isPreLaunch => DateTime.UtcNow < launchTime;
-        public double secondsUntilLaunch => Math.Max(0.0, (launchTime - DateTime.UtcNow).TotalSeconds); 
     }
 
     public class RuntimeTheory
@@ -74,7 +74,11 @@ public class DroneManager : MonoBehaviour
     public List<ActiveDrone> activeDrones = new List<ActiveDrone>();
     public Dictionary<string, RuntimeTheory> theoryDatabase = new Dictionary<string, RuntimeTheory>();
     public List<string> activeTheoryIDs = new List<string>();
+    public static event System.Action<int> OnTheoryDataReceived;
+    public static event System.Action<int, List<TheoryRarity>> OnTheoryDataTransfer;
+    public static event System.Action OnTheoriesVisualStateChanged;
     private readonly Dictionary<string, PhysicalTheorySO> _theoryByIdLookup = new Dictionary<string, PhysicalTheorySO>();
+    private List<PhysicalTheorySO> _theoryLookupSourceList;
     private int _theoryLookupBuiltCount = -1; 
     public Dictionary<string, SectorProgressSaveData> sectorDatabase = new Dictionary<string, SectorProgressSaveData>();
 
@@ -205,6 +209,7 @@ public class DroneManager : MonoBehaviour
             unlockedSlots = StationBonuses.Instance.GetTotalProbeSlots();
         }
 
+        SyncMaxActiveTheories();
         StartCoroutine(CheckTheoriesNotificationStartupRoutine());
     }
 
@@ -229,8 +234,7 @@ public class DroneManager : MonoBehaviour
         {
             var drone = activeDrones[i];
 
-            // Se la sonda era programmata in attesa di allineamento e ha raggiunto la finestra di lancio (T-0)
-            if (!drone.hasTriggeredLaunchVFX && now >= drone.launchTime)
+            if (!drone.hasTriggeredLaunchVFX)
             {
                 drone.hasTriggeredLaunchVFX = true;
                 SpawnVisualDroneLaunch(drone.slotIndex);
@@ -306,7 +310,7 @@ public class DroneManager : MonoBehaviour
         // non mostriamo notifiche laterali finché è dentro la mappa, e non marchiamo come notificata
         // così se esce senza riscattare riceverà il promemoria nella scena del pianeta.
         bool isInHoloMap = (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen)
-                        || (PlanetOrbitCamera.Instance != null && PlanetOrbitCamera.Instance.IsInHoloMapMode);
+                        || (PlanetOrbitCamera.Instance != null && (PlanetOrbitCamera.Instance.IsInHoloMapMode || PlanetOrbitCamera.Instance.IsTransitioningHoloMap));
         if (isInHoloMap) return;
 
         drone.hasNotifiedArrival = true;
@@ -467,14 +471,23 @@ public class DroneManager : MonoBehaviour
                     {
                         long.TryParse(savedDrone.launchTimeBinary, out launchBin);
                     }
-                    bool timeIsUp = DateTime.UtcNow >= DateTime.FromBinary(returnBin);
+                    DateTime loadedLaunch = DateTime.FromBinary(launchBin);
+                    DateTime loadedReturn = DateTime.FromBinary(returnBin);
+                    DateTime nowUtc = DateTime.UtcNow;
+                    if (loadedLaunch > nowUtc)
+                    {
+                        TimeSpan flightDur = loadedReturn > loadedLaunch ? (loadedReturn - loadedLaunch) : TimeSpan.FromSeconds(target.durationSeconds);
+                        loadedLaunch = nowUtc;
+                        loadedReturn = nowUtc.Add(flightDur);
+                    }
+                    bool timeIsUp = nowUtc >= loadedReturn;
 
                     activeDrones.Add(new ActiveDrone
                     {
                         slotIndex = savedDrone.slotIndex,
                         targetData = target,
-                        launchTime = DateTime.FromBinary(launchBin), 
-                        returnTime = DateTime.FromBinary(returnBin),
+                        launchTime = loadedLaunch, 
+                        returnTime = loadedReturn,
                         isCompleted = timeIsUp, 
                         activeEventId = savedDrone.activeEventId ?? "",
                         launchConditionId = savedDrone.launchConditionId ?? "",
@@ -482,7 +495,7 @@ public class DroneManager : MonoBehaviour
                         conditionScanMultiplier = savedDrone.conditionScanMultiplier > 0f ? savedDrone.conditionScanMultiplier : 1.0f,
                         missionType = savedDrone.missionType,
                         isLanding = false,
-                        hasTriggeredLaunchVFX = (DateTime.UtcNow >= DateTime.FromBinary(launchBin))
+                        hasTriggeredLaunchVFX = true
                     });
                 }
             }
@@ -494,6 +507,8 @@ public class DroneManager : MonoBehaviour
         {
             unlockedSlots = StationBonuses.Instance.GetTotalProbeSlots();
         }
+        maxActiveTheories = BASE_ACTIVE_THEORY_SLOTS;
+        SyncMaxActiveTheories();
     }
 
     public void SaveData(SaveData data)
@@ -548,9 +563,10 @@ public class DroneManager : MonoBehaviour
 
     public bool TryUpgradeTheory(string theoryId)
     {
-        if (!theoryDatabase.ContainsKey(theoryId)) return false;
+        if (string.IsNullOrEmpty(theoryId) || theoryDatabase == null || !theoryDatabase.ContainsKey(theoryId)) return false;
 
-        PhysicalTheorySO info = allTheories.Find(t => t.id == theoryId);
+        PhysicalTheorySO info = GetTheoryDefinition(theoryId);
+        if (info == null) return false;
         RuntimeTheory state = theoryDatabase[theoryId];
 
         // Massimo livello consentito: MAX_LEVEL (3)
@@ -565,7 +581,8 @@ public class DroneManager : MonoBehaviour
             GameManager.Instance.TrySpendPureIridium(requiredIridium); 
             state.level++;
             GameManager.Instance.SaveGame();
-            GameManager.Instance.RecalculateCaps();
+            GameManager.Instance.UpdateCapsFromResearch();
+            OnTheoriesVisualStateChanged?.Invoke();
 
             // Rimuove la notifica per questa teoria o aggiorna se già pronta per il livello successivo
             if (NotificationManager.Instance != null)
@@ -755,6 +772,12 @@ public class DroneManager : MonoBehaviour
         return GetTierCompletionRatio(EnsureUniversalSectorsLoaded(), sectorDatabase, tier);
     }
 
+    public int GetCompletedSectorsCountInTier(int tier)
+    {
+        GetTierCompletionCounts(EnsureUniversalSectorsLoaded(), sectorDatabase, tier, out int completedCount, out _);
+        return completedCount;
+    }
+
     public bool IsTierCompletedForUnlock(int tier)
     {
         return IsTierCompletedForUnlock(EnsureUniversalSectorsLoaded(), sectorDatabase, tier);
@@ -924,9 +947,11 @@ public class DroneManager : MonoBehaviour
         return highest > 0 ? highest : 1;
     }
 
-    public void LaunchDrone(int slotIndex, SectorTargetSO target, float delayToLaunchSeconds = 0f)
+    public void LaunchDrone(int slotIndex, SectorTargetSO target)
     {
         if (GameManager.Instance == null || target == null) return;
+        if (slotIndex < 0 || slotIndex >= unlockedSlots) return;
+        if (activeDrones != null && activeDrones.Exists(d => d != null && d.slotIndex == slotIndex)) return;
         
         BigDouble baseCost = BigDouble.Parse(target.fixedEnergyCost);
 
@@ -952,11 +977,12 @@ public class DroneManager : MonoBehaviour
         float condIriMult = condition != null ? Mathf.Max(0f, condition.iridiumMultiplier) : 1.0f;
         float condScanMult = condition != null ? Mathf.Max(0.1f, condition.scanProgressMultiplier) : 1.0f;
 
-        // La durata iniziale riflette la condizione attiva al momento del lancio, il modificatore della Baia Logistica, l'eventuale Wormhole e lo scalare globale
+        // La durata iniziale riflette la condizione attiva al momento del lancio, il modificatore della Baia Logistica, l'eventuale Wormhole, la teoria Durata Sonde (snapshot al lancio) e lo scalare globale
         float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
         float wormholeMult = GetWormholeDurationMultiplier(target);
         float globalDurMult = GameManager.Instance.GetEffectiveProbeDurationMultiplier();
-        float flightDuration = Mathf.Max(1f, target.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult);
+        float theoryDurMult = GetProbeDurationTheoryMultiplier();
+        float flightDuration = Mathf.Max(1f, target.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult * theoryDurMult);
         string assignedEventId = "";
 
         // --- CALCOLO EVENTO CASUALE DI VOLO (Probabilità base 30%) ---
@@ -971,23 +997,23 @@ public class DroneManager : MonoBehaviour
         }
 
         DateTime now = DateTime.UtcNow;
-        DateTime lTime = delayToLaunchSeconds > 0.05f ? now.AddSeconds(delayToLaunchSeconds) : now;
-        DateTime rTime = lTime.AddSeconds(flightDuration);
+        DateTime rTime = now.AddSeconds(flightDuration);
 
         ActiveDrone newDrone = new ActiveDrone
         {
             slotIndex = slotIndex,
             targetData = target,
-            launchTime = lTime, 
+            launchTime = now, 
             returnTime = rTime,
             isCompleted = false,
             activeEventId = assignedEventId,
             launchConditionId = condition != null ? condition.conditionId : "",
             conditionIridiumMultiplier = condIriMult,
             conditionScanMultiplier = condScanMult,
+            theoryDurationMultiplier = theoryDurMult,
             missionType = DroneMissionType.Exploration,
             isLanding = false,
-            hasTriggeredLaunchVFX = (delayToLaunchSeconds <= 0.05f)
+            hasTriggeredLaunchVFX = true
         };
         activeDrones.Add(newDrone);
 
@@ -996,10 +1022,7 @@ public class DroneManager : MonoBehaviour
             GameManager.Instance.RecordProbeSent(1);
         }
 
-        if (delayToLaunchSeconds <= 0.05f)
-        {
-            SpawnVisualDroneLaunch(slotIndex);
-        }
+        SpawnVisualDroneLaunch(slotIndex);
         GameManager.Instance.SaveGame();
     }
 
@@ -1050,7 +1073,7 @@ public class DroneManager : MonoBehaviour
         return true;
     }
 
-    public void LaunchColonizationDrone(int slotIndex, SectorTargetSO target, float delayToLaunchSeconds = 0f)
+    public void LaunchColonizationDrone(int slotIndex, SectorTargetSO target)
     {
         if (GameManager.Instance == null || target == null) return;
         if (!CanLaunchColonizationDrone(target, out _)) return;
@@ -1079,7 +1102,8 @@ public class DroneManager : MonoBehaviour
         float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
         float wormholeMult = GetWormholeDurationMultiplier(target);
         float globalDurMult = GameManager.Instance.GetEffectiveProbeDurationMultiplier();
-        float flightDuration = Mathf.Max(1f, target.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult);
+        float theoryDurMult = GetProbeDurationTheoryMultiplier();
+        float flightDuration = Mathf.Max(1f, target.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult * theoryDurMult);
         string assignedEventId = "";
 
         if (availableFlightEvents != null && availableFlightEvents.Count > 0 && UnityEngine.Random.value <= 0.30f)
@@ -1093,23 +1117,23 @@ public class DroneManager : MonoBehaviour
         }
 
         DateTime now = DateTime.UtcNow;
-        DateTime lTime = delayToLaunchSeconds > 0.05f ? now.AddSeconds(delayToLaunchSeconds) : now;
-        DateTime rTime = lTime.AddSeconds(flightDuration);
+        DateTime rTime = now.AddSeconds(flightDuration);
 
         ActiveDrone newDrone = new ActiveDrone
         {
             slotIndex = slotIndex,
             targetData = target,
-            launchTime = lTime, 
+            launchTime = now, 
             returnTime = rTime,
             isCompleted = false,
             activeEventId = assignedEventId,
             launchConditionId = condition != null ? condition.conditionId : "",
             conditionIridiumMultiplier = condIriMult,
             conditionScanMultiplier = condScanMult,
+            theoryDurationMultiplier = theoryDurMult,
             missionType = DroneMissionType.Colonization,
             isLanding = false,
-            hasTriggeredLaunchVFX = (delayToLaunchSeconds <= 0.05f)
+            hasTriggeredLaunchVFX = true
         };
         activeDrones.Add(newDrone);
 
@@ -1118,10 +1142,7 @@ public class DroneManager : MonoBehaviour
             GameManager.Instance.RecordProbeSent(1);
         }
 
-        if (delayToLaunchSeconds <= 0.05f)
-        {
-            SpawnVisualDroneLaunch(slotIndex);
-        }
+        SpawnVisualDroneLaunch(slotIndex);
         GameManager.Instance.SaveGame();
     }
 
@@ -1170,7 +1191,7 @@ public class DroneManager : MonoBehaviour
         return true;
     }
 
-    public void LaunchResearchDrone(int slotIndex, SectorTargetSO target, float delayToLaunchSeconds = 0f)
+    public void LaunchResearchDrone(int slotIndex, SectorTargetSO target)
     {
         if (GameManager.Instance == null || target == null) return;
         if (!CanLaunchResearchDrone(target, out _)) return;
@@ -1199,7 +1220,8 @@ public class DroneManager : MonoBehaviour
         float globalDurMult = (GameManager.Instance != null)
             ? GameManager.Instance.GetEffectiveProbeDurationMultiplier()
             : 1.0f;
-        float flightDuration = Mathf.Max(1f, target.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult);
+        float theoryDurMult = GetProbeDurationTheoryMultiplier();
+        float flightDuration = Mathf.Max(1f, target.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult * theoryDurMult);
         string assignedEventId = "";
 
         // --- CALCOLO EVENTO CASUALE DI VOLO (Probabilità base 30%) ---
@@ -1214,23 +1236,23 @@ public class DroneManager : MonoBehaviour
         }
 
         DateTime now = DateTime.UtcNow;
-        DateTime lTime = delayToLaunchSeconds > 0.05f ? now.AddSeconds(delayToLaunchSeconds) : now;
-        DateTime rTime = lTime.AddSeconds(flightDuration);
+        DateTime rTime = now.AddSeconds(flightDuration);
 
         ActiveDrone newDrone = new ActiveDrone
         {
             slotIndex = slotIndex,
             targetData = target,
-            launchTime = lTime,
+            launchTime = now,
             returnTime = rTime,
             isCompleted = false,
             activeEventId = assignedEventId,
             launchConditionId = condition != null ? condition.conditionId : "",
             conditionIridiumMultiplier = condIriMult,
             conditionScanMultiplier = condScanMult,
+            theoryDurationMultiplier = theoryDurMult,
             missionType = DroneMissionType.Research,
             isLanding = false,
-            hasTriggeredLaunchVFX = (delayToLaunchSeconds <= 0.05f)
+            hasTriggeredLaunchVFX = true
         };
         activeDrones.Add(newDrone);
 
@@ -1239,10 +1261,7 @@ public class DroneManager : MonoBehaviour
             GameManager.Instance.RecordProbeSent(1);
         }
 
-        if (delayToLaunchSeconds <= 0.05f)
-        {
-            SpawnVisualDroneLaunch(slotIndex);
-        }
+        SpawnVisualDroneLaunch(slotIndex);
         GameManager.Instance.SaveGame();
     }
 
@@ -1340,7 +1359,7 @@ public class DroneManager : MonoBehaviour
             string colLog;
             if (wormholeJustOpened)
             {
-                colLog = $"★ SFERA DI DYSON COMPLETATA (100%) ★\nL'energia della stella {target.targetName} ha stabilizzato un WORMHOLE SPAZIOTEMPORALE permanente! Tutte le rotte interstellari remote viaggiano ora a velocità quadruplicata (-75% durata).";
+                colLog = $"★ SFERA DI DYSON COMPLETATA (100%) ★\nL'energia della stella {target.targetName} ha stabilizzato un VARCO SPAZIOTEMPORALE permanente! Tutte le rotte interstellari remote viaggiano ora a velocità quadruplicata (-75% durata).";
             }
             else if (newlyColonized)
             {
@@ -1431,6 +1450,7 @@ public class DroneManager : MonoBehaviour
             {
                 totalMultiplier *= GameManager.Instance.globalIridiumYieldMultiplier;
             }
+            totalMultiplier *= GetProbeRewardTheoryMultiplier();
 
             iridiumGained = Mathf.RoundToInt(baseIri * totalMultiplier);
             if (baseIri > 0 && totalMultiplier > 0f && iridiumGained == 0) iridiumGained = 1;
@@ -1517,7 +1537,7 @@ public class DroneManager : MonoBehaviour
         }
         else if (drone.missionType == DroneMissionType.Research)
         {
-            CreditTheoryDrops(result.rewardedTheories);
+            CreditTheoryDrops(result.rewardedTheories, slotIdx);
         }
         else
         {
@@ -1531,7 +1551,7 @@ public class DroneManager : MonoBehaviour
                 }
             }
 
-            CreditTheoryDrops(result.rewardedTheories);
+            CreditTheoryDrops(result.rewardedTheories, slotIdx);
 
             if (result.iridiumGained > 0 && GameManager.Instance != null)
             {
@@ -1565,7 +1585,14 @@ public class DroneManager : MonoBehaviour
 
         int minD = Mathf.Min(target.minDataDrops, target.maxDataDrops);
         int maxD = Mathf.Max(target.minDataDrops, target.maxDataDrops);
-        int totalDataSlots = UnityEngine.Random.Range(minD, maxD + 1);
+        int baseDataSlots = UnityEngine.Random.Range(minD, maxD + 1);
+        double scaledDataSlots = baseDataSlots * (double)GetProbeRewardTheoryMultiplier();
+        int totalDataSlots = (int)Math.Floor(scaledDataSlots);
+        double fractionalSlot = scaledDataSlots - totalDataSlots;
+        if (fractionalSlot > 0.0 && UnityEngine.Random.value < (float)fractionalSlot)
+        {
+            totalDataSlots++;
+        }
 
         int totalWeight = 0;
         for (int i = 0; i < target.theoryPool.Count; i++)
@@ -1609,10 +1636,12 @@ public class DroneManager : MonoBehaviour
         return drops;
     }
 
-    private void CreditTheoryDrops(Dictionary<PhysicalTheorySO, int> rewardedTheories)
+    private void CreditTheoryDrops(Dictionary<PhysicalTheorySO, int> rewardedTheories, int slotIndex = -1)
     {
         if (rewardedTheories == null || rewardedTheories.Count == 0) return;
 
+        int totalDataCredited = 0;
+        List<TheoryRarity> packetRarities = new List<TheoryRarity>();
         foreach (var kvp in rewardedTheories)
         {
             PhysicalTheorySO theory = kvp.Key;
@@ -1626,7 +1655,18 @@ public class DroneManager : MonoBehaviour
             }
 
             tState.accumulatedData += amount;
+            totalDataCredited += amount;
+            for (int k = 0; k < amount; k++)
+            {
+                packetRarities.Add(theory.rarity);
+            }
             CheckTheoryDevelopmentNotification(theory);
+        }
+
+        if (totalDataCredited > 0)
+        {
+            OnTheoryDataTransfer?.Invoke(slotIndex, packetRarities);
+            OnTheoryDataReceived?.Invoke(totalDataCredited);
         }
     }
 
@@ -1776,7 +1816,7 @@ public class DroneManager : MonoBehaviour
 
         if (ev.bonusScanSteps > 0)
         {
-            details.Add($"Scansione: +{ev.bonusScanSteps} {(ev.bonusScanSteps == 1 ? "step" : "step")}");
+            details.Add($"Scansione: +{ev.bonusScanSteps} {(ev.bonusScanSteps == 1 ? "scansione" : "scansioni")}");
         }
 
         return details.Count > 0 ? string.Join(" | ", details) : "Nessuna variazione metrica rilevata";
@@ -1784,8 +1824,18 @@ public class DroneManager : MonoBehaviour
     
     private void EnsureTheoryLookup()
     {
+        if (allTheories == null || allTheories.Count == 0)
+        {
+            PhysicalTheorySO[] loadedTheories = Resources.LoadAll<PhysicalTheorySO>("Physical_Theory");
+            if (loadedTheories != null && loadedTheories.Length > 0)
+            {
+                allTheories = new List<PhysicalTheorySO>(loadedTheories);
+            }
+        }
+
         int count = allTheories != null ? allTheories.Count : 0;
-        if (_theoryLookupBuiltCount == count && _theoryByIdLookup.Count > 0) return;
+        if (ReferenceEquals(_theoryLookupSourceList, allTheories) && _theoryLookupBuiltCount == count && (_theoryByIdLookup.Count > 0 || count == 0)) return;
+        _theoryLookupSourceList = allTheories;
         _theoryLookupBuiltCount = count;
         _theoryByIdLookup.Clear();
         if (allTheories == null) return;
@@ -1797,6 +1847,283 @@ public class DroneManager : MonoBehaviour
                 _theoryByIdLookup[t.id] = t;
             }
         }
+    }
+
+    public PhysicalTheorySO GetTheoryDefinition(string theoryId)
+    {
+        if (string.IsNullOrEmpty(theoryId)) return null;
+        EnsureTheoryLookup();
+        if (_theoryByIdLookup.TryGetValue(theoryId, out PhysicalTheorySO theory))
+        {
+            return theory;
+        }
+        if (allTheories != null)
+        {
+            for (int i = 0; i < allTheories.Count; i++)
+            {
+                var candidate = allTheories[i];
+                if (candidate != null && candidate.id == theoryId)
+                {
+                    _theoryByIdLookup[theoryId] = candidate;
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    public int GetMaxActiveTheories()
+    {
+        int astrolabeLevel = 0;
+        if (OrbitalStationManager.ActiveInstance != null)
+        {
+            astrolabeLevel = OrbitalStationManager.ActiveInstance.GetPieceLevel("mod_astrolabe");
+        }
+        else
+        {
+            OrbitalStationManager osm = FindFirstObjectByType<OrbitalStationManager>();
+            if (osm != null)
+            {
+                astrolabeLevel = osm.GetPieceLevel("mod_astrolabe");
+            }
+        }
+
+        return Mathf.Clamp(astrolabeLevel, BASE_ACTIVE_THEORY_SLOTS, MAX_ACTIVE_THEORY_SLOTS);
+    }
+
+    public void SyncMaxActiveTheories()
+    {
+        int prevMax = maxActiveTheories;
+        maxActiveTheories = GetMaxActiveTheories();
+        bool sanitizedChanged = SanitizeActiveTheories(maxActiveTheories);
+        if (prevMax != maxActiveTheories || sanitizedChanged)
+        {
+            OnTheoriesVisualStateChanged?.Invoke();
+        }
+    }
+
+    public void RecalculateUnlockedTheorySlotsOnReset()
+    {
+        maxActiveTheories = BASE_ACTIVE_THEORY_SLOTS;
+        SyncMaxActiveTheories();
+    }
+
+    public void ResetAllForHardReset()
+    {
+        activeDrones.Clear();
+        theoryDatabase.Clear();
+        activeTheoryIDs.Clear();
+        sectorDatabase.Clear();
+        unlockedSlots = StationBonuses.Instance != null ? StationBonuses.Instance.GetTotalProbeSlots() : 0;
+        maxActiveTheories = BASE_ACTIVE_THEORY_SLOTS;
+        DismissAllDroneArrivalNotifications();
+    }
+
+    /// <summary>
+    /// Accredita dati campione (TB) su una Teoria Base idonea (preferibilmente non ancora teorizzata),
+    /// utilizzato come ricompensa dell'obiettivo iniziale sulle Sonde per far testare subito la Matrice Teorie.
+    /// </summary>
+    public bool GrantSampleTheoryData(int dataAmount)
+    {
+        if (dataAmount <= 0) return false;
+        EnsureTheoryLookup();
+        if (allTheories == null || allTheories.Count == 0) return false;
+
+        PhysicalTheorySO candidate = null;
+        // 1. Preferisce una teoria Base a livello 0 (mai sviluppata)
+        for (int i = 0; i < allTheories.Count; i++)
+        {
+            var t = allTheories[i];
+            if (t == null || string.IsNullOrEmpty(t.id)) continue;
+            if (t.rarity != TheoryRarity.Base) continue;
+            if (!theoryDatabase.TryGetValue(t.id, out RuntimeTheory st) || st == null || st.level == 0)
+            {
+                candidate = t;
+                break;
+            }
+        }
+        // 2. Fallback: qualsiasi teoria non al livello massimo
+        if (candidate == null)
+        {
+            for (int i = 0; i < allTheories.Count; i++)
+            {
+                var t = allTheories[i];
+                if (t == null || string.IsNullOrEmpty(t.id)) continue;
+                int lvl = theoryDatabase.TryGetValue(t.id, out RuntimeTheory st) && st != null ? st.level : 0;
+                if (lvl < PhysicalTheorySO.MAX_LEVEL)
+                {
+                    candidate = t;
+                    break;
+                }
+            }
+        }
+
+        if (candidate == null) return false;
+
+        if (!theoryDatabase.TryGetValue(candidate.id, out RuntimeTheory state) || state == null)
+        {
+            state = new RuntimeTheory { level = 0, accumulatedData = 0 };
+            theoryDatabase[candidate.id] = state;
+        }
+
+        state.accumulatedData += dataAmount;
+        CheckTheoryDevelopmentNotification(candidate);
+        OnTheoryDataReceived?.Invoke(dataAmount);
+        OnTheoriesVisualStateChanged?.Invoke();
+
+        if (GameManager.Instance != null && GameManager.Instance.IsGameFullyLoaded)
+        {
+            GameManager.Instance.SaveGame();
+        }
+        return true;
+    }
+
+    public bool HasAnyTheoryDataOrUnlocked()
+    {
+        if (activeTheoryIDs != null && activeTheoryIDs.Count > 0) return true;
+        if (theoryDatabase == null) return false;
+        foreach (var kvp in theoryDatabase)
+        {
+            if (kvp.Value != null && (kvp.Value.level > 0 || kvp.Value.accumulatedData > 0))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public bool HasAnyEquippedAndUpgradedTheory()
+    {
+        if (activeTheoryIDs == null || activeTheoryIDs.Count == 0 || theoryDatabase == null) return false;
+        for (int i = 0; i < activeTheoryIDs.Count; i++)
+        {
+            string id = activeTheoryIDs[i];
+            if (!string.IsNullOrEmpty(id)
+                && theoryDatabase.TryGetValue(id, out RuntimeTheory state)
+                && state != null
+                && state.level >= 1)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private bool SanitizeActiveTheories(int maxSlots)
+    {
+        if (activeTheoryIDs == null)
+        {
+            activeTheoryIDs = new List<string>();
+            return false;
+        }
+
+        bool changed = false;
+        var seen = new HashSet<string>();
+        for (int i = activeTheoryIDs.Count - 1; i >= 0; i--)
+        {
+            string id = activeTheoryIDs[i];
+            bool validOwned = !string.IsNullOrEmpty(id)
+                && seen.Add(id)
+                && theoryDatabase != null
+                && theoryDatabase.TryGetValue(id, out RuntimeTheory state)
+                && state != null
+                && state.level > 0;
+
+            if (!validOwned)
+            {
+                activeTheoryIDs.RemoveAt(i);
+                changed = true;
+            }
+        }
+
+        if (activeTheoryIDs.Count > maxSlots)
+        {
+            activeTheoryIDs.RemoveRange(maxSlots, activeTheoryIDs.Count - maxSlots);
+            changed = true;
+        }
+
+        if (changed && GameManager.Instance != null)
+        {
+            GameManager.Instance.UpdateCapsFromResearch();
+        }
+        return changed;
+    }
+
+    public bool TryEquipTheory(string theoryId, int dropIndex = -1)
+    {
+        if (string.IsNullOrEmpty(theoryId)) return false;
+        if (!theoryDatabase.TryGetValue(theoryId, out RuntimeTheory state) || state == null || state.level <= 0)
+            return false;
+
+        int maxSlots = GetMaxActiveTheories();
+        maxActiveTheories = maxSlots;
+
+        if (activeTheoryIDs == null) activeTheoryIDs = new List<string>();
+
+        int existingIdx = activeTheoryIDs.IndexOf(theoryId);
+        if (existingIdx >= 0)
+        {
+            if (dropIndex >= 0 && dropIndex < activeTheoryIDs.Count && dropIndex != existingIdx)
+            {
+                string displaced = activeTheoryIDs[dropIndex];
+                activeTheoryIDs[dropIndex] = theoryId;
+                activeTheoryIDs[existingIdx] = displaced;
+                if (GameManager.Instance != null)
+                {
+                    GameManager.Instance.UpdateCapsFromResearch();
+                    GameManager.Instance.SaveGame();
+                }
+                OnTheoriesVisualStateChanged?.Invoke();
+                return true;
+            }
+            return false;
+        }
+
+        if (dropIndex >= 0 && dropIndex < activeTheoryIDs.Count && dropIndex < maxSlots)
+        {
+            activeTheoryIDs[dropIndex] = theoryId;
+        }
+        else if (activeTheoryIDs.Count < maxSlots)
+        {
+            activeTheoryIDs.Add(theoryId);
+        }
+        else
+        {
+            return false;
+        }
+
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.UpdateCapsFromResearch();
+            GameManager.Instance.SaveGame();
+        }
+        OnTheoriesVisualStateChanged?.Invoke();
+        return true;
+    }
+
+    public bool UnequipTheory(string theoryId)
+    {
+        if (string.IsNullOrEmpty(theoryId) || activeTheoryIDs == null) return false;
+        bool removed = activeTheoryIDs.Remove(theoryId);
+        if (removed && GameManager.Instance != null)
+        {
+            GameManager.Instance.UpdateCapsFromResearch();
+            GameManager.Instance.SaveGame();
+        }
+        if (removed) OnTheoriesVisualStateChanged?.Invoke();
+        return removed;
+    }
+
+    public float GetProbeDurationTheoryMultiplier()
+    {
+        double speedBonus = GetTheoryBonus(TheoryBonusType.ProbeDuration);
+        return speedBonus > 0.0 ? (float)(1.0 / (1.0 + speedBonus)) : 1.0f;
+    }
+
+    public float GetProbeRewardTheoryMultiplier()
+    {
+        double rewardBonus = GetTheoryBonus(TheoryBonusType.ProbeReward);
+        return rewardBonus > 0.0 ? (float)(1.0 + rewardBonus) : 1.0f;
     }
 
     public double GetTheoryBonus(TheoryBonusType type)
@@ -2036,6 +2363,54 @@ public class DroneManager : MonoBehaviour
         return hasColony ? (minRemaining * durationScale) : -1f;
     }
 
+    public struct ScheduledColonyShipmentInfo
+    {
+        public string sectorId;
+        public string colonyName;
+        public int iridiumAmount;
+        public float remainingSeconds;
+    }
+
+    /// <summary>
+    /// Popola la lista con le prossime spedizioni di Iridio programmate dalle colonie attive,
+    /// includendo la durata stimata di avvicinamento al deposito.
+    /// </summary>
+    public void GetScheduledColonyShipments(List<ScheduledColonyShipmentInfo> results, float approachDurationSeconds = 25f)
+    {
+        if (results == null) return;
+        results.Clear();
+        if (sectorDatabase == null || sectorDatabase.Count == 0) return;
+
+        float vaultMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetVaultIridiumMultiplier() : 1.0f;
+        float globalIri = (GameManager.Instance != null && GameManager.Instance.globalIridiumYieldMultiplier > 0)
+            ? GameManager.Instance.globalIridiumYieldMultiplier
+            : 1.0f;
+        float durationScale = GameManager.Instance != null ? GameManager.Instance.MainLoopDurationScale : 1.0f;
+
+        foreach (var kvp in sectorDatabase)
+        {
+            var progress = kvp.Value;
+            if (progress == null || !progress.isColonized) continue;
+
+            SectorTargetSO sector = allSectors != null ? allSectors.Find(s => s != null && s.id == progress.sectorId) : null;
+            if (sector == null) continue;
+
+            float intervalSec = sector.GetColonyShipmentIntervalMinutes() * 60f;
+            if (intervalSec <= 0f) intervalSec = 600f;
+
+            float remaining = Mathf.Max(0f, intervalSec - progress.colonyShipmentTimer) * durationScale + Mathf.Max(0f, approachDurationSeconds);
+            int finalAmount = Mathf.Max(1, Mathf.RoundToInt(sector.GetColonyShipmentIridiumAmount() * vaultMult * globalIri));
+
+            results.Add(new ScheduledColonyShipmentInfo
+            {
+                sectorId = sector.id,
+                colonyName = string.IsNullOrEmpty(sector.targetName) ? "Colonia" : sector.targetName,
+                iridiumAmount = finalAmount,
+                remainingSeconds = remaining
+            });
+        }
+    }
+
     public bool AreAllTheoriesMaxed(SectorTargetSO target)
     {
         if (target == null || target.theoryPool == null || target.theoryPool.Count == 0) return false;
@@ -2086,8 +2461,8 @@ public class DroneManager : MonoBehaviour
 
     public float GetWormholeDurationMultiplier(SectorTargetSO target)
     {
-        // Se c'è un wormhole attivo e il settore è in Tier 4 o distante oltre 2.0 AL, riduce la durata del 75%
-        if (target != null && (target.tierDistanceLevel >= 4 || target.distanceLightYears >= 2.0f) && HasActiveWormhole())
+        // Se c'è un wormhole attivo e il settore è in Tier 4+ (spazio profondo >= 9.0 AL), riduce la durata del 75%
+        if (target != null && (target.tierDistanceLevel >= 4 || target.distanceLightYears >= 9.0f) && HasActiveWormhole())
         {
             return 0.25f; // -75% di durata viaggio
         }

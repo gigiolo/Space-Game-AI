@@ -26,6 +26,6 @@ MonoBehaviour:
   baseCost:
     mantissa: 2
     exponent: 4
-  costFactor: 1.2
+  costFactor: 1.19
   maxLevel: 31
   manualCosts: []

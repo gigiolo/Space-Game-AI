@@ -3,8 +3,9 @@ using UnityEngine;
 public enum BackgroundCelestialMode
 {
     None,
-    ProceduralPlanet, // Gigante gassoso o corpo sferico con PlanetSurface + Atmosfera + Anelli opzionali
-    CustomPrefab      // Prefab dedicato (es. BlackHole_Interstellar o Stella fotorealistica)
+    ProceduralPlanet, // Gigante gassoso o corpo sferico con superficie, nuvole, atmosfera e anelli opzionali
+    CustomPrefab,     // Prefab dedicato (es. BlackHole_Interstellar o Stella fotorealistica)
+    VisualDataAsset   // Riusa un PlanetVisualData separato per superficie, nuvole e atmosfera dello sfondo
 }
 
 [System.Serializable]
@@ -20,13 +21,22 @@ public class BackgroundCelestialConfig
     [Tooltip("Velocità di rotazione propria (gradi/sec) attorno all'asse Y locale.")]
     public float spinSpeed = 0.6f;
 
-    [Header("Corpo Procedurale (Gigante Gassoso / Pianeta)")]
+    [Header("Superficie Sfondo (ProceduralPlanet)")]
     [Tooltip("Raggio del corpo celeste sullo sfondo.")]
     public float radius = 15f;
     [Range(2, 6)] public int resolution = 5;
     public Texture2D albedoMap;
+    public Texture2D normalMap;
+    public Texture2D emissionMap;
     public Color tintColor = Color.white;
     public bool isGasGiantShader = true;
+
+    [Header("Riflesso Speculare Sfondo")]
+    public bool hasSpecularGlint = false;
+    public Texture2D specularMask;
+    [Range(0.0f, 4.0f)] public float specularIntensity = 1.2f;
+    [Range(0.1f, 0.99f)] public float specularSmoothness = 0.85f;
+    public Color specularColor = new Color(1.0f, 0.98f, 0.95f, 1.0f);
 
     [Header("Atmosfera Sfondo")]
     public bool hasAtmosphere = true;
@@ -37,6 +47,16 @@ public class BackgroundCelestialConfig
     [Range(0f, 1f)] public float surfaceHazeIntensity = 0.9f;
     [Range(1f, 8f)] public float surfaceHazePower = 2.5f;
 
+    [Header("Nuvole Sfondo")]
+    public bool hasClouds = false;
+    public Texture2D cloudTexture;
+    public Color cloudColor = new Color(0.85f, 0.92f, 1.0f, 0.55f);
+    [Range(0f, 1f)] public float cloudDensity = 0.45f;
+    public float cloudHeight = 1.008f;
+    public float cloudRotationSpeed = 1.2f;
+    [Range(0f, 1f)] public float cloudShadowIntensity = 0.35f;
+    [Range(0f, 0.05f)] public float cloudShadowOffset = 0.012f;
+
     [Header("Anello Planetario Opzionale")]
     public bool enableRing = false;
     [Tooltip("Prefab anello opzionale (es. PlanetaryRing_Uranus / PlanetaryRing_Saturn). Se vuoto, usa PlanetaryRingPreset.")]
@@ -45,6 +65,12 @@ public class BackgroundCelestialConfig
     public float ringInnerMultiplier = 1.45f;
     public float ringOuterMultiplier = 2.20f;
     public Vector3 ringTilt = new Vector3(18f, 0f, -14f);
+
+    [Header("Asset PlanetVisualData Separato (VisualDataAsset)")]
+    [Tooltip("Asset PlanetVisualData dedicato al corpo sullo sfondo quando mode == VisualDataAsset.")]
+    public PlanetVisualData backgroundVisualAsset;
+    [Tooltip("Moltiplicatore di scala applicato al raggio di backgroundVisualAsset.")]
+    public float visualAssetScaleMultiplier = 15f;
 
     [Header("Prefab Custom (Stella / Buco Nero End-Game)")]
     [Tooltip("Prefab istanziato sullo sfondo quando mode == CustomPrefab (es. BlackHole_Interstellar).")]
@@ -76,6 +102,40 @@ public class PlanetVisualData : ScriptableObject
 
     [Tooltip("Se VERO, se lo spazio su terraferma vicino alla riva è limitato, ridimensiona la decal urbana invece di sopprimerla del tutto.")]
     public bool adaptCitySizeNearCoast = true;
+
+    [Header("Tinta Locale Basi IA (Specifica per Pianeta)")]
+    [Tooltip("Se attivo, applica i parametri di tinta locale e colori giorno/notte definiti qui per questo specifico pianeta invece dei valori generici di scena/materiale.")]
+    public bool overrideCityLocalTint = false;
+
+    [Tooltip("Colore base neutro per le strutture IA di questo pianeta (usato come base prima del blend con l'albedo locale).")]
+    public Color cityBaseColor = new Color(0.52f, 0.55f, 0.60f, 1.0f);
+
+    [Tooltip("Quanto ogni base assorbe il colore locale del terreno sottostante (0 = solo cityBaseColor, 1 = colore locale pieno del pianeta).")]
+    [Range(0f, 1f)]
+    public float cityPlanetColorBlend = 0.60f;
+
+    [Tooltip("Luminosità minima garantita per il campione locale di albedo (evita che zone scure diventino nere di giorno).")]
+    [Range(0.2f, 0.8f)]
+    public float cityAlbedoMinBrightness = 0.55f;
+
+    [Tooltip("Tinta e opacità diurna delle tracce IA su questo pianeta (Alpha controlla la visibilità sul lato illuminato).")]
+    public Color cityDayTint = new Color(0.52f, 0.55f, 0.60f, 0.72f);
+
+    [Tooltip("Quanto il colore locale campionato del pianeta influenza la resa diurna nello shader.")]
+    [Range(0f, 1f)]
+    public float cityDayPlanetBlend = 0.70f;
+
+    [Tooltip("Colore notturno delle tracce IA su questo pianeta.")]
+    [ColorUsage(true, true)]
+    public Color cityNightTint = new Color(0.20f, 0.78f, 0.95f, 0.90f);
+
+    [Tooltip("Colore del nucleo centrale notturno attorno agli emitter su questo pianeta.")]
+    [ColorUsage(true, true)]
+    public Color cityNightCoreTint = new Color(0.55f, 0.95f, 1.0f, 1.0f);
+
+    [Tooltip("Quanto il colore locale del pianeta influenza leggermente l'alone notturno.")]
+    [Range(0f, 0.5f)]
+    public float cityNightPlanetBlend = 0.15f;
 
     [Header("Geometria")]
     [Range(2, 6)] public int resolution = 4; // 4 è ottimo per mobile

@@ -14,49 +14,49 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T3_03
   targetName: 'Nebulosa d''Iridio Puro'
-  description: 'Gigantesca concentrazione di particelle d''iridio cosmico in sospensione. Rendita economica eccezionale una volta tracciata.'
+  description: 'Gigantesca concentrazione di particelle d''iridio cosmico in sospensione tra le stelle. Rendita economica eccezionale una volta tracciata.'
   icon: {fileID: 21300000, guid: cb40b533f298ba04894aaf515562583d, type: 3}
   celestialType: 0
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 26
   associatedPlanetIndex: -1
   tierDistanceLevel: 3
-  distanceLightYears: 1.80
+  distanceLightYears: 8
   orbitAngleDegrees: 320
-  hasEllipticalOrbit: 1
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
   customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
-  fixedEnergyCost: 5000000000000
+  fixedEnergyCost: 5e12
   durationSeconds: 480
   requiredScans: 4
-  minDataDrops: 1
-  maxDataDrops: 3
+  minDataDrops: 3
+  maxDataDrops: 4
   theoryPool:
-  - theory: {fileID: 11400000, guid: 5ba8963e994bd7a409c456278f30c527, type: 2}
-    dropWeight: 50
   - theory: {fileID: 11400000, guid: 1271e8f6bb11e3a41a08210079d8ea78, type: 2}
-    dropWeight: 25
-  - theory: {fileID: 11400000, guid: efa9a41a7e7e8114a87e673bf3a97ad2, type: 2}
-    dropWeight: 25
+    dropWeight: 35
+  - theory: {fileID: 11400000, guid: dfb1e6083b6fbbcea1503ab40b93dfd0, type: 2}
+    dropWeight: 35
+  - theory: {fileID: 11400000, guid: 2a430a0b77f8c1f3f3b0c9835f4fad91, type: 2}
+    dropWeight: 30
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 65
-  maxIridiumPerScan: 120
-  passiveIridiumPerHour: 90
+  minIridiumPerScan: 200
+  maxIridiumPerScan: 320
+  passiveIridiumPerHour: 1080
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 11400000, guid: efbd43e0cf98cff4b8cfb5c3d7f65d10, type: 2}
   requiredColonizationProbes: 4
-  colonizationEnergyCost: 15000000000000
-  colonizationIridiumCost: 30
-  localEnergyPerSec: 50000000000
+  colonizationEnergyCost: 1.5e13
+  colonizationIridiumCost: 80
+  localEnergyPerSec: 5e10
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 28
+  colonyShipmentIridiumAmount: 180
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

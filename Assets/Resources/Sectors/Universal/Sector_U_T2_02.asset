@@ -13,48 +13,54 @@ MonoBehaviour:
   m_Name: Sector_U_T2_02
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T2_02
-  targetName: Fronte di Radiazione Solare
-  description: Sperone stellare che emette fasci gamma periodici. La mappatura completa stabilizza la rotta per i convogli.
+  targetName: Fronte di Radiazione di Proxima
+  description: Fascio energetico emesso da una stella nana vicina. La mappatura completa stabilizza le rotte per i convogli interstellari.
   icon: {fileID: 21300000, guid: 3e0fccc476658a14f8cfecdbbcf05dac, type: 3}
   celestialType: 0
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 20
   associatedPlanetIndex: -1
   tierDistanceLevel: 2
-  distanceLightYears: 0.29
+  distanceLightYears: 3
   orbitAngleDegrees: 150
-  hasEllipticalOrbit: 1
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
   customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
-  fixedEnergyCost: 140000
+  fixedEnergyCost: 1.4e5
   durationSeconds: 135
   requiredScans: 3
-  minDataDrops: 1
-  maxDataDrops: 2
+  minDataDrops: 2
+  maxDataDrops: 4
   theoryPool:
-  - theory: {fileID: 11400000, guid: 5cc0d5481ffa8964ba0c531beb2738e5, type: 2}
-    dropWeight: 60
+  - theory: {fileID: 11400000, guid: abf123a7ff181e146b1db302ce0b1484, type: 2}
+    dropWeight: 25
   - theory: {fileID: 11400000, guid: 7cc9fe535b85df443bc65ecc1d12f38b, type: 2}
-    dropWeight: 40
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: 66fa65f7c510263666bc3fd4f0a2e166, type: 2}
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: 728d7ddb5721b344595e109c9679f797, type: 2}
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: fb082f1e65478b9479598b57adedaf99, type: 2}
+    dropWeight: 15
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 12
-  maxIridiumPerScan: 20
-  passiveIridiumPerHour: 24
+  minIridiumPerScan: 28
+  maxIridiumPerScan: 42
+  passiveIridiumPerHour: 180
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 0}
   requiredColonizationProbes: 3
-  colonizationEnergyCost: 350000
-  colonizationIridiumCost: 12
+  colonizationEnergyCost: 3.5e5
+  colonizationIridiumCost: 20
   localEnergyPerSec: 1500
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 9
+  colonyShipmentIridiumAmount: 30
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

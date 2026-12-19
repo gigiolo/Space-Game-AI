@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Drone_cost_discount_01
   theoryName: Propulsione a vele fotoniche di base
-  discoveryLog: Ingegneria di base applicata alle missioni-sonda
+  discoveryLog: Sfrutta la pressione di radiazione stellare per lanciare sonde a minor costo.
   icon: {fileID: 21300000, guid: 79ad0b2ad17c1fb4f87cc57bedab0cb7, type: 3}
   rarity: 0
   dropWeight: 100
   baseDataRequired: 3
   baseIridiumCost: 5
   bonusType: 10
-  baseBonusValue: 0.1
-  bonusPerLevel: 0.05
+  baseBonusValue: 0.5
+  bonusPerLevel: 0.5

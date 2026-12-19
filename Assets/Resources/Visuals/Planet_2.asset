@@ -13,6 +13,20 @@ MonoBehaviour:
   m_Name: Planet_2
   m_EditorClassIdentifier: Assembly-CSharp::PlanetVisualData
   enableCityDecals: 1
+  biomeMask: {fileID: 0}
+  landThreshold: 0.55
+  oceanThreshold: 0.2
+  cityCoastlineSafetyMargin: 0.85
+  adaptCitySizeNearCoast: 1
+  overrideCityLocalTint: 1
+  cityBaseColor: {r: 0.46, g: 0.42, b: 0.4, a: 1}
+  cityPlanetColorBlend: 0.65
+  cityAlbedoMinBrightness: 0.48
+  cityDayTint: {r: 0.54, g: 0.48, b: 0.46, a: 0.72}
+  cityDayPlanetBlend: 0.75
+  cityNightTint: {r: 0.95, g: 0.52, b: 0.22, a: 0.9}
+  cityNightCoreTint: {r: 1, g: 0.82, b: 0.55, a: 1}
+  cityNightPlanetBlend: 0.15
   resolution: 4
   radius: 1
   albedoMap: {fileID: 2800000, guid: 40fd5dfcdc918d847845633a08d39967, type: 3}
@@ -29,8 +43,8 @@ MonoBehaviour:
   sunsetColor: {r: 1, g: 0.75, b: 0.2, a: 1}
   atmosphereHeight: 1.025
   fresnelPower: 4.2
-  surfaceHazeIntensity: 0.85
-  surfaceHazePower: 3.2
+  surfaceHazeIntensity: 0.3
+  surfaceHazePower: 1.6
   hasClouds: 0
   cloudTexture: {fileID: 0}
   cloudColor: {r: 1, g: 1, b: 1, a: 0.9}
@@ -39,3 +53,49 @@ MonoBehaviour:
   cloudRotationSpeed: -5
   cloudShadowIntensity: 0.45
   cloudShadowOffset: 0.012
+  skyboxTexture: {fileID: 0}
+  skyTint: {r: 1, g: 1, b: 1, a: 1}
+  skyRotationEuler: {x: 0, y: 0, z: 0}
+  backgroundHero:
+    mode: 0
+    worldOffset: {x: -40, y: 6, z: 32}
+    rotationEuler: {x: 8, y: 20, z: -12}
+    spinSpeed: 0.6
+    radius: 15
+    resolution: 5
+    albedoMap: {fileID: 0}
+    normalMap: {fileID: 0}
+    emissionMap: {fileID: 0}
+    tintColor: {r: 1, g: 1, b: 1, a: 1}
+    isGasGiantShader: 1
+    hasSpecularGlint: 0
+    specularMask: {fileID: 0}
+    specularIntensity: 1.2
+    specularSmoothness: 0.85
+    specularColor: {r: 1, g: 0.98, b: 0.95, a: 1}
+    hasAtmosphere: 1
+    atmosphereColor: {r: 0.22, g: 0.65, b: 0.95, a: 0.95}
+    sunsetColor: {r: 0.35, g: 0.45, b: 0.85, a: 1}
+    atmosphereHeight: 1.032
+    fresnelPower: 3.2
+    surfaceHazeIntensity: 0.9
+    surfaceHazePower: 2.5
+    hasClouds: 0
+    cloudTexture: {fileID: 0}
+    cloudColor: {r: 0.85, g: 0.92, b: 1, a: 0.55}
+    cloudDensity: 0.45
+    cloudHeight: 1.008
+    cloudRotationSpeed: 1.2
+    cloudShadowIntensity: 0.35
+    cloudShadowOffset: 0.012
+    enableRing: 0
+    ringPrefab: {fileID: 0}
+    ringPreset: 1
+    ringInnerMultiplier: 1.45
+    ringOuterMultiplier: 2.2
+    ringTilt: {x: 18, y: 0, z: -14}
+    backgroundVisualAsset: {fileID: 0}
+    visualAssetScaleMultiplier: 15
+    customPrefab: {fileID: 0}
+    customPrefabScale: 1
+  baseCapacityReference: 1000

@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Offline_Production_02
   theoryName: Cronomeccanica avanzata
-  discoveryLog: Teoria avanzata del flusso e della struttura del tempo
+  discoveryLog: Buffer temporali auto-bilancianti per incrementare la resa offline.
   icon: {fileID: 21300000, guid: 13956ef6307983841a14da94f1885227, type: 3}
   rarity: 1
-  dropWeight: 40
+  dropWeight: 100
   baseDataRequired: 5
   baseIridiumCost: 15
   bonusType: 5
-  baseBonusValue: 0.3
-  bonusPerLevel: 0.1
+  baseBonusValue: 0.59999999999999998
+  bonusPerLevel: 0.40000000000000002

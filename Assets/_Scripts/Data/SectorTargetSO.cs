@@ -10,17 +10,104 @@ public class SectorTargetSO : ScriptableObject
     public string targetName;
     [TextArea(2, 4)]
     public string description;
+    [Tooltip("Icona tattica mostrata nel cerchietto della Mappa Olografica 3D.")]
     public Sprite icon;
+    [Tooltip("Foto dell'obiettivo mostrata nel pannello dettagli (SectorDetailPopup). Se vuota, usa 'icon' come fallback.")]
+    public Sprite detailPhoto;
+
+    public enum HoloMapVisualStyle
+    {
+        Auto = 0,               // Deduce lo stile da celestialType e Tier
+        EmissiveGlowDot = 1,    // 1. Punto luminoso con effetto bagliore (corpi emettenti luce)
+        ReflectiveDot = 2,      // 2. Punto luminoso senza bagliore (corpi riflettenti, es. pianeti)
+        Model3D = 3,            // 3. Piccolo modello 3D (nebulose, galassie, ammassi, singolarità)
+        DarkMicroDot = 4        // 4. Puntino scuro quasi invisibile (asteroidi, corpi piccoli/non riflettenti)
+    }
+
+    public enum Holo3DFallbackKind
+    {
+        Auto = 0,
+        Nebula = 1,
+        SpiralGalaxy = 2,
+        GalaxyCluster = 3,
+        BlackHole = 4,
+        Star = 5,
+        RingedPlanet = 6
+    }
+
+    [Header("Aspetto Mappa 3D (Puntino / Modello)")]
+    [Tooltip("Sceglie cosa mostrare sul piano orbitale al posto del puntino standard. Auto deduce da Tipologia e Tier.")]
+    public HoloMapVisualStyle mapVisualStyle = HoloMapVisualStyle.Auto;
+    [Tooltip("Tipo di modello 3D procedurale/di fallback usato quando lo stile è Model3D e non è assegnato un prefab manuale.")]
+    public Holo3DFallbackKind model3DFallbackKind = Holo3DFallbackKind.Auto;
+    [Tooltip("Prefab 3D personalizzato opzionale per la destinazione sulla mappa (usato quando lo stile è Model3D).")]
+    public GameObject custom3DModelPrefab;
+    [Tooltip("Scala del modello 3D sulla mappa olografica.")]
+    [Range(0.2f, 5.0f)] public float model3DScale = 1.0f;
+    [Tooltip("Intensità del bagliore HDR per lo stile EmissiveGlowDot.")]
+    [Range(0.5f, 4.0f)] public float emissiveGlowIntensity = 1.6f;
+
+    public Sprite GetDetailPhoto()
+    {
+        return detailPhoto != null ? detailPhoto : icon;
+    }
+
+    public HoloMapVisualStyle ResolveMapVisualStyle()
+    {
+        if (mapVisualStyle != HoloMapVisualStyle.Auto)
+        {
+            return mapVisualStyle;
+        }
+
+        if (custom3DModelPrefab != null || model3DFallbackKind != Holo3DFallbackKind.Auto)
+        {
+            return HoloMapVisualStyle.Model3D;
+        }
+
+        switch (celestialType)
+        {
+            case SectorCelestialType.RemoteStar:
+                return HoloMapVisualStyle.EmissiveGlowDot;
+            case SectorCelestialType.Singularity:
+                return HoloMapVisualStyle.Model3D;
+            case SectorCelestialType.GasGiant:
+                return HoloMapVisualStyle.ReflectiveDot;
+            default:
+                return HoloMapVisualStyle.DarkMicroDot;
+        }
+    }
+
+    public Holo3DFallbackKind Resolve3DFallbackKind()
+    {
+        if (model3DFallbackKind != Holo3DFallbackKind.Auto)
+        {
+            return model3DFallbackKind;
+        }
+
+        switch (celestialType)
+        {
+            case SectorCelestialType.Singularity:
+                return Holo3DFallbackKind.BlackHole;
+            case SectorCelestialType.RemoteStar:
+                return Holo3DFallbackKind.Star;
+            case SectorCelestialType.GasGiant:
+                return Holo3DFallbackKind.RingedPlanet;
+            default:
+                return tierDistanceLevel >= 5
+                    ? Holo3DFallbackKind.SpiralGalaxy
+                    : Holo3DFallbackKind.Nebula;
+        }
+    }
 
     [Header("Tipologia Corpo Celeste")]
     public SectorCelestialType celestialType = SectorCelestialType.StandardBody;
 
     public enum OrbitKinematicType
     {
-        Auto = 0,                   // Tier 1 = Geocentrico (anello chiuso attorno ad Aurelia), Tier 2+ = Eliocentrico (arco aperto solare), Tier 5 = Oggetto statico
-        GeocentricClosedRing = 1,   // Forza anello chiuso attorno al pianeta centrale (es. lune o stazioni)
-        HeliocentricOpenArc = 2,    // Forza arco aperto eliocentrico indipendente (es. pianeti indipendenti)
-        StationarySpaceObject = 3   // Oggetto fermo nello spazio senza orbita che ruota sul proprio asse (Tier 5)
+        Auto = 0,                   // Tutti i Tier (1-15+): Oggetto statico nello spazio profondo con rotazione assiale (nessuna orbita attorno al centro)
+        GeocentricClosedRing = 1,   // Forza anello chiuso attorno al centro (opzionale/legacy)
+        HeliocentricOpenArc = 2,    // Forza arco aperto eliocentrico (opzionale/legacy)
+        StationarySpaceObject = 3   // Oggetto fermo nello spazio senza orbita che ruota sul proprio asse
     }
 
     public enum HeliocentricOrbitRelation
@@ -30,7 +117,7 @@ public class SectorTargetSO : ScriptableObject
         External = 2    // Orbita esterna rispetto al pianeta del giocatore (più lontana dalla Stella)
     }
 
-    [Tooltip("Cinematica orbitale: Auto (Tier 1 chiuso, Tier 2-4 arco aperto, Tier 5 fermo), GeocentricClosedRing, HeliocentricOpenArc, StationarySpaceObject.")]
+    [Tooltip("Cinematica orbitale: Auto (oggetti statici nello spazio profondo per tutti i Tier), StationarySpaceObject, GeocentricClosedRing, HeliocentricOpenArc.")]
     public OrbitKinematicType kinematicType = OrbitKinematicType.Auto;
 
     [Header("Cinematica Eliocentrica (Tier 2+)")]
@@ -49,15 +136,22 @@ public class SectorTargetSO : ScriptableObject
 
     [Header("Coordinate e Posizionamento")]
     public int associatedPlanetIndex;
-    [Tooltip("1 = Locale, 2 = Esterno, 3 = Profondo, 4 = Interstellare, 5 = Spazio Profondo")]
+    [Tooltip("1 = Limite Interstellare, 2 = Stelle Vicine, 3 = Braccio Locale, 4 = Spazio Profondo, 5 = Anomalie Remote")]
     public int tierDistanceLevel = 1;
     public float distanceLightYears;
+    [Tooltip("Distanza radiale dal pianeta del giocatore (moltiplicatore rispetto al raggio standard nel Tier).")]
+    [Range(0.2f, 2.0f)]
+    public float mapDistanceMultiplier = 1.0f;
+    [Tooltip("Angolo di posizione (0° - 360°) attorno al pianeta del giocatore.")]
     [Range(0f, 360f)]
-    public float orbitAngleDegrees; // Angolo da 0 a 360 per la disposizione polare nel radar
+    public float orbitAngleDegrees;
+    [Tooltip("Altezza verticale rispetto al piano orizzontale (scalata automaticamente per Tier; 0 = sul piano).")]
+    [Range(-2.0f, 2.0f)]
+    public float mapHeightOffset = 0.0f;
 
     [Header("Parametri 3D Olografici (Override Opzionale)")]
-    [Tooltip("Se true, traccia un'orbita ellittica 3D chiusa attorno al centro (abilitata di default per i primi 3-4 tier).")]
-    public bool hasEllipticalOrbit = true;
+    [Tooltip("Se true, traccia un'orbita ellittica 3D chiusa attorno al centro (disabilitata di default per destinazioni interstellari statiche).")]
+    public bool hasEllipticalOrbit = false;
     [Tooltip("Semi-asse maggiore manuale in unità 3D (0 = calcolato deterministicamente da distanceLightYears/tier).")]
     public float overrideSemiMajorAxis = 0f;
     [Tooltip("Eccentricità dell'ellisse tra 0 (circolare) e 0.85 (allungata). Valori negativi = calcolo automatico deterministico.")]

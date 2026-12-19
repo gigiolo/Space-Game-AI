@@ -49,12 +49,15 @@ public class StationBonuses : MonoBehaviour
     [SerializeField] private int condenserLevel = 0;
 
     [Header("--- PARAMETRI BONUS: DEPOSITO VAULT IRIDIO ---")]
-    [Tooltip("Bonus percentuale alla resa di Iridio (colonie e asteroidi) per ciascun livello (es. 0.20 = +20% per livello).")]
-    [SerializeField] private float vaultIridiumBonusPerLevel = 0.20f;
+    [Tooltip("Bonus percentuale alla resa di Iridio (sonde, colonie e asteroidi) per ciascun livello (es. 0.25 = +25% per livello).")]
+    [SerializeField] private float vaultIridiumBonusPerLevel = 0.25f;
 
     [Header("--- PARAMETRI BONUS: SUPER CONDENSATORE ORBITANTE ---")]
-    [Tooltip("Bonus percentuale alla capacità massima di accumulo offline per ciascun livello (es. 0.20 = +20% per livello).")]
-    [SerializeField] private float condenserOfflineBonusPerLevel = 0.20f;
+    [Tooltip("Bonus percentuale alla capacità massima di accumulo offline per ciascun livello (es. 0.25 = +25% per livello).")]
+    [SerializeField] private float condenserOfflineBonusPerLevel = 0.25f;
+
+    [Tooltip("Supporto alla dissipazione termica passiva per ciascun livello del Super Condensatore (es. 0.0005 per livello).")]
+    [SerializeField] private float condenserCoolingBonusPerLevel = 0.0005f;
 
     [Header("--- PARAMETRI BONUS: BAIA LOGISTICA ---")]
     [Tooltip("Percentuale di riduzione della durata del volo per ciascun livello dopo il primo (es. 0.05 = 5%).")]
@@ -102,6 +105,15 @@ public class StationBonuses : MonoBehaviour
         int effectiveLevel = Mathf.Max(0, condenserLevel);
         return 1.0f + (effectiveLevel * condenserOfflineBonusPerLevel);
     }
+
+    /// <summary>
+    /// Calcola il bonus alla dissipazione termica passiva (Q_out) fornito dal Super Condensatore Orbitante.
+    /// </summary>
+    public float GetCondenserCoolingBonus()
+    {
+        int effectiveLevel = Mathf.Max(0, condenserLevel);
+        return effectiveLevel * condenserCoolingBonusPerLevel;
+    }
     #endregion
 
     private void Awake()
@@ -146,7 +158,8 @@ public class StationBonuses : MonoBehaviour
 
     /// <summary>
     /// Calcola il numero massimo di slot sonda attivi disponibili in base al Dock delle Sonde:
-    /// - Livello 1 (o base iniziale): 1 sonda disponibile.
+    /// - Livello 0: 0 sonde disponibili (Hangar bloccato fino alla costruzione del Dock Liv. 1).
+    /// - Livello 1: 1 sonda disponibile.
     /// - Livello 2: 2 sonde disponibili.
     /// - Livello 3: 3 sonde in baia.
     /// </summary>
@@ -157,19 +170,38 @@ public class StationBonuses : MonoBehaviour
         {
             dockLevel = OrbitalDockManager.Instance.CurrentActiveLevel;
         }
-        else if (OrbitalStationManager.Instance != null)
+        else if (OrbitalStationManager.ActiveInstance != null)
         {
-            dockLevel = OrbitalStationManager.Instance.GetPieceLevel("probe_dock");
+            dockLevel = OrbitalStationManager.ActiveInstance.GetPieceLevel("probe_dock");
         }
 
-        if (dockLevel <= 1) return 1;
+        if (dockLevel <= 0) return 0;
+        if (dockLevel == 1) return 1;
         if (dockLevel == 2) return 2;
         return 3;
     }
 
+    private static readonly double[] RingTierSegmentMultipliers = { 1.30, 2.00, 3.00, 3.50, 4.00 };
+    private static readonly double[] RingTierClosureMultipliers = { 5.0, 10.0, 15.0, 20.0, 25.0 };
+
+    public static double GetRingTierSegmentMultiplier(int tier)
+    {
+        if (tier >= 0 && tier < RingTierSegmentMultipliers.Length)
+            return RingTierSegmentMultipliers[tier];
+        return 4.00;
+    }
+
+    public static double GetRingTierClosureMultiplier(int tier)
+    {
+        if (tier >= 0 && tier < RingTierClosureMultipliers.Length)
+            return RingTierClosureMultipliers[tier];
+        return 25.0;
+    }
+
     /// <summary>
-    /// Calcola il moltiplicatore dato dal completamento progressivo multi-tier dell'anello orbitale.
-    /// Ogni Tier da 8 stadi somma un bonus per segmento crescente e applica un moltiplicatore di chiusura (x2, x2.5, x3...).
+    /// Calcola il moltiplicatore globale cumulativo generato dall'Anello Orbitale costruito attorno al pianeta:
+    /// cresce in modo moltiplicativo segmento dopo segmento (~1.0e10 entro la chiusura del Tier 3 al segmento 24)
+    /// e scala su Produzione Energia e Logistica insieme.
     /// </summary>
     public double GetOrbitalRingMultiplier()
     {
@@ -183,6 +215,11 @@ public class StationBonuses : MonoBehaviour
             builtSegments = OrbitalMegastructureManager.Instance.CurrentActiveStageIndex + 1;
         }
 
+        return CalculateOrbitalRingMultiplierForStages(builtSegments);
+    }
+
+    public static double CalculateOrbitalRingMultiplierForStages(int builtSegments)
+    {
         if (builtSegments <= 0) return 1.0;
 
         const int stagesPerTier = OrbitalMegastructureManager.StagesPerTier;
@@ -194,13 +231,12 @@ public class StationBonuses : MonoBehaviour
             int segmentsInTier = Mathf.Clamp(builtSegments - (tier * stagesPerTier), 0, stagesPerTier);
             if (segmentsInTier <= 0) break;
 
-            double stepBonus = ringBonusPerSegment * (1.0 + 0.5 * tier);
-            double tierMult = 1.0 + (segmentsInTier * stepBonus);
+            double segMult = GetRingTierSegmentMultiplier(tier);
+            double tierMult = Math.Pow(segMult, segmentsInTier);
 
             if (segmentsInTier >= stagesPerTier)
             {
-                double completionMult = completedRingBonusMultiplier + (0.5 * tier);
-                tierMult *= completionMult;
+                tierMult *= GetRingTierClosureMultiplier(tier);
             }
 
             totalMultiplier *= tierMult;
@@ -210,8 +246,7 @@ public class StationBonuses : MonoBehaviour
     }
 
     /// <summary>
-    /// Calcola il moltiplicatore globale alla produzione di energia planetaria fornito dal Laboratorio Orbitale
-    /// e dal completamento progressivo dei segmenti dell'anello.
+    /// Calcola il moltiplicatore globale alla produzione di energia planetaria fornito dalla Stazione Spaziale.
     /// </summary>
     public double GetEnergyProductionMultiplier()
     {
@@ -221,16 +256,26 @@ public class StationBonuses : MonoBehaviour
     }
 
     /// <summary>
+    /// Calcola il moltiplicatore alla capacità logistica fornito dall'Anello Orbitale
+    /// (sincronizzato con la produzione energetica per evitare saturazioni improvvise).
+    /// </summary>
+    public double GetLogisticsMultiplier()
+    {
+        return GetOrbitalRingMultiplier();
+    }
+
+    /// <summary>
     /// Applica attivamente tutti i bonus della stazione orbitale ai sistemi di gioco:
     /// - Aggiorna gli slot sonda in DroneManager
     /// - Ricalcola i caps e il reddito in GameManager
     /// </summary>
     public void ApplyAllBonuses()
     {
-        // 1. Modulo Comunicazione -> Configura slot in DroneManager
+        // 1. Modulo Comunicazione -> Configura slot sonde e teorie in DroneManager
         if (DroneManager.Instance != null)
         {
             DroneManager.Instance.unlockedSlots = GetTotalProbeSlots();
+            DroneManager.Instance.SyncMaxActiveTheories();
             if (HangarUI.Instance != null)
             {
                 HangarUI.Instance.RefreshDronesTab();

@@ -119,6 +119,11 @@ public class UIManager : MonoBehaviour
 
     private CanvasGroup _multCanvasGroup;
     private RectTransform _multiplierRect;
+    private RectTransform _multiplierParentRect;
+    private HorizontalOrVerticalLayoutGroup _multiplierParentLayout;
+    private bool _isMultiplierInHorizontalRow = false;
+    private ContentSizeFitter _multiplierCsf;
+    private HorizontalLayoutGroup _multiplierHlg;
     private RectTransform _textContainerRect;
     private VerticalLayoutGroup _textContainerLayout;
     private float _naturalMultiplierHeight = 37.63f;
@@ -153,6 +158,11 @@ public class UIManager : MonoBehaviour
 
     private CanvasGroup _logisticsCanvasGroup;
     private RectTransform _logisticsRect;
+    private RectTransform _logisticsParentRect;
+    private HorizontalOrVerticalLayoutGroup _logisticsParentLayout;
+    private bool _isLogisticsInHorizontalRow = false;
+    private ContentSizeFitter _logisticsCsf;
+    private HorizontalLayoutGroup _logisticsHlg;
     private float _naturalLogisticsHeight = 35f;
     private bool _isLogisticsVisible = false;
     private Coroutine _logisticsAnimRoutine;
@@ -160,6 +170,7 @@ public class UIManager : MonoBehaviour
     private bool _isLogisticsManuallyOpen = false;
     private bool _isLogisticsCapInitialized = false;
     private float _lastIncomeClickTime = -1f;
+    private float _lastIridiumClickTime = -1f;
 
     private CanvasGroup _pieCanvasGroup;
     private bool _isPieVisible = false;
@@ -173,7 +184,7 @@ public class UIManager : MonoBehaviour
     private bool _hasTriggeredBottleneckNotification = false;
     private float _bottleneckTimer = 0f;
     private BigDouble _lastLogisticsCap = 0;
-    private int _lastLogisticsPercent = -1;
+    private string _lastLogisticsPercentText = null;
     private Color _lastLogisticsColor = Color.clear;
 
     private void Awake()
@@ -194,15 +205,33 @@ public class UIManager : MonoBehaviour
             }
 
             _multiplierRect = multiplierContainer.GetComponent<RectTransform>();
-
-            if (textContainer == null && multiplierContainer.transform.parent != null)
+            _multiplierParentRect = multiplierContainer.transform.parent as RectTransform;
+            if (_multiplierParentRect != null)
             {
-                textContainer = multiplierContainer.transform.parent as RectTransform;
+                _multiplierParentLayout = _multiplierParentRect.GetComponent<HorizontalOrVerticalLayoutGroup>();
+                _isMultiplierInHorizontalRow = _multiplierParentLayout is HorizontalLayoutGroup;
             }
-            _textContainerRect = textContainer;
-            if (_textContainerRect != null)
+            _multiplierHlg = multiplierContainer.GetComponent<HorizontalLayoutGroup>();
+            _multiplierCsf = multiplierContainer.GetComponent<ContentSizeFitter>();
+
+            if (textContainer != null)
             {
+                _textContainerRect = textContainer;
                 _textContainerLayout = _textContainerRect.GetComponent<VerticalLayoutGroup>();
+            }
+            else if (_multiplierParentRect != null)
+            {
+                VerticalLayoutGroup vlg = _multiplierParentRect.GetComponent<VerticalLayoutGroup>();
+                if (vlg != null)
+                {
+                    _textContainerRect = _multiplierParentRect;
+                    _textContainerLayout = vlg;
+                }
+                else if (_multiplierParentRect.parent is RectTransform gpRect)
+                {
+                    _textContainerRect = gpRect;
+                    _textContainerLayout = gpRect.GetComponent<VerticalLayoutGroup>();
+                }
             }
 
             _multCanvasGroup = multiplierContainer.GetComponent<CanvasGroup>();
@@ -213,10 +242,17 @@ public class UIManager : MonoBehaviour
                 multiplierContainer.AddComponent<RectMask2D>();
             }
 
-            ContentSizeFitter csf = multiplierContainer.GetComponent<ContentSizeFitter>();
-            if (csf != null)
+            if (_multiplierCsf != null)
             {
-                csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+                if (_isMultiplierInHorizontalRow)
+                {
+                    _multiplierCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                    _multiplierCsf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                }
+                else
+                {
+                    _multiplierCsf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+                }
             }
 
             float naturalH = _multiplierRect != null ? _multiplierRect.sizeDelta.y : 0f;
@@ -228,18 +264,25 @@ public class UIManager : MonoBehaviour
             if (naturalH <= 0f) naturalH = 37.63f;
             _naturalMultiplierHeight = naturalH;
 
-            float spacing = _textContainerLayout != null ? _textContainerLayout.spacing : 10f;
+            float spacing = _multiplierParentLayout != null ? _multiplierParentLayout.spacing : 10f;
             _multCanvasGroup.alpha = 0f;
             _isMultVisible = false;
             if (_multiplierRect != null)
             {
-                _multiplierRect.sizeDelta = new Vector2(_multiplierRect.sizeDelta.x, -spacing);
+                if (_isMultiplierInHorizontalRow)
+                {
+                    _multiplierRect.sizeDelta = new Vector2(-spacing, _multiplierRect.sizeDelta.y);
+                }
+                else
+                {
+                    _multiplierRect.sizeDelta = new Vector2(_multiplierRect.sizeDelta.x, -spacing);
+                }
             }
             multiplierContainer.SetActive(false);
 
-            if (_textContainerRect != null)
+            if (_multiplierParentRect != null)
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_multiplierParentRect);
             }
         }
 
@@ -275,6 +318,7 @@ public class UIManager : MonoBehaviour
         EnsureEnergyButtonIntegrated();
         EnsureLogisticsCapUI();
         SetupIncomeClickTrigger();
+        SetupPureIridiumClickTrigger();
         gm = GameManager.Instance;
         pm = PlanetManager.Instance;
         
@@ -285,7 +329,7 @@ public class UIManager : MonoBehaviour
         SetupBottleneckIndicator();
         EnsurePlanetSaturationIndicator();
         if (planetSaturationIndicator != null) planetSaturationIndicator.SetActive(false);
-        IridiumCargoHUDManager.EnsureInstance();
+        DisableLegacyIridiumCargoHUDIndicator();
 
         if (gm != null)
         {
@@ -305,9 +349,115 @@ public class UIManager : MonoBehaviour
         }
     }
 
+    #region Income Research Delta (badge + tween visivo)
+    [Header("Income Research Feedback")]
+    public float incomeTweenDuration = 0.5f;
+    public float incomeDeltaHoldTime = 1.5f;
+    public float incomeDeltaFadeTime = 0.5f;
+    public Color incomeDeltaColor = new Color(0.3f, 1f, 0.4f, 1f);
+
+    private BigDouble _incomeTweenFrom = 0;   // scarto visivo iniziale (display = live - scarto residuo)
+    private float _incomeTweenT = 1f;         // 0..1, >=1 = tween finito
+    private BigDouble _incomeDeltaAccum = 0;
+    private float _incomeDeltaTimer = 0f;
+    private TextMeshProUGUI _incomeDeltaText;
+
+    /// <summary>Chiamato da ResearchManager dopo l'acquisto: i valori reali sono già aggiornati, qui cambia solo la visualizzazione.</summary>
+    public void OnResearchIncomeChanged(BigDouble before, BigDouble after)
+    {
+        BigDouble delta = after - before;
+        if (delta <= 0) return;
+
+        _incomeTweenFrom = CurrentIncomeTweenOffset() + delta;
+        _incomeTweenT = 0f;
+
+        _incomeDeltaAccum = (_incomeDeltaTimer > 0f ? _incomeDeltaAccum : (BigDouble)0) + delta;
+        _incomeDeltaTimer = incomeDeltaHoldTime + incomeDeltaFadeTime;
+        EnsureIncomeDeltaText();
+        if (_incomeDeltaText != null)
+        {
+            _incomeDeltaText.text = $"+{FormatNumber(_incomeDeltaAccum)}/s";
+            _incomeDeltaText.gameObject.SetActive(true);
+        }
+        UpdateIncomeText();
+    }
+
+    private BigDouble CurrentIncomeTweenOffset()
+    {
+        if (_incomeTweenT >= 1f) return 0;
+        return _incomeTweenFrom * (double)(1f - _incomeTweenT);
+    }
+
+    private void UpdateIncomeText()
+    {
+        if (incomeText == null || gm == null) return;
+        BigDouble shown = gm.EffectiveIncomePerSec - CurrentIncomeTweenOffset();
+        if (shown < 0) shown = 0;
+        string rawIncome = FormatNumber(shown);
+        if (rawIncome != _lastIncomeRaw)
+        {
+            _lastIncomeRaw = rawIncome;
+            string val = $"{ApplyMonospaceFix(rawIncome)}/s";
+            if (_incomeAnimator != null) _incomeAnimator.SetText(val);
+            else incomeText.text = val;
+        }
+    }
+
+    private void EnsureIncomeDeltaText()
+    {
+        if (_incomeDeltaText != null || incomeText == null) return;
+        GameObject obj = new GameObject("IncomeDeltaText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        obj.transform.SetParent(incomeText.transform, false); // figlio del testo: non altera i layout group
+        RectTransform rt = obj.GetComponent<RectTransform>();
+        Vector2 pivot = incomeText.rectTransform.pivot;
+        rt.anchorMin = rt.anchorMax = pivot;
+        rt.pivot = new Vector2(0f, 0.5f);
+        rt.sizeDelta = new Vector2(300f, incomeText.fontSize * 1.2f);
+
+        _incomeDeltaText = obj.GetComponent<TextMeshProUGUI>();
+        if (incomeText.font != null) _incomeDeltaText.font = incomeText.font;
+        _incomeDeltaText.fontSize = incomeText.fontSize * 0.7f;
+        _incomeDeltaText.alignment = TextAlignmentOptions.Left;
+        _incomeDeltaText.enableWordWrapping = false;
+        _incomeDeltaText.overflowMode = TextOverflowModes.Overflow;
+        _incomeDeltaText.color = incomeDeltaColor;
+        _incomeDeltaText.raycastTarget = false;
+        obj.SetActive(false);
+    }
+
+    private void TickIncomeFeedback(float dt)
+    {
+        if (_incomeTweenT < 1f)
+        {
+            _incomeTweenT = Mathf.Min(1f, _incomeTweenT + dt / Mathf.Max(0.01f, incomeTweenDuration));
+            UpdateIncomeText();
+        }
+
+        if (_incomeDeltaTimer > 0f && _incomeDeltaText != null)
+        {
+            _incomeDeltaTimer -= dt;
+            if (_incomeDeltaTimer <= 0f)
+            {
+                _incomeDeltaTimer = 0f;
+                _incomeDeltaAccum = 0;
+                _incomeDeltaText.gameObject.SetActive(false);
+                return;
+            }
+            float alpha = Mathf.Clamp01(_incomeDeltaTimer / Mathf.Max(0.01f, incomeDeltaFadeTime));
+            Color c = incomeDeltaColor; c.a = alpha;
+            _incomeDeltaText.color = c;
+
+            Bounds b = incomeText.textBounds;
+            RectTransform rt = _incomeDeltaText.rectTransform;
+            rt.anchoredPosition = new Vector2(b.max.x + 12f, b.center.y);
+        }
+    }
+    #endregion
+
     private void Update()
     {
         float dt = Time.deltaTime;
+        TickIncomeFeedback(Time.unscaledDeltaTime);
         if (_logisticsManualRevealTimer > 0f)
         {
             _logisticsManualRevealTimer -= Time.unscaledDeltaTime;
@@ -534,6 +684,20 @@ public class UIManager : MonoBehaviour
         EnsureBottomPanelOnTop();
     }
 
+    public bool IsAnyMenuOpen()
+    {
+        _registeredMenus.RemoveAll(x => x == null);
+        for (int i = 0; i < _registeredMenus.Count; i++)
+        {
+            GameObject menu = _registeredMenus[i];
+            if (menu != null && menu.activeInHierarchy)
+            {
+                return true;
+            }
+        }
+        return HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen;
+    }
+
     private void SetupPlanetButtons()
     {
         if (pm == null) return;
@@ -615,25 +779,40 @@ public class UIManager : MonoBehaviour
         
         if (multiplierContainer != null) 
         {
-            float spacing = _textContainerLayout != null ? _textContainerLayout.spacing : 10f;
-            if (_multiplierRect != null)
+            RectTransform multParent = _multiplierParentRect != null ? _multiplierParentRect : _textContainerRect;
+            HorizontalOrVerticalLayoutGroup multLayout = _multiplierParentLayout != null ? _multiplierParentLayout : _textContainerLayout;
+            float spacing = multLayout != null ? multLayout.spacing : 10f;
+            if (_isMultiplierInHorizontalRow)
+            {
+                if (_multiplierCsf != null) _multiplierCsf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                if (_multiplierRect != null) _multiplierRect.sizeDelta = new Vector2(-spacing, _multiplierRect.sizeDelta.y);
+            }
+            else if (_multiplierRect != null)
             {
                 _multiplierRect.sizeDelta = new Vector2(_multiplierRect.sizeDelta.x, -spacing);
             }
             multiplierContainer.SetActive(false);
             _isMultVisible = false;
-            if (_textContainerRect != null)
+            if (multParent != null)
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(multParent);
             }
         }
 
         EnsureLogisticsCapUI();
         SetupIncomeClickTrigger();
+        SetupPureIridiumClickTrigger();
         if (logisticsCapContainer != null) 
         {
-            float spacing = _textContainerLayout != null ? _textContainerLayout.spacing : 10f;
-            if (_logisticsRect != null)
+            RectTransform logParent = _logisticsParentRect != null ? _logisticsParentRect : _textContainerRect;
+            HorizontalOrVerticalLayoutGroup logLayout = _logisticsParentLayout != null ? _logisticsParentLayout : _textContainerLayout;
+            float spacing = logLayout != null ? logLayout.spacing : 10f;
+            if (_isLogisticsInHorizontalRow)
+            {
+                if (_logisticsCsf != null) _logisticsCsf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                if (_logisticsRect != null) _logisticsRect.sizeDelta = new Vector2(-spacing, _logisticsRect.sizeDelta.y);
+            }
+            else if (_logisticsRect != null)
             {
                 _logisticsRect.sizeDelta = new Vector2(_logisticsRect.sizeDelta.x, -spacing);
             }
@@ -641,9 +820,11 @@ public class UIManager : MonoBehaviour
             _isLogisticsVisible = false;
             _logisticsManualRevealTimer = 0f;
             _isLogisticsManuallyOpen = false;
-            if (_textContainerRect != null)
+            _lastLogisticsPercentText = null;
+            _lastLogisticsColor = Color.clear;
+            if (logParent != null)
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(logParent);
             }
         }
         
@@ -654,7 +835,7 @@ public class UIManager : MonoBehaviour
         SetupBottleneckIndicator();
         EnsurePlanetSaturationIndicator();
         if (planetSaturationIndicator != null) planetSaturationIndicator.SetActive(false);
-        IridiumCargoHUDManager.EnsureInstance();
+        DisableLegacyIridiumCargoHUDIndicator();
         if (gm != null) _lastLogisticsCap = gm.LogisticsCap;
         _bottleneckTimer = 0f;
 
@@ -898,7 +1079,10 @@ public class UIManager : MonoBehaviour
             if (rawScore != _lastScoreRaw)
             {
                 _lastScoreRaw = rawScore;
-                string val = ApplyMonospaceFix(rawScore);
+                string orderName = NumberFormatter.GetOrderNameIT(gm.CurrentEnergy);
+                string val = string.IsNullOrEmpty(orderName)
+                    ? ApplyMonospaceFix(rawScore)
+                    : $"{ApplyMonospaceFix(rawScore)} <size=52%><color=#A8DFFF>{orderName}</color></size>";
                 if (_scoreAnimator != null) _scoreAnimator.SetText(val);
                 else scoreText.text = val;
             }
@@ -916,17 +1100,7 @@ public class UIManager : MonoBehaviour
         }
 
         // INCOME
-        if (incomeText != null) 
-        {
-            string rawIncome = FormatNumber(gm.EffectiveIncomePerSec);
-            if (rawIncome != _lastIncomeRaw)
-            {
-                _lastIncomeRaw = rawIncome;
-                string val = $"{ApplyMonospaceFix(rawIncome)}/sec";
-                if (_incomeAnimator != null) _incomeAnimator.SetText(val);
-                else incomeText.text = val;
-            }
-        }
+        UpdateIncomeText();
 
         if (pureIridiumText != null)
         {
@@ -1024,10 +1198,10 @@ public class UIManager : MonoBehaviour
                 _lastLogOc = isOc;
                 _lastLogProdStr = prodStr;
                 _lastLogCapStr = capStr;
-                string emitterString = $"Units: {gm.EmitterCount} / {gm.EmitterCap}";
+                string emitterString = $"Unità: {gm.EmitterCount} / {gm.EmitterCap}";
                 if (gm.EmitterCount >= gm.EmitterCap) emitterString = $"<color=red>{emitterString} (MAX)</color>";
                 string capDisplay = isOc ? $"{capStr} <color=#00FFFF>(OC)</color>" : capStr;
-                logisticsStatusText.text = $"{emitterString}\nProd: {prodStr} | Log Cap: {capDisplay}";
+                logisticsStatusText.text = $"{emitterString}\nProd: {prodStr} | Lim. Log: {capDisplay}";
             }
         }
 
@@ -1044,9 +1218,9 @@ public class UIManager : MonoBehaviour
                 _lastGrowthPaused = isPaused;
                 _lastGrowthSpeedCents = speedCents;
                 if (isPaused)
-                    emitterGrowthText.text = "Growth: <color=red>PAUSED (Max Cap)</color>";
+                    emitterGrowthText.text = "Crescita: <color=red>IN PAUSA (Limite Max)</color>";
                 else
-                    emitterGrowthText.text = $"Growth: <color=#00FF00>+{speed:F2}/s</color>";
+                    emitterGrowthText.text = $"Crescita: <color=#00FF00>+{speed:F2}/s</color>";
             }
         }
 
@@ -1074,7 +1248,7 @@ public class UIManager : MonoBehaviour
                 _lastPrestigeLifetime = gm.LifetimeEarnings;
                 _lastScientificNodes = gm.ScientificNodes;
                 BigDouble potentialNodes = gm.CalculatePotentialNodes();
-                prestigeInfoText.text = $"RESET (Current: {gm.ScientificNodes})\nGain: <color=#00FFFF>+{FormatNumber(potentialNodes)} Nodes</color>";
+                prestigeInfoText.text = $"RESET (Attuali: {FormatNumber(gm.ScientificNodes)})\nGuadagno: <color=#00FFFF>+{FormatNumber(potentialNodes)} Nodi</color>";
                 if (prestigeButton) prestigeButton.interactable = potentialNodes > 0;
             }
         }
@@ -1084,11 +1258,152 @@ public class UIManager : MonoBehaviour
         UpdatePlanetColonizationWarning();
     }
 
+    private static float ComputeHorizontalContentWidth(RectTransform container, HorizontalLayoutGroup hlg)
+    {
+        if (container == null || hlg == null) return 0f;
+        float total = hlg.padding.horizontal;
+        int activeCount = 0;
+        for (int i = 0; i < container.childCount; i++)
+        {
+            RectTransform child = container.GetChild(i) as RectTransform;
+            if (child == null || !child.gameObject.activeSelf) continue;
+            LayoutElement le = child.GetComponent<LayoutElement>();
+            if (le != null && le.ignoreLayout) continue;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(child);
+            float w = LayoutUtility.GetPreferredWidth(child);
+            if (w <= 0f) w = child.rect.width > 0f ? child.rect.width : child.sizeDelta.x;
+            total += Mathf.Max(0f, w);
+            activeCount++;
+        }
+        if (activeCount > 1) total += hlg.spacing * (activeCount - 1);
+        return total;
+    }
+
+    private IEnumerator ToggleIndicatorHorizontalRoutine(
+        GameObject container,
+        RectTransform rect,
+        CanvasGroup cg,
+        HorizontalLayoutGroup hlg,
+        ContentSizeFitter csf,
+        RectTransform parentRow,
+        HorizontalOrVerticalLayoutGroup parentLayout,
+        bool show)
+    {
+        if (container == null || rect == null || cg == null) yield break;
+
+        float spacing = parentLayout != null ? parentLayout.spacing : 16f;
+        float closedWidth = -spacing;
+
+        if (show)
+        {
+            if (csf != null) csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+            if (!container.activeSelf)
+            {
+                container.SetActive(true);
+                rect.sizeDelta = new Vector2(closedWidth, rect.sizeDelta.y);
+                cg.alpha = 0f;
+                cg.blocksRaycasts = false;
+                cg.interactable = false;
+                if (parentRow != null) LayoutRebuilder.ForceRebuildLayoutImmediate(parentRow);
+            }
+
+            float startWidth = Mathf.Max(closedWidth, rect.sizeDelta.x);
+            float startAlpha = cg.alpha;
+
+            float expandDuration = 0.28f;
+            float timer = 0f;
+            while (timer < expandDuration)
+            {
+                timer += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(timer / expandDuration);
+                float smoothT = Mathf.SmoothStep(0f, 1f, t);
+                float targetWidth = Mathf.Max(10f, ComputeHorizontalContentWidth(rect, hlg));
+                float currentW = Mathf.Lerp(startWidth, targetWidth, smoothT);
+                rect.sizeDelta = new Vector2(currentW, rect.sizeDelta.y);
+                if (parentRow != null) LayoutRebuilder.ForceRebuildLayoutImmediate(parentRow);
+                yield return null;
+            }
+
+            float finalWidth = Mathf.Max(10f, ComputeHorizontalContentWidth(rect, hlg));
+            rect.sizeDelta = new Vector2(finalWidth, rect.sizeDelta.y);
+            if (csf != null) csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            if (parentRow != null) LayoutRebuilder.ForceRebuildLayoutImmediate(parentRow);
+
+            float fadeDuration = 0.18f;
+            timer = 0f;
+            while (timer < fadeDuration)
+            {
+                timer += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(timer / fadeDuration);
+                cg.alpha = Mathf.Lerp(startAlpha, 1f, t);
+                yield return null;
+            }
+            cg.alpha = 1f;
+            cg.blocksRaycasts = true;
+            cg.interactable = true;
+        }
+        else
+        {
+            float startAlpha = cg.alpha;
+            float fadeDuration = 0.18f;
+            float timer = 0f;
+            while (timer < fadeDuration)
+            {
+                timer += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(timer / fadeDuration);
+                cg.alpha = Mathf.Lerp(startAlpha, 0f, t);
+                yield return null;
+            }
+            cg.alpha = 0f;
+            cg.blocksRaycasts = false;
+            cg.interactable = false;
+
+            float startWidth = rect.rect.width > 0f ? rect.rect.width : rect.sizeDelta.x;
+            if (csf != null) csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            rect.sizeDelta = new Vector2(startWidth, rect.sizeDelta.y);
+
+            float collapseDuration = 0.28f;
+            timer = 0f;
+            while (timer < collapseDuration)
+            {
+                timer += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(timer / collapseDuration);
+                float smoothT = Mathf.SmoothStep(0f, 1f, t);
+                float currentW = Mathf.Lerp(startWidth, closedWidth, smoothT);
+                rect.sizeDelta = new Vector2(currentW, rect.sizeDelta.y);
+                if (parentRow != null) LayoutRebuilder.ForceRebuildLayoutImmediate(parentRow);
+                yield return null;
+            }
+
+            rect.sizeDelta = new Vector2(closedWidth, rect.sizeDelta.y);
+            container.SetActive(false);
+            if (parentRow != null) LayoutRebuilder.ForceRebuildLayoutImmediate(parentRow);
+        }
+    }
+
     private IEnumerator ToggleMultiplierRoutine(bool show)
     {
         if (multiplierContainer == null || _multiplierRect == null) yield break;
 
-        float spacing = _textContainerLayout != null ? _textContainerLayout.spacing : 10f;
+        if (_isMultiplierInHorizontalRow)
+        {
+            yield return ToggleIndicatorHorizontalRoutine(
+                multiplierContainer,
+                _multiplierRect,
+                _multCanvasGroup,
+                _multiplierHlg,
+                _multiplierCsf,
+                _multiplierParentRect,
+                _multiplierParentLayout,
+                show);
+            _multAnimRoutine = null;
+            yield break;
+        }
+
+        RectTransform multParent = _multiplierParentRect != null ? _multiplierParentRect : _textContainerRect;
+        HorizontalOrVerticalLayoutGroup multLayout = _multiplierParentLayout != null ? _multiplierParentLayout : _textContainerLayout;
+        float spacing = multLayout != null ? multLayout.spacing : 10f;
         float closedHeight = -spacing;
         float targetHeight = _naturalMultiplierHeight > 0f ? _naturalMultiplierHeight : 37.63f;
 
@@ -1102,7 +1417,7 @@ public class UIManager : MonoBehaviour
                 _multCanvasGroup.alpha = 0f;
                 _multCanvasGroup.blocksRaycasts = false;
                 _multCanvasGroup.interactable = false;
-                if (_textContainerRect != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                if (multParent != null) LayoutRebuilder.ForceRebuildLayoutImmediate(multParent);
             }
 
             float startHeight = _multiplierRect.sizeDelta.y;
@@ -1120,15 +1435,15 @@ public class UIManager : MonoBehaviour
                 float smoothT = Mathf.SmoothStep(0f, 1f, t);
                 float currentH = Mathf.Lerp(startHeight, targetHeight, smoothT);
                 _multiplierRect.sizeDelta = new Vector2(_multiplierRect.sizeDelta.x, currentH);
-                if (_textContainerRect != null)
+                if (multParent != null)
                 {
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(multParent);
                 }
                 yield return null;
             }
 
             _multiplierRect.sizeDelta = new Vector2(_multiplierRect.sizeDelta.x, targetHeight);
-            if (_textContainerRect != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+            if (multParent != null) LayoutRebuilder.ForceRebuildLayoutImmediate(multParent);
 
             // 2. DISSOLVENZA IN ENTRATA: Una volta aperto lo spazio, il contenuto compare gradualmente
             float fadeDuration = 0.2f;
@@ -1174,18 +1489,18 @@ public class UIManager : MonoBehaviour
                 float smoothT = Mathf.SmoothStep(0f, 1f, t);
                 float currentH = Mathf.Lerp(startHeight, closedHeight, smoothT);
                 _multiplierRect.sizeDelta = new Vector2(_multiplierRect.sizeDelta.x, currentH);
-                if (_textContainerRect != null)
+                if (multParent != null)
                 {
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(multParent);
                 }
                 yield return null;
             }
 
             _multiplierRect.sizeDelta = new Vector2(_multiplierRect.sizeDelta.x, closedHeight);
             multiplierContainer.SetActive(false);
-            if (_textContainerRect != null)
+            if (multParent != null)
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(multParent);
             }
         }
 
@@ -1196,7 +1511,24 @@ public class UIManager : MonoBehaviour
     {
         if (logisticsCapContainer == null || _logisticsRect == null) yield break;
 
-        float spacing = _textContainerLayout != null ? _textContainerLayout.spacing : 10f;
+        if (_isLogisticsInHorizontalRow)
+        {
+            yield return ToggleIndicatorHorizontalRoutine(
+                logisticsCapContainer,
+                _logisticsRect,
+                _logisticsCanvasGroup,
+                _logisticsHlg,
+                _logisticsCsf,
+                _logisticsParentRect,
+                _logisticsParentLayout,
+                show);
+            _logisticsAnimRoutine = null;
+            yield break;
+        }
+
+        RectTransform logParent = _logisticsParentRect != null ? _logisticsParentRect : _textContainerRect;
+        HorizontalOrVerticalLayoutGroup logLayout = _logisticsParentLayout != null ? _logisticsParentLayout : _textContainerLayout;
+        float spacing = logLayout != null ? logLayout.spacing : 10f;
         float closedHeight = -spacing;
         float targetHeight = _naturalLogisticsHeight > 0f ? _naturalLogisticsHeight : 30f;
 
@@ -1332,13 +1664,21 @@ public class UIManager : MonoBehaviour
         BigDouble requiredEnergyValue = currentPlanet.GetRequiredPlanetValue();
         bool isWormholeActive = InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit;
         bool isReady = pm.IsPreparationComplete();
+        bool valueReady = pm.IsPlanetValueRequirementMet();
+        int reqTier = pm.GetRequiredSectorTierForCurrentPlanet();
+        int exploredInTier = reqTier > 0 ? pm.GetExploredSectorsCountInTier(reqTier) : 0;
+        bool sectorBlocked = valueReady && reqTier > 0 && exploredInTier < 1;
 
-        bool canShowPanel = isReady || isWormholeActive;
+        bool canShowPanel = isReady || isWormholeActive || sectorBlocked;
         planetTravelPanel.SetActive(canShowPanel);
         if (!canShowPanel) return;
 
         if (planetValueText != null)
-            planetValueText.text = $"Energy Production Value: {FormatNumber(currentEnergyValue)} / {FormatNumber(requiredEnergyValue)}";
+        {
+            planetValueText.text = reqTier > 0
+                ? $"Valore di Produzione Energetica: {FormatNumber(currentEnergyValue)} / {FormatNumber(requiredEnergyValue)} | Settore Tier {reqTier}: {exploredInTier}/1"
+                : $"Valore di Produzione Energetica: {FormatNumber(currentEnergyValue)} / {FormatNumber(requiredEnergyValue)}";
+        }
 
         if (startPreparationButton) startPreparationButton.gameObject.SetActive(false);
         if (launchProgressBar) launchProgressBar.gameObject.SetActive(false);
@@ -1350,7 +1690,16 @@ public class UIManager : MonoBehaviour
             if (travelStatusText)
             {
                 travelStatusText.gameObject.SetActive(true);
-                travelStatusText.text = "Wormhole Active...";
+                travelStatusText.text = "Varco Attivo...";
+            }
+        }
+        else if (sectorBlocked)
+        {
+            if (startTravelButton) startTravelButton.gameObject.SetActive(false);
+            if (travelStatusText)
+            {
+                travelStatusText.gameObject.SetActive(true);
+                travelStatusText.text = $"Esplora almeno 1 Settore Sonda Tier {reqTier} ({exploredInTier}/1)";
             }
         }
         else
@@ -1370,7 +1719,7 @@ public class UIManager : MonoBehaviour
         {
             travelInfoText.gameObject.SetActive(true);
             string timeStr = FormatTimeSpan(TimeSpan.FromSeconds(duration));
-            travelInfoText.text = $"Fleet Speed: <color=#00FFFF>{FormatNumber(speed)} km/s</color>\nEst. Duration: <color=yellow>{timeStr}</color>";
+            travelInfoText.text = $"Velocità Flotta: <color=#00FFFF>{FormatNumber(speed)} km/s</color>\nDurata Stimata: <color=yellow>{timeStr}</color>";
         }
     }
 
@@ -1502,12 +1851,11 @@ public class UIManager : MonoBehaviour
             if (existing == null) existing = textContainer.Find("LogisticContainer");
             if (existing == null)
             {
-                for (int i = 0; i < textContainer.childCount; i++)
+                foreach (Transform t in textContainer.GetComponentsInChildren<Transform>(true))
                 {
-                    Transform child = textContainer.GetChild(i);
-                    if (child.name.IndexOf("Logistic", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (t != textContainer && t.name.IndexOf("Logistic", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        existing = child;
+                        existing = t;
                         break;
                     }
                 }
@@ -1640,10 +1988,26 @@ public class UIManager : MonoBehaviour
         ThemedUIElement themed = logisticsCapContainer.GetComponentInChildren<ThemedUIElement>(true);
         if (themed != null) themed.enabled = false;
 
+        if (logisticsCapText != null)
+        {
+            logisticsCapText.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+        _lastLogisticsPercentText = null;
+        _lastLogisticsColor = Color.clear;
+
         // Rispetta pivot, allineamento e dimensioni di logisticsCapText configurati manualmente in Inspector
 
         // 5. Configura componenti per l'animazione: CanvasGroup, RectMask2D, ContentSizeFitter
         _logisticsRect = logisticsCapContainer.GetComponent<RectTransform>();
+        _logisticsParentRect = logisticsCapContainer.transform.parent as RectTransform;
+        if (_logisticsParentRect != null)
+        {
+            _logisticsParentLayout = _logisticsParentRect.GetComponent<HorizontalOrVerticalLayoutGroup>();
+            _isLogisticsInHorizontalRow = _logisticsParentLayout is HorizontalLayoutGroup;
+        }
+        _logisticsHlg = logisticsCapContainer.GetComponent<HorizontalLayoutGroup>();
+        _logisticsCsf = logisticsCapContainer.GetComponent<ContentSizeFitter>();
+
         _logisticsCanvasGroup = logisticsCapContainer.GetComponent<CanvasGroup>();
         if (_logisticsCanvasGroup == null)
         {
@@ -1655,10 +2019,17 @@ public class UIManager : MonoBehaviour
             logisticsCapContainer.AddComponent<RectMask2D>();
         }
 
-        ContentSizeFitter csf = logisticsCapContainer.GetComponent<ContentSizeFitter>();
-        if (csf != null)
+        if (_logisticsCsf != null)
         {
-            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+            if (_isLogisticsInHorizontalRow)
+            {
+                _logisticsCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                _logisticsCsf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            }
+            else
+            {
+                _logisticsCsf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+            }
         }
 
         // Click sul container della logistica per aprire le ricerche
@@ -1694,7 +2065,9 @@ public class UIManager : MonoBehaviour
         if (naturalH < 35f) naturalH = 37.63f;
         _naturalLogisticsHeight = naturalH;
 
-        float spacing = _textContainerLayout != null ? _textContainerLayout.spacing : 10f;
+        RectTransform logParentInit = _logisticsParentRect != null ? _logisticsParentRect : _textContainerRect;
+        HorizontalOrVerticalLayoutGroup logLayoutInit = _logisticsParentLayout != null ? _logisticsParentLayout : _textContainerLayout;
+        float spacing = logLayoutInit != null ? logLayoutInit.spacing : 10f;
         float closedHeight = -spacing;
 
         // Se alla prima inizializzazione non deve essere visibile, collassalo e nascondilo immediatamente
@@ -1705,13 +2078,20 @@ public class UIManager : MonoBehaviour
             _logisticsCanvasGroup.interactable = false;
             if (_logisticsRect != null)
             {
-                _logisticsRect.sizeDelta = new Vector2(_logisticsRect.sizeDelta.x, closedHeight);
+                if (_isLogisticsInHorizontalRow)
+                {
+                    _logisticsRect.sizeDelta = new Vector2(-spacing, _logisticsRect.sizeDelta.y);
+                }
+                else
+                {
+                    _logisticsRect.sizeDelta = new Vector2(_logisticsRect.sizeDelta.x, closedHeight);
+                }
             }
             logisticsCapContainer.SetActive(false);
 
-            if (_textContainerRect != null)
+            if (logParentInit != null)
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(logParentInit);
             }
         }
 
@@ -1778,6 +2158,94 @@ public class UIManager : MonoBehaviour
         trigger.manager = this;
     }
 
+    private void SetupPureIridiumClickTrigger()
+    {
+        Transform iridiumContainer = null;
+        if (pureIridiumText != null && pureIridiumText.transform.parent != null)
+        {
+            iridiumContainer = pureIridiumText.transform.parent;
+        }
+        else if (pureIridiumIcon != null && pureIridiumIcon.transform.parent != null)
+        {
+            iridiumContainer = pureIridiumIcon.transform.parent;
+        }
+
+        if (pureIridiumText != null)
+        {
+            EventTrigger et = pureIridiumText.GetComponent<EventTrigger>();
+            if (et != null) Destroy(et);
+            Button b = pureIridiumText.GetComponent<Button>();
+            if (b != null) Destroy(b);
+            pureIridiumText.raycastTarget = true;
+        }
+
+        if (pureIridiumIcon != null)
+        {
+            EventTrigger et = pureIridiumIcon.GetComponent<EventTrigger>();
+            if (et != null) Destroy(et);
+            Button b = pureIridiumIcon.GetComponent<Button>();
+            if (b != null) Destroy(b);
+            pureIridiumIcon.raycastTarget = true;
+        }
+
+        if (iridiumContainer != null)
+        {
+            EventTrigger et = iridiumContainer.GetComponent<EventTrigger>();
+            if (et != null) Destroy(et);
+            Button b = iridiumContainer.GetComponent<Button>();
+            if (b != null) Destroy(b);
+
+            Image bg = iridiumContainer.GetComponent<Image>();
+            if (bg == null)
+            {
+                bg = iridiumContainer.gameObject.AddComponent<Image>();
+            }
+            bg.color = Color.clear;
+            bg.raycastTarget = true;
+        }
+
+        AddPureIridiumClickTrigger(pureIridiumText != null ? pureIridiumText.gameObject : null);
+        AddPureIridiumClickTrigger(pureIridiumIcon != null ? pureIridiumIcon.gameObject : null);
+        AddPureIridiumClickTrigger(iridiumContainer != null ? iridiumContainer.gameObject : null);
+    }
+
+    private void AddPureIridiumClickTrigger(GameObject target)
+    {
+        if (target == null) return;
+        UIIridiumStateToggleTrigger trigger = target.GetComponent<UIIridiumStateToggleTrigger>();
+        if (trigger == null)
+        {
+            trigger = target.AddComponent<UIIridiumStateToggleTrigger>();
+        }
+        trigger.manager = this;
+    }
+
+    public void OnPureIridiumClicked()
+    {
+        if (Time.unscaledTime - _lastIridiumClickTime < 0.25f) return;
+        _lastIridiumClickTime = Time.unscaledTime;
+
+        IridiumStatePanelUI.ToggleIridiumPanel();
+    }
+
+    private void DisableLegacyIridiumCargoHUDIndicator()
+    {
+        if (IridiumCargoHUDManager.Instance != null)
+        {
+            IridiumCargoHUDManager.Instance.HideOrRemoveIndicator();
+        }
+
+        GameObject leftObj = GameObject.Find("LeftNotificationContainer");
+        if (leftObj != null)
+        {
+            Transform legacy = leftObj.transform.Find("IridiumCargo_Notification") ?? leftObj.transform.Find("Cargo_Notification");
+            if (legacy != null)
+            {
+                legacy.gameObject.SetActive(false);
+            }
+        }
+    }
+
     public void OnIncomeClicked()
     {
         // Debounce di sicurezza (minimo 0.25s tra click consecutivi per evitare doppie chiamate nello stesso frame)
@@ -1807,6 +2275,28 @@ public class UIManager : MonoBehaviour
         }
     }
 
+    public static string FormatLogisticsSaturationPercent(BigDouble production, BigDouble cap)
+    {
+        if (cap <= 0 || production <= 0 || BigDouble.IsNaN(production) || BigDouble.IsNaN(cap))
+        {
+            return "0%";
+        }
+
+        BigDouble saturationPercent = (production / cap) * 100.0;
+        if (BigDouble.IsNaN(saturationPercent) || BigDouble.IsInfinity(saturationPercent) || saturationPercent <= 0)
+        {
+            return "0%";
+        }
+
+        if (saturationPercent < 9999.5)
+        {
+            int percent = Mathf.Max(0, (int)Math.Round(saturationPercent.ToDouble(), MidpointRounding.AwayFromZero));
+            return $"{percent}%";
+        }
+
+        return $"{FormatNumber(saturationPercent)}%";
+    }
+
     private void UpdateLogisticsCapUI()
     {
         if (gm == null) return;
@@ -1818,20 +2308,20 @@ public class UIManager : MonoBehaviour
         bool isButtonOverclocked = gm.CurrentEnergyMultiplier > 1.05f;
         bool isButtonBottleneck = isButtonOverclocked && (gm.PotentialProductionWithButton >= gm.EffectiveLogisticsCap * logisticsCapWarningThreshold);
 
-        // Calcolo della percentuale di saturazione della rete logistica
-        double saturationRatio = 0.0;
-        if (isButtonOverclocked && gm.EffectiveLogisticsCap > 0)
+        // Calcolo della percentuale reale di saturazione della rete logistica (anche oltre il 100% in caso di superamento del cap)
+        BigDouble activeProd = (isButtonOverclocked && gm.EffectiveLogisticsCap > 0) ? gm.PotentialProductionWithButton : gm.RawPassiveProduction;
+        BigDouble activeCap = (isButtonOverclocked && gm.EffectiveLogisticsCap > 0) ? gm.EffectiveLogisticsCap : gm.LogisticsCap;
+
+        BigDouble saturationPercent = (activeCap > 0 && activeProd > 0) ? (activeProd / activeCap) * 100.0 : 0;
+        if (BigDouble.IsNaN(saturationPercent) || BigDouble.IsInfinity(saturationPercent) || saturationPercent < 0)
         {
-            saturationRatio = (gm.PotentialProductionWithButton / gm.EffectiveLogisticsCap).ToDouble();
-        }
-        else if (gm.LogisticsCap > 0)
-        {
-            saturationRatio = (gm.RawPassiveProduction / gm.LogisticsCap).ToDouble();
+            saturationPercent = 0;
         }
 
-        int percent = Mathf.Clamp((int)Math.Round(saturationRatio * 100.0), 0, 100);
+        bool isAtOrAboveCap = saturationPercent >= 99.5 || isBottleneck;
+        string percentText = FormatLogisticsSaturationPercent(activeProd, activeCap);
 
-        bool shouldBeVisible = isBottleneck || percent >= 100 || isNearCap || isButtonBottleneck || (_logisticsManualRevealTimer > 0f && _isLogisticsManuallyOpen);
+        bool shouldBeVisible = isAtOrAboveCap || isNearCap || isButtonBottleneck || (_logisticsManualRevealTimer > 0f && _isLogisticsManuallyOpen);
 
         if (logisticsCapText != null)
         {
@@ -1843,7 +2333,7 @@ public class UIManager : MonoBehaviour
             Color redColor = (bottleneckWarningColor.a > 0.01f) ? bottleneckWarningColor : new Color(1f, 0.2f, 0.2f, 1f);
             Color amberColor = (logisticsNearCapColor.a > 0.01f) ? logisticsNearCapColor : new Color(1f, 0.75f, 0.2f, 1f);
 
-            if (percent >= 100 || isBottleneck)
+            if (isAtOrAboveCap)
             {
                 targetColor = redColor;
             }
@@ -1852,11 +2342,11 @@ public class UIManager : MonoBehaviour
                 targetColor = amberColor;
             }
 
-            // Ottimizzazione Mobile: aggiorna la mesh di TextMeshPro solo se la percentuale è cambiata
-            if (percent != _lastLogisticsPercent)
+            // Ottimizzazione Mobile: aggiorna la mesh di TextMeshPro solo se la stringa percentuale è cambiata
+            if (percentText != _lastLogisticsPercentText)
             {
-                _lastLogisticsPercent = percent;
-                logisticsCapText.text = ApplyMonospaceFix($"{percent}%");
+                _lastLogisticsPercentText = percentText;
+                logisticsCapText.text = ApplyMonospaceFix(percentText);
             }
 
             if (_lastLogisticsColor != targetColor || logisticsCapText.color != targetColor)
@@ -2102,24 +2592,7 @@ public class UIManager : MonoBehaviour
 
     public static string FormatNumber(BigDouble number, int decimals = 2)
     {
-        if (BigDouble.IsNaN(number) || BigDouble.IsInfinity(number)) return "0";
-        if (number < 0) return "0";
-        if (number < 1000)
-        {
-            return (decimals == 0 || number == BigDouble.Floor(number)) 
-                ? number.ToString("F0") 
-                : number.ToString("F" + decimals);
-        }
-
-        long exponent = (long)BigDouble.Log10(number);
-        if (exponent < 6) return (number / 1000).ToString("F" + decimals) + "k";
-        if (exponent < 9) return (number / 1e6).ToString("F" + decimals) + "M";
-        if (exponent < 12) return (number / 1e9).ToString("F" + decimals) + "B";
-        if (exponent < 15) return (number / 1e12).ToString("F" + decimals) + "T";
-        if (exponent < 18) return (number / 1e15).ToString("F" + decimals) + "Qa";
-        if (exponent < 21) return (number / 1e18).ToString("F" + decimals) + "Qi";
-        
-        return $"{number.Mantissa.ToString("F" + decimals, System.Globalization.CultureInfo.InvariantCulture)}e{number.Exponent}";
+        return NumberFormatter.Format(number, decimals);
     }
 
     private void SetupTopLeftPanelLayout()
@@ -2132,6 +2605,12 @@ public class UIManager : MonoBehaviour
     public void CloseStatisticsPanel() => StatisticsUI.CloseStats();
     public void ToggleStatisticsPanel() => StatisticsUI.ToggleStats();
     public void ToggleStatisticsMenu() => StatisticsUI.ToggleStats();
+    #endregion
+
+    #region Iridium State Panel Proxies
+    public void OpenIridiumStatePanel() => IridiumStatePanelUI.OpenIridiumPanel();
+    public void CloseIridiumStatePanel() => IridiumStatePanelUI.CloseIridiumPanel();
+    public void ToggleIridiumStatePanel() => IridiumStatePanelUI.ToggleIridiumPanel();
     #endregion
 }
 
@@ -2148,6 +2627,23 @@ public class UILogisticsToggleTrigger : MonoBehaviour, IPointerClickHandler
         else if (UIManager.Instance != null)
         {
             UIManager.Instance.OnIncomeClicked();
+        }
+    }
+}
+
+public class UIIridiumStateToggleTrigger : MonoBehaviour, IPointerClickHandler
+{
+    public UIManager manager;
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (manager != null)
+        {
+            manager.OnPureIridiumClicked();
+        }
+        else if (UIManager.Instance != null)
+        {
+            UIManager.Instance.OnPureIridiumClicked();
         }
     }
 }

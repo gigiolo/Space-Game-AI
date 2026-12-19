@@ -9,14 +9,36 @@ using UnityEngine.EventSystems;
 /// </summary>
 public class EnergyHoldButtonHandler : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, ICancelHandler
 {
+    private static readonly HashSet<EnergyHoldButtonHandler> _instances = new HashSet<EnergyHoldButtonHandler>();
     private readonly HashSet<int> _activePointerIds = new HashSet<int>();
 
     public bool IsHeld => _activePointerIds.Count > 0;
+
+    /// <summary>
+    /// True se almeno un EnergyHoldButtonHandler è attualmente premuto.
+    /// </summary>
+    public static bool IsAnyHeld
+    {
+        get
+        {
+            foreach (EnergyHoldButtonHandler handler in _instances)
+            {
+                if (handler != null && handler.IsHeld) return true;
+            }
+            return false;
+        }
+    }
+
+    private void OnEnable()
+    {
+        _instances.Add(this);
+    }
 
     public void OnPointerDown(PointerEventData eventData)
     {
         if (eventData == null) return;
 
+        _instances.Add(this);
         bool wasHeld = _activePointerIds.Count > 0;
         _activePointerIds.Add(eventData.pointerId);
 
@@ -43,7 +65,13 @@ public class EnergyHoldButtonHandler : MonoBehaviour, IPointerDownHandler, IPoin
 
     private void OnDisable()
     {
+        _instances.Remove(this);
         ForceRelease();
+    }
+
+    private void OnDestroy()
+    {
+        _instances.Remove(this);
     }
 
     private void OnApplicationFocus(bool hasFocus)

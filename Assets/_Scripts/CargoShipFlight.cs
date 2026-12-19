@@ -172,6 +172,8 @@ public class CargoShipFlight : MonoBehaviour
     private float _approachProgress = 0f;
 
     public CargoState CurrentState => currentState;
+    public string ColonyName => _colonyName;
+    public int IridiumAmount => _totalIridium;
     public float ApproachDuration
     {
         get
@@ -517,16 +519,12 @@ public class CargoShipFlight : MonoBehaviour
         currentState = CargoState.Hovering;
         _approachProgress = 1f;
 
-        if (ShipTerminalController.Instance != null)
-        {
-            ShipTerminalController.Instance.ShowLog($"CARGO ATTRACCATO IN QUOTA DA {_colonyName.ToUpper()}. SCARICO IRIDIO...", LogCategory.Logistics, true);
-        }
-
-        // Allerta in anticipo il deposito dell'Iridio affinché spalanchi la bocca verso il cargo
+        // Allerta in anticipo il deposito dell'Iridio affinché spalanchi un'iride dedicata verso questo cargo
+        int assignedCargoChannel = -1;
         if (IridiumVaultController.Instance != null)
         {
             GetDynamicDockPose(out Vector3 curDock, out _, out _);
-            IridiumVaultController.Instance.NotifyShardApproaching(null, curDock);
+            assignedCargoChannel = IridiumVaultController.Instance.AssignOrReuseApertureChannel(curDock);
         }
 
         float preWait = 0f;
@@ -553,10 +551,15 @@ public class CargoShipFlight : MonoBehaviour
         {
             int shardAmount = basePerShard + (i < remainder ? 1 : 0);
             
-            // Bersaglio esatto del deposito aggiornato dinamicamente
+            // Bersaglio esatto della bocca assegnata al cargo aggiornato dinamicamente
             Vector3 intakeTarget = _targetTransform != null 
                 ? _targetTransform.position 
-                : (IridiumVaultController.Instance != null ? IridiumVaultController.Instance.GetIntakePosition() : transform.position);
+                : (IridiumVaultController.Instance != null ? IridiumVaultController.Instance.GetApertureSurfacePosition(assignedCargoChannel) : transform.position);
+
+            if (IridiumVaultController.Instance != null && assignedCargoChannel >= 0)
+            {
+                IridiumVaultController.Instance.KeepApertureAlive(assignedCargoChannel);
+            }
 
             SpawnBellyShard(intakeTarget, shardAmount, () =>
             {
@@ -586,11 +589,6 @@ public class CargoShipFlight : MonoBehaviour
         if (UIManager.Instance != null)
         {
             UIManager.Instance.ShowPureIridiumFeedback(_totalIridium);
-        }
-
-        if (ShipTerminalController.Instance != null)
-        {
-            ShipTerminalController.Instance.ShowLog($"SCARICO COMPLETATO (+{_totalIridium} IRIDIO). CARGO IN PARTENZA.", LogCategory.Logistics, true);
         }
 
         // Breve pausa a motori al minimo prima di avviare la lenta ripartenza

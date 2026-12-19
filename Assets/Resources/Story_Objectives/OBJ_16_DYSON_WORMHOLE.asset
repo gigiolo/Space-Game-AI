@@ -16,7 +16,7 @@ MonoBehaviour:
   orderIndex: 16
   storyPhase: 4
   title: Attiva la Sfera di Dyson
-  description: Colonizza al 100% Helios Prime per aprire il Wormhole spaziotemporale.
+  description: Colonizza al 100% Helios Prime per aprire il Varco Spaziotemporale.
   objectiveType: 11
   targetIntValue: 1
   targetBigDoubleValue: 0

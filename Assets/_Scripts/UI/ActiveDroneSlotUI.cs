@@ -226,33 +226,6 @@ public class ActiveDroneSlotUI : MonoBehaviour
             targetNameText.text = _activeDroneData.targetData.targetName;
         }
 
-        // Caso PRE-LANCIO: Sonda programmata in attesa dell'apertura della finestra di lancio
-        if (DateTime.UtcNow < _activeDroneData.launchTime)
-        {
-            TimeSpan waitRemaining = _activeDroneData.launchTime - DateTime.UtcNow;
-            if (waitRemaining.TotalSeconds < 0) waitRemaining = TimeSpan.Zero;
-            string waitStr = waitRemaining.TotalHours >= 1
-                ? string.Format("{0:D2}:{1:D2}:{2:D2}", (int)waitRemaining.TotalHours, waitRemaining.Minutes, waitRemaining.Seconds)
-                : string.Format("{0:D2}:{1:D2}", waitRemaining.Minutes, waitRemaining.Seconds);
-
-            if (countdownText != null)
-            {
-                countdownText.text = $"<color=#FFB74D>PRE-LANCIO: T -{waitStr}</color>";
-            }
-
-            if (travelProgressSlider != null)
-            {
-                travelProgressSlider.value = 0f;
-            }
-
-            if (speedText != null)
-            {
-                speedText.gameObject.SetActive(true);
-                speedText.text = "<color=#FFB74D>In attesa di finestra orbitale...</color>";
-            }
-            return;
-        }
-
         // Calcolo e formattazione countdown temporale volo effettivo
         TimeSpan remaining = _activeDroneData.returnTime - DateTime.UtcNow;
         if (remaining.TotalSeconds < 0) remaining = TimeSpan.Zero;

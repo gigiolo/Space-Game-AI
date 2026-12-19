@@ -13,6 +13,15 @@ MonoBehaviour:
   m_Name: Planet_3
   m_EditorClassIdentifier: Assembly-CSharp::PlanetVisualData
   enableCityDecals: 1
+  overrideCityLocalTint: 1
+  cityBaseColor: {r: 0.17, g: 0.17, b: 0.17, a: 1}
+  cityPlanetColorBlend: 0.6
+  cityAlbedoMinBrightness: 0.55
+  cityDayTint: {r: 0.52, g: 0.55, b: 0.6, a: 0.72}
+  cityDayPlanetBlend: 0.7
+  cityNightTint: {r: 0.2, g: 0.78, b: 0.95, a: 0.9}
+  cityNightCoreTint: {r: 0.55, g: 0.95, b: 1, a: 1}
+  cityNightPlanetBlend: 0.15
   resolution: 4
   radius: 1
   albedoMap: {fileID: 2800000, guid: 465092f6a0790614c9d34797d2070788, type: 3}

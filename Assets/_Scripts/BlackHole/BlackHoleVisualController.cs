@@ -57,12 +57,12 @@ public class BlackHoleVisualController : MonoBehaviour
     [SerializeField] private float eventHorizonRadius = 1.0f;
 
     [Tooltip("Raggio interno del disco di accrescimento (ISCO: Innermost Stable Circular Orbit)")]
-    [Range(1.1f, 4.0f)]
+    [Range(1.1f, 5.0f)]
     [SerializeField] private float diskInnerRadius = 1.55f;
 
     [Tooltip("Raggio esterno del disco di accrescimento")]
-    [Range(3.0f, 10.0f)]
-    [SerializeField] private float diskOuterRadius = 5.2f;
+    [Range(3.0f, 25.0f)]
+    [SerializeField] private float diskOuterRadius = 12.0f;
 
     [Tooltip("Forza della deflessione gravitazionale dei fotoni")]
     [Range(0.5f, 3.5f)]
@@ -109,6 +109,8 @@ public class BlackHoleVisualController : MonoBehaviour
     [Range(0.01f, 0.5f)]
     [SerializeField] private float edgeFeather = 0.12f;
 
+    [HideInInspector] public Camera overrideCamera;
+
     // Shader Property IDs per prestazioni ottimali
     private static readonly int PropEventHorizonRadius = Shader.PropertyToID("_EventHorizonRadius");
     private static readonly int PropDiskInnerRadius = Shader.PropertyToID("_DiskInnerRadius");
@@ -127,9 +129,14 @@ public class BlackHoleVisualController : MonoBehaviour
     private static readonly int PropPhotonRingIntensity = Shader.PropertyToID("_PhotonRingIntensity");
     private static readonly int PropBackgroundDistortion = Shader.PropertyToID("_BackgroundDistortion");
     private static readonly int PropEdgeFeather = Shader.PropertyToID("_EdgeFeather");
+    private static readonly int PropVolumeScale = Shader.PropertyToID("_VolumeScale");
+    private static readonly int PropCullMode = Shader.PropertyToID("_CullMode");
+    private static readonly int PropInnerRadius = Shader.PropertyToID("_InnerRadius");
+    private static readonly int PropOuterRadius = Shader.PropertyToID("_OuterRadius");
 
     private MaterialPropertyBlock _propBlock;
     private bool _countedActive = false;
+    private bool _modularMeshesDirty = false;
 
     private static int _activeBlackHoleCount = 0;
     private static bool _hasSavedPipelineFlags = false;
@@ -147,6 +154,11 @@ public class BlackHoleVisualController : MonoBehaviour
 
     public RenderPreset CurrentPreset => preset;
 
+    /// <summary>
+    /// Raggio del volume sferico virtuale che contiene comodamente l'intero disco di accrescimento e la lente gravitazionale.
+    /// </summary>
+    public float GetBoundingRadius() => Mathf.Max(diskOuterRadius + 2.5f, diskOuterRadius * 1.25f);
+
     private void OnEnable()
     {
         if (Application.isPlaying && !_countedActive)
@@ -155,6 +167,8 @@ public class BlackHoleVisualController : MonoBehaviour
             _activeBlackHoleCount++;
             UpdatePipelineSceneTexturesForActiveBlackHoles();
         }
+        EnsureComponentReferences();
+        SyncMaterialProperties();
     }
 
     private void OnDisable()
@@ -217,9 +231,14 @@ public class BlackHoleVisualController : MonoBehaviour
 
     private void Update()
     {
-        // Nella modalità ibrida, allinea dinamicamente gli archi lensed alla telecamera
+        // Nella modalità ibrida, allinea dinamicamente gli archi lensed alla telecamera e aggiorna le mesh se necessario
         if (preset == RenderPreset.Hybrid_Modular)
         {
+            if (_modularMeshesDirty && autoEnsureMeshes)
+            {
+                _modularMeshesDirty = false;
+                EnsureProceduralMeshes();
+            }
             UpdateHybridHaloOrientation();
         }
     }
@@ -227,6 +246,10 @@ public class BlackHoleVisualController : MonoBehaviour
     private void OnValidate()
     {
         EnsureComponentReferences();
+        if (preset == RenderPreset.Hybrid_Modular)
+        {
+            _modularMeshesDirty = true;
+        }
         ApplyPreset(preset);
         SyncMaterialProperties();
     }
@@ -314,7 +337,8 @@ public class BlackHoleVisualController : MonoBehaviour
         if (accretionDiskRenderer != null)
         {
             MeshFilter mf = accretionDiskRenderer.GetComponent<MeshFilter>();
-            if (mf != null && (mf.sharedMesh == null || forceRegenerate))
+            bool sizeMismatch = (preset == RenderPreset.Hybrid_Modular && mf != null && mf.sharedMesh != null && Mathf.Abs(mf.sharedMesh.bounds.extents.x - diskOuterRadius) > 0.25f);
+            if (mf != null && (mf.sharedMesh == null || forceRegenerate || sizeMismatch))
             {
                 mf.sharedMesh = ProceduralDiskBuilder.CreateAnnularDisk(diskInnerRadius, diskOuterRadius, 128, 16, "BlackHole_Disk_Mesh");
             }
@@ -324,7 +348,8 @@ public class BlackHoleVisualController : MonoBehaviour
         if (upperHaloRenderer != null)
         {
             MeshFilter mf = upperHaloRenderer.GetComponent<MeshFilter>();
-            if (mf != null && (mf.sharedMesh == null || forceRegenerate))
+            bool sizeMismatch = (preset == RenderPreset.Hybrid_Modular && mf != null && mf.sharedMesh != null && Mathf.Abs(mf.sharedMesh.bounds.extents.x - diskOuterRadius * 0.95f) > 0.25f);
+            if (mf != null && (mf.sharedMesh == null || forceRegenerate || sizeMismatch))
             {
                 mf.sharedMesh = ProceduralDiskBuilder.CreateCurvedLensedHalo(diskInnerRadius * 0.9f, diskOuterRadius * 0.95f, 96, 12, true, "BlackHole_UpperHalo_Mesh");
             }
@@ -333,7 +358,8 @@ public class BlackHoleVisualController : MonoBehaviour
         if (lowerHaloRenderer != null)
         {
             MeshFilter mf = lowerHaloRenderer.GetComponent<MeshFilter>();
-            if (mf != null && (mf.sharedMesh == null || forceRegenerate))
+            bool sizeMismatch = (preset == RenderPreset.Hybrid_Modular && mf != null && mf.sharedMesh != null && Mathf.Abs(mf.sharedMesh.bounds.extents.x - diskOuterRadius * 0.95f) > 0.25f);
+            if (mf != null && (mf.sharedMesh == null || forceRegenerate || sizeMismatch))
             {
                 mf.sharedMesh = ProceduralDiskBuilder.CreateCurvedLensedHalo(diskInnerRadius * 0.9f, diskOuterRadius * 0.95f, 96, 12, false, "BlackHole_LowerHalo_Mesh");
             }
@@ -391,10 +417,27 @@ public class BlackHoleVisualController : MonoBehaviour
         if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
 
         float steps = (preset == RenderPreset.Cinematic_Ultra) ? 64f : 36f;
+        float boundingRadius = GetBoundingRadius();
 
-        // 1. Sincronizzazione Volume Raymarched
+        // 1. Sincronizzazione Volume Raymarched (scala dinamicamente il bounding volume per evitare ogni taglio del disco)
         if (raymarchedVolume != null)
         {
+            float meshBaseRadius = 6.0f;
+            MeshFilter volMf = raymarchedVolume.GetComponent<MeshFilter>();
+            if (volMf != null && volMf.sharedMesh != null)
+            {
+                Vector3 ext = volMf.sharedMesh.bounds.extents;
+                float maxExt = Mathf.Max(ext.x, Mathf.Max(ext.y, ext.z));
+                if (maxExt > 0.1f) meshBaseRadius = maxExt;
+            }
+
+            float volumeScale = (boundingRadius * 1.08f) / meshBaseRadius;
+            raymarchedVolume.transform.localScale = Vector3.one * volumeScale;
+
+            Vector3 lossy = raymarchedVolume.transform.lossyScale;
+            bool isNegativelyScaled = (lossy.x * lossy.y * lossy.z) < 0f;
+            float cullMode = isNegativelyScaled ? (float)CullMode.Back : (float)CullMode.Front;
+
             MeshRenderer mr = raymarchedVolume.GetComponent<MeshRenderer>();
             if (mr != null)
             {
@@ -404,6 +447,8 @@ public class BlackHoleVisualController : MonoBehaviour
                 _propBlock.SetFloat(PropDiskOuterRadius, diskOuterRadius);
                 _propBlock.SetFloat(PropGravityDeflection, gravityDeflection);
                 _propBlock.SetFloat(PropMaxRaySteps, steps);
+                _propBlock.SetFloat(PropVolumeScale, volumeScale);
+                _propBlock.SetFloat(PropCullMode, cullMode);
                 _propBlock.SetFloat(PropRotationSpeed, rotationSpeed);
                 _propBlock.SetFloat(PropDopplerStrength, dopplerStrength);
                 _propBlock.SetFloat(PropTurbulenceScale, turbulenceScale);
@@ -423,6 +468,8 @@ public class BlackHoleVisualController : MonoBehaviour
         if (accretionDiskRenderer != null)
         {
             accretionDiskRenderer.GetPropertyBlock(_propBlock);
+            _propBlock.SetFloat(PropInnerRadius, diskInnerRadius);
+            _propBlock.SetFloat(PropOuterRadius, diskOuterRadius);
             _propBlock.SetFloat(PropDiskInnerRadius, diskInnerRadius);
             _propBlock.SetFloat(PropDiskOuterRadius, diskOuterRadius);
             _propBlock.SetFloat(PropRotationSpeed, rotationSpeed);
@@ -440,7 +487,7 @@ public class BlackHoleVisualController : MonoBehaviour
         UpdateHaloProperties(upperHaloRenderer);
         UpdateHaloProperties(lowerHaloRenderer);
 
-        // 4. Sincronizzazione Orizzonte degli Eventi
+        // 4. Sincronizzazione Orizzonte degli Eventi e Lente Einstein
         if (eventHorizonRenderer != null)
         {
             eventHorizonRenderer.GetPropertyBlock(_propBlock);
@@ -448,12 +495,20 @@ public class BlackHoleVisualController : MonoBehaviour
             _propBlock.SetFloat(PropPhotonRingIntensity, photonRingIntensity);
             eventHorizonRenderer.SetPropertyBlock(_propBlock);
         }
+
+        if (einsteinLensRenderer != null)
+        {
+            float lensDiameter = boundingRadius * 2.2f;
+            einsteinLensRenderer.transform.localScale = new Vector3(lensDiameter, lensDiameter, 1f);
+        }
     }
 
     private void UpdateHaloProperties(MeshRenderer haloRenderer)
     {
         if (haloRenderer == null) return;
         haloRenderer.GetPropertyBlock(_propBlock);
+        _propBlock.SetFloat(PropInnerRadius, diskInnerRadius * 0.95f);
+        _propBlock.SetFloat(PropOuterRadius, diskOuterRadius * 0.95f);
         _propBlock.SetFloat(PropDiskInnerRadius, diskInnerRadius * 0.95f);
         _propBlock.SetFloat(PropDiskOuterRadius, diskOuterRadius * 0.95f);
         _propBlock.SetFloat(PropRotationSpeed, rotationSpeed);
@@ -469,7 +524,7 @@ public class BlackHoleVisualController : MonoBehaviour
 
     private void UpdateHybridHaloOrientation()
     {
-        Camera cam = Camera.main;
+        Camera cam = overrideCamera != null ? overrideCamera : Camera.main;
 #if UNITY_EDITOR
         if (!Application.isPlaying && UnityEditor.SceneView.lastActiveSceneView != null)
         {

@@ -608,12 +608,6 @@ public class HangarUI : MonoBehaviour
         var droneData = DroneManager.Instance.activeDrones.Find(d => d.slotIndex == slotIndex);
         if (droneData == null) return;
 
-        // Chiude eventuale terminale di bordo attivo per non sovrapporre testi all'HUD inferiore
-        if (ShipTerminalController.Instance != null)
-        {
-            ShipTerminalController.Instance.CloseTerminal();
-        }
-
         if (resultPopup != null)
         {
             if (!DroneManager.Instance.PrepareDroneClaim(droneData, out DroneManager.DroneTripResult previewResult))
@@ -631,12 +625,6 @@ public class HangarUI : MonoBehaviour
         {
             DroneManager.Instance.ClaimDrone(droneData, (result) =>
             {
-                if (ShipTerminalController.Instance != null)
-                {
-                    string sectorName = droneData.targetData != null ? droneData.targetData.targetName : "Settore";
-                    ShipTerminalController.Instance.ShowLog($"SONDA RIENTRATA DA {sectorName.ToUpper()}.", LogCategory.Logistics, true);
-                }
-
                 RefreshDronesTab();
             });
         }

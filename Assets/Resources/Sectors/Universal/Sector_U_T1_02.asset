@@ -14,19 +14,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T1_02
   targetName: Anomalia Magnetica Beta
-  description: Vortice di correnti ioniche che deflette le comunicazioni radio. Nasconde un giacimento metallico ad alta purezza.
+  description: Vortice interstellare di correnti ioniche alla deriva nel vuoto esterno.
+    Nasconde un giacimento metallico ad alta purezza.
   icon: {fileID: 21300000, guid: 11bbb3666a613bd47a490bb65d60e7b2, type: 3}
+  detailPhoto: {fileID: 0}
+  mapVisualStyle: 3
+  model3DFallbackKind: 5
+  custom3DModelPrefab: {fileID: 100001, guid: 5e89a421bc03461790def51289ab40ff, type: 3}
+  model3DScale: 0.2
+  emissiveGlowIntensity: 1.6
   celestialType: 0
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 18
   associatedPlanetIndex: -1
   tierDistanceLevel: 1
-  distanceLightYears: 0.06
+  distanceLightYears: 0.75
+  mapDistanceMultiplier: 1
   orbitAngleDegrees: 165
-  hasEllipticalOrbit: 1
+  mapHeightOffset: 0
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
@@ -34,27 +43,33 @@ MonoBehaviour:
   fixedEnergyCost: 600
   durationSeconds: 40
   requiredScans: 2
-  minDataDrops: 1
-  maxDataDrops: 2
+  minDataDrops: 2
+  maxDataDrops: 3
   theoryPool:
   - theory: {fileID: 11400000, guid: 16d354fb1bd0ad24c90af780d44db2bb, type: 2}
-    dropWeight: 60
+    dropWeight: 25
   - theory: {fileID: 11400000, guid: 601d444c1b69d4740bddfc4df895e4f9, type: 2}
-    dropWeight: 40
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: b8ac1e70c18c26cc201f35329cf824d4, type: 2}
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: 5cc0d5481ffa8964ba0c531beb2738e5, type: 2}
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: dfd664dd6fe8c694b9fcd37bd27f36a8, type: 2}
+    dropWeight: 15
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 3
-  maxIridiumPerScan: 6
-  passiveIridiumPerHour: 9
+  minIridiumPerScan: 6
+  maxIridiumPerScan: 10
+  passiveIridiumPerHour: 48
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 0}
   requiredColonizationProbes: 2
   colonizationEnergyCost: 1600
-  colonizationIridiumCost: 6
+  colonizationIridiumCost: 8
   localEnergyPerSec: 8
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 4
+  colonyShipmentIridiumAmount: 8
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

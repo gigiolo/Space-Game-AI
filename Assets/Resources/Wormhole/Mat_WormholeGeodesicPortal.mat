@@ -38,12 +38,12 @@ Material:
     m_Ints: []
     m_Floats:
     - _CamLU: 0.25
-    - _ChromaticAberration: 0.015
+    - _ChromaticAberration: 0.009
     - _CritPsiNorm: 0.14
-    - _EdgePsiFactor: 1.09
+    - _EdgePsiFactor: 1
     - _Exposure: 1
-    - _PhotonRingGlow: 0.85
-    - _RimIntensity: 1.1
+    - _PhotonRingGlow: 0.22
+    - _RimIntensity: 0
     - _RimPower: 10
     m_Colors: []
   m_BuildTextureStacks: []

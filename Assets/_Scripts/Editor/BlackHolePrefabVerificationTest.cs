@@ -69,6 +69,12 @@ public static class BlackHolePrefabVerificationTest
         // 1.6 Coordinate UV continue nell'arco gravitazionale Lensed Halo
         if (Assert(haloShaderText.Contains("float uRad = saturate(input.uv.y);"), "Shader Lensed Halo: campionamento radiale basato su UV continue (nessuna deformazione ellittica su pos.xy)")) passed++; else failed++;
 
+        // 1.7 Supporto dischi estesi (>10) e bounding volume dinamico anti-clipping
+        if (Assert(rayShaderText.Contains("_VolumeScale") && rayShaderText.Contains("input.positionOS * volScale"), "Shader Raymarched supporta _VolumeScale per scalatura dinamica del bounding volume")) passed++; else failed++;
+        if (Assert(rayShaderText.Contains("Range(3.0, 25.0)"), "Shader Raymarched estende il raggio massimo del disco oltre il precedente limite di 10 (fino a 25)")) passed++; else failed++;
+        if (Assert(rayShaderText.Contains("max(_DiskOuterRadius + 2.5, _DiskOuterRadius * 1.25)"), "Shader Raymarched garantisce margine ampio tra disco e bordo sfera")) passed++; else failed++;
+        if (Assert(rayShaderText.Contains("(boundingRadius * 2.25) / max(16.0, _MaxRaySteps)"), "Shader Raymarched adatta il passo massimo al diametro del volume esteso")) passed++; else failed++;
+
         // --- SEZIONE 2: Validazione delle Mesh Serializzate .asset ---
         string boundAsset = File.ReadAllText(BOUNDING_SPHERE_PATH);
         string horizAsset = File.ReadAllText(HORIZON_SPHERE_PATH);
@@ -118,6 +124,13 @@ public static class BlackHolePrefabVerificationTest
 
             bool hasLowerHaloMesh = yaml.Contains($"m_Mesh: {{fileID: 4300000, guid: {GUID_LOWER_HALO}, type: 2}}");
             if (Assert(hasLowerHaloMesh, $"[{Path.GetFileName(path)}] AccretionDisk_LowerHalo referenzia BlackHole_LowerHalo.asset")) passed++; else failed++;
+
+            // Verifica dimensioni maggiori del disco e scala volume proporzionale
+            bool hasLargerDisk = yaml.Contains("diskOuterRadius: 12");
+            if (Assert(hasLargerDisk, $"[{Path.GetFileName(path)}] diskOuterRadius configurato a 12 (superiore al vecchio massimo di 10)")) passed++; else failed++;
+
+            bool hasScaledVolume = Regex.IsMatch(yaml, @"m_Name:\s*BlackHole_Raymarched_Volume[\s\S]*?m_LocalScale:\s*\{x:\s*2\.7,\s*y:\s*2\.7,\s*z:\s*2\.7\}");
+            if (Assert(hasScaledVolume, $"[{Path.GetFileName(path)}] BlackHole_Raymarched_Volume scalato a 2.7 (raggio effettivo 16.2 > boundingRadius 15.0, nessun taglio)")) passed++; else failed++;
         }
 
         // --- SEZIONE 4: Simulazione Fisica e Matematica dei Modelli ---

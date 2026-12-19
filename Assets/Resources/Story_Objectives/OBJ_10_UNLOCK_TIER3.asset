@@ -15,8 +15,8 @@ MonoBehaviour:
   objectiveId: OBJ_10_UNLOCK_TIER3
   orderIndex: 10
   storyPhase: 3
-  title: Sblocca il Tier 3 (Sistema Esterno)
-  description: Completa i settori del Tier 2 per accedere al Sistema Esterno.
+  title: Sblocca la Fascia 3 (Sistema Esterno)
+  description: Completa i settori della Fascia 2 per accedere al Sistema Esterno.
   objectiveType: 12
   targetIntValue: 3
   targetBigDoubleValue: 0

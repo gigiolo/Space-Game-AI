@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 38_res_t10_log
   title: Rete Logistica Divina
-  description: Moltiplica ESPONENZIALMENTE la logistica (x4 per livello).
+  description: Moltiplica ESPONENZIALMENTE la logistica (x1.60 per livello).
   icon: {fileID: 21300000, guid: 69345c2662708786a70589a8ebf40305, type: 3}
   costType: 0
   tier: 10
   type: 1
   target: 3
-  bonusValue: 4
+  bonusValue: 1.6
   isExponentialBonus: 1
   costCurve: 1
   baseCost:
     mantissa: 2.5
     exponent: 23
-  costFactor: 2.7
+  costFactor: 2.4
   maxLevel: 5
   manualCosts: []

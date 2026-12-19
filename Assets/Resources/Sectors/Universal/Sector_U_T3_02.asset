@@ -14,49 +14,49 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T3_02
   targetName: Fenditura Gravitazionale
-  description: 'Distorsione relativistica locale che comprime il tessuto spazio-temporale e libera immensi flussi di energia.'
+  description: 'Distorsione relativistica nello spazio aperto del Braccio Locale che comprime il tessuto spazio-temporale e libera immensi flussi di energia.'
   icon: {fileID: 21300000, guid: 5539ac42be341a6449d04fd2e146b37a, type: 3}
   celestialType: 0
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 21
   associatedPlanetIndex: -1
   tierDistanceLevel: 3
-  distanceLightYears: 1.25
+  distanceLightYears: 6.5
   orbitAngleDegrees: 195
-  hasEllipticalOrbit: 1
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
   customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
-  fixedEnergyCost: 500000000000
+  fixedEnergyCost: 5e11
   durationSeconds: 360
   requiredScans: 4
-  minDataDrops: 1
-  maxDataDrops: 3
+  minDataDrops: 3
+  maxDataDrops: 4
   theoryPool:
-  - theory: {fileID: 11400000, guid: fb082f1e65478b9479598b57adedaf99, type: 2}
-    dropWeight: 45
-  - theory: {fileID: 11400000, guid: abf123a7ff181e146b1db302ce0b1484, type: 2}
-    dropWeight: 35
   - theory: {fileID: 11400000, guid: fadb9916a57c377488b035ba94fb50cd, type: 2}
-    dropWeight: 20
+    dropWeight: 35
+  - theory: {fileID: 11400000, guid: 7ce07b31864b35a4b8cde59a70d26725, type: 2}
+    dropWeight: 35
+  - theory: {fileID: 11400000, guid: f0086ff61c1a043bcae3250338ce497c, type: 2}
+    dropWeight: 30
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 42
-  maxIridiumPerScan: 80
-  passiveIridiumPerHour: 65
+  minIridiumPerScan: 130
+  maxIridiumPerScan: 210
+  passiveIridiumPerHour: 720
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 0}
   requiredColonizationProbes: 3
-  colonizationEnergyCost: 1500000000000
-  colonizationIridiumCost: 25
-  localEnergyPerSec: 5000000000
+  colonizationEnergyCost: 1.5e12
+  colonizationIridiumCost: 60
+  localEnergyPerSec: 5e9
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 22
+  colonyShipmentIridiumAmount: 120
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

@@ -8,7 +8,7 @@ using UnityEngine;
 /// Garantisce:
 /// 1. Esecuzione sequenziale: se più colonie inviano l'iridio contemporaneamente, le navi cargo
 ///    vengono accodate e arrivano una dopo l'altra senza sovrapporsi sopra il deposito.
-/// 2. Integrazione con IridiumVaultController, IridiumShardPool e ShipTerminalController.
+/// 2. Integrazione con IridiumVaultController e IridiumShardPool.
 /// 3. API pubblica invocabile dal ciclo a tempo delle colonie in fase di implementazione parallela.
 /// </summary>
 public class CargoShipManager : MonoBehaviour
@@ -72,12 +72,85 @@ public class CargoShipManager : MonoBehaviour
     private readonly CargoShipFlight[] _dockSlots = new CargoShipFlight[3];
     private readonly List<CargoShipFlight> _departingShips = new List<CargoShipFlight>();
 
+    public struct ActiveOrQueuedConvoyInfo
+    {
+        public string colonyName;
+        public int iridiumAmount;
+        public float remainingSeconds;
+        public CargoShipFlight.CargoState state;
+        public bool isQueued;
+    }
+
     public bool IsDelivering => isDelivering;
     public int QueuedDeliveriesCount => _queue.Count;
     public int ActiveCargoCount => GetOccupiedSlotCount();
     public CargoShipFlight ActiveCargoShip => GetPrimaryActiveShip();
     public bool HasActiveCargo => ActiveCargoShip != null && ActiveCargoShip.CurrentState != CargoShipFlight.CargoState.Idle && ActiveCargoShip.CurrentState != CargoShipFlight.CargoState.Completed;
     public float ActiveCargoRemainingApproachTime => GetMinRemainingApproachTime();
+
+    /// <summary>
+    /// Popola la lista con i convogli attualmente in arrivo/scarico o in coda di attracco.
+    /// </summary>
+    public void GetActiveAndQueuedConvoys(List<ActiveOrQueuedConvoyInfo> results)
+    {
+        if (results == null) return;
+        results.Clear();
+
+        float defaultApproach = 25f;
+        float soonestSlotFreeTime = 0f;
+        bool hasOccupiedSlot = false;
+
+        for (int i = 0; i < _dockSlots.Length; i++)
+        {
+            CargoShipFlight ship = _dockSlots[i];
+            if (ship == null) continue;
+
+            CargoShipFlight.CargoState st = ship.CurrentState;
+            if (st == CargoShipFlight.CargoState.Approaching ||
+                st == CargoShipFlight.CargoState.Hovering ||
+                st == CargoShipFlight.CargoState.Discharging)
+            {
+                float rem = st == CargoShipFlight.CargoState.Approaching ? ship.RemainingApproachTime : 0f;
+                defaultApproach = ship.ApproachDuration;
+                results.Add(new ActiveOrQueuedConvoyInfo
+                {
+                    colonyName = string.IsNullOrEmpty(ship.ColonyName) ? "Colonia" : ship.ColonyName,
+                    iridiumAmount = ship.IridiumAmount,
+                    remainingSeconds = rem,
+                    state = st,
+                    isQueued = false
+                });
+
+                float estFree = rem + ship.preDischargeDelay + ship.postDischargeDelay + 2.5f;
+                if (!hasOccupiedSlot || estFree < soonestSlotFreeTime)
+                {
+                    soonestSlotFreeTime = estFree;
+                    hasOccupiedSlot = true;
+                }
+            }
+        }
+
+        if (_queue.Count > 0)
+        {
+            int queueIdx = 0;
+            foreach (var req in _queue)
+            {
+                if (req == null) continue;
+                float estWait = (hasOccupiedSlot ? soonestSlotFreeTime : 0f)
+                              + delayBetweenDeliveries * (queueIdx + 1)
+                              + defaultApproach;
+                results.Add(new ActiveOrQueuedConvoyInfo
+                {
+                    colonyName = string.IsNullOrEmpty(req.colonyName) ? "Colonia" : req.colonyName,
+                    iridiumAmount = req.iridiumAmount,
+                    remainingSeconds = estWait,
+                    state = CargoShipFlight.CargoState.Idle,
+                    isQueued = true
+                });
+                queueIdx++;
+            }
+        }
+    }
 
     private void Awake()
     {
@@ -91,7 +164,7 @@ public class CargoShipManager : MonoBehaviour
 
     private void Start()
     {
-        IridiumCargoHUDManager.EnsureInstance();
+        // L'indicatore continuo del countdown in HUD è stato sostituito da IridiumStatePanelUI.
     }
 
     private void OnDestroy()

@@ -74,7 +74,7 @@ public class PlanetProgressRing : MonoBehaviour
             }
 
             _targetFill = targetFill;
-            _isReady = targetFill >= 1.0f;
+            _isReady = PlanetManager.Instance.IsPreparationComplete();
 
             Color targetColor = _isReady ? readyColor : progressColor;
             if (_ringImage.color != targetColor)

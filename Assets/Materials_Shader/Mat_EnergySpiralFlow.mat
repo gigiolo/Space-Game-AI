@@ -25,14 +25,22 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _CoreIntensity: 2.4
-    - _CoreSize: 0.3
+    - _BottleneckRejectRatio: 0
+    - _CoreIntensity: 1.8
+    - _CoreSize: 0.2
     - _EdgeSoftness: 0.28
-    - _HaloFalloff: 1.9
-    - _MasterBrightness: 1.6
+    - _EfficiencyFactor: 1
+    - _HaloFalloff: 2.2
+    - _MasterBrightness: 1.25
     - _NoBloomBoost: 0.65
     - _OrbitLift: 0.25
     - _PlanetSafeRadius: 1.68
+    - _RejectDriftDrag: 2.4
+    - _RejectFadeSpeed: 1.35
+    - _RejectOutwardSpeed: 0.55
+    - _RejectSplitMax: 0.7
+    - _RejectSplitMin: 0.35
+    - _RejectTangentSpeed: 1.45
     - _SuctionExponent: 1.25
     - _SwirlTurns: 0.425
     m_Colors:

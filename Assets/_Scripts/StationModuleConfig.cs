@@ -10,6 +10,7 @@ public enum StationModuleType
     IridiumVault,         // id: "mod_vault"
     ThermalRadiators,     // id: "mod_solar"
     SuperCondenser,       // id: "mod_condenser"
+    TheoryAstrolabe,      // id: "mod_astrolabe"
     Custom                // id personalizzato
 }
 
@@ -75,6 +76,7 @@ public class StationModuleConfig : MonoBehaviour
             case StationModuleType.IridiumVault: return "mod_vault";
             case StationModuleType.ThermalRadiators: return "mod_solar";
             case StationModuleType.SuperCondenser: return "mod_condenser";
+            case StationModuleType.TheoryAstrolabe: return "mod_astrolabe";
             default: return !string.IsNullOrEmpty(customId) ? customId : "mod_custom";
         }
     }
@@ -182,7 +184,7 @@ public class StationModuleConfig : MonoBehaviour
                 break;
             case StationModuleType.SuperCondenser:
                 moduleTitle = "Super Condensatore Orbitante";
-                description = "Collettore energetico orbitale che convoglia il flusso degli emitter aumentando la capacità di accumulo offline (+20% per livello).";
+                description = "Collettore energetico orbitale che convoglia il flusso degli emettitori aumentando la capacità di accumulo offline (+20% per livello).";
                 currency = StationPieceCurrency.Energy;
                 baseCost = "0.10";
                 costMultiplier = 100.0f;

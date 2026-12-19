@@ -34,27 +34,29 @@ MonoBehaviour:
   fixedEnergyCost: 5e29
   durationSeconds: 1500
   requiredScans: 4
-  minDataDrops: 2
-  maxDataDrops: 4
+  minDataDrops: 4
+  maxDataDrops: 6
   theoryPool:
   - theory: {fileID: 11400000, guid: b6a13dc34097a284c86df94eb8e46fb2, type: 2}
-    dropWeight: 50
+    dropWeight: 35
   - theory: {fileID: 11400000, guid: 872337693b1f32941af58a9f78df5323, type: 2}
-    dropWeight: 50
+    dropWeight: 35
+  - theory: {fileID: 11400000, guid: c0a2ecc9dcc50eace7c4d23589b83f3e, type: 2}
+    dropWeight: 30
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 650
-  maxIridiumPerScan: 1200
-  passiveIridiumPerHour: 600
+  minIridiumPerScan: 3200
+  maxIridiumPerScan: 4800
+  passiveIridiumPerHour: 19200
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 0}
   requiredColonizationProbes: 5
   colonizationEnergyCost: 1.5e30
-  colonizationIridiumCost: 140
+  colonizationIridiumCost: 650
   localEnergyPerSec: 5e27
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 140
+  colonyShipmentIridiumAmount: 3200
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

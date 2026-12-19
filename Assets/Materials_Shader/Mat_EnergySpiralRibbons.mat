@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_EnergySpiralRibbons
+  m_Shader: {fileID: 4800000, guid: 604437a1e74ed484fae6ba3d9a0c7f19, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _ActiveArms: 4
+    - _CoreWidth: 0.24
+    - _EfficiencyFactor: 1
+    - _FlowPhase: 0
+    - _HaloFalloff: 1.6
+    - _Intensity: 1.6
+    - _Opacity: 0
+    - _OrbitLift: 0.26
+    - _PlanetSafeRadius: 1.68
+    - _PulseFrequency: 12
+    - _PulseIntensity: 1.15
+    - _RibbonWidth: 0.042
+    - _SpinPhase: 0
+    - _StartTheta: 1.25
+    - _SuctionExponent: 1.25
+    - _SwirlTurns: 0.55
+    m_Colors:
+    - _CoreColor: {r: 2.2, g: 2.4, b: 2.8, a: 1}
+    - _FlowColor: {r: 0.25, g: 0.85, b: 1, a: 1}
+    - _PlanetCenter: {r: 0, g: 0, b: 0, a: 0}
+    - _TargetPos: {r: 0, g: 2.4, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

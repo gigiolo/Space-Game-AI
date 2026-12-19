@@ -1,0 +1,103 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_OpticalGlowRing
+  m_Shader: {fileID: 4800000, guid: 40b6054f5c694c9bb0bd163ead7f558f, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3020
+  stringTagMap:
+    RenderType: Transparent
+  disabledShaderPasses:
+  - MOTIONVECTORS
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _AngleOffset: 0
+    - _ApertureClipStrength: 0.5
+    - _ApertureFeather: 0.12
+    - _ApertureRadius: 0.42
+    - _ApronStrength: 0.18
+    - _ArcEndDist: 0.35
+    - _ArcFeather: 0.2
+    - _ArcMaxCutoff: 0.25
+    - _ArcSign: 1
+    - _ArcStartDist: 0.04
+    - _AspectRatio: 1
+    - _BillboardMode: 2
+    - _ChromaticShift: 0.16
+    - _DirectionalAngle: 0
+    - _DirectionalBias: 0.15
+    - _DistanceFadeEnabled: 0
+    - _EdgeFadeEnd: 1.25
+    - _EdgeFadeStart: 0.85
+    - _EdgeSharpness: 2.45
+    - _EllipseDeformStrength: 0.34
+    - _FarFadeEnd: 400
+    - _FarFadeStart: 150
+    - _FramingDamping: 0.18
+    - _GhostIntensity: 0.22
+    - _GhostScale: 1
+    - _InnerAmbientGlow: 0
+    - _MaintainAngularSize: 0
+    - _MaxOutputLuma: 8
+    - _MicroRingStrength: 0
+    - _NearFadeEnd: 1.5
+    - _NearFadeStart: 6
+    - _OccluderEnabled: 0
+    - _OccluderRadius: 1
+    - _OffAxisParallax: 0.24
+    - _OffAxisRadiusVar: 0.08
+    - _OffAxisRampEnd: 0.72
+    - _OffAxisSoftnessVar: 0.3
+    - _OverallIntensity: 1.05
+    - _ProximityScaleMin: 0.25
+    - _PulseSpeed: 0.6
+    - _PulseStrength: 0.04
+    - _RadialChromaticAberration: 0.35
+    - _ReferenceDistance: 20
+    - _RingRadius: 0.76
+    - _RingThickness: 0.056
+    - _RotationSpeed: 0.02
+    - _ScreenHaloScale: 0.42
+    - _ShimmerSpeed: 0.35
+    - _StriationDensity: 300
+    - _StriationLengthVar: 0.25
+    - _StriationStrength: 0.52
+    - _Visibility: 1
+    - _ZTest: 8
+    m_Colors:
+    - _CoreColor: {r: 0.2, g: 0.4, b: 1.4, a: 1}
+    - _GhostFactors: {r: 0.35, g: 0.72, b: 1.18, a: 1.65}
+    - _InnerColor: {r: 0.14, g: 0.32, b: 1.25, a: 1}
+    - _OccluderCenterWS: {r: 0, g: 0, b: 0, a: 0}
+    - _OuterColor: {r: 0.06, g: 0.14, b: 0.9, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
+--- !u!114 &8759911958847285029
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
+  version: 10

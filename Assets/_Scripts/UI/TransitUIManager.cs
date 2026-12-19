@@ -473,7 +473,7 @@ public class TransitUIManager : MonoBehaviour
             textDestination.fontStyle = FontStyles.Bold;
             textDestination.alignment = TextAlignmentOptions.Center;
             textDestination.color = Color.white;
-            textDestination.text = "ROTTA VERSO MARTE";
+            textDestination.text = "ROTTA VERSO PYROS-K4";
 
             // Countdown T- HH:MM:SS
             GameObject countObj = new GameObject("TextTransitCountdown", typeof(RectTransform), typeof(TextMeshProUGUI));

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23c696683cacd1a479bb2c1bdb790287, type: 3}
+  m_Name: Theory_Tap_Efficiency_01
+  m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
+  id: Theory_Tap_Efficiency_01
+  theoryName: Risonanza Manuale di Base
+  discoveryLog: Sincronizza il condensatore del pulsante energia riducendo la dispersione termica.
+  icon: {fileID: 21300000, guid: 62e9c11c1714a8148bda5b9fb8fc1833, type: 3}
+  rarity: 0
+  dropWeight: 100
+  baseDataRequired: 3
+  baseIridiumCost: 5
+  bonusType: 14
+  baseBonusValue: 0.5
+  bonusPerLevel: 0.5

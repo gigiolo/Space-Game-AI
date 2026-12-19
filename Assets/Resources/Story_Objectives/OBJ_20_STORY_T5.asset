@@ -16,7 +16,7 @@ MonoBehaviour:
   orderIndex: 20
   storyPhase: 5
   title: Esplora Il Cuore di Aetheris
-  description: Completa la scansione finale nel Tier 5 per sbloccare il Capitolo
+  description: Completa la scansione finale nella Fascia 5 per sbloccare il Capitolo
     6.
   objectiveType: 8
   targetIntValue: 7

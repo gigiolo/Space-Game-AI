@@ -1,0 +1,266 @@
+================================================================================
+--> [NeutronStarVerification] AVVIO SUITE DI TEST: STELLA DI NEUTRONI (PULSAR)
+================================================================================
+  [PASS] Shader file esiste: Assets/Materials_Shader/Shader_NeutronStar_Surface.shader
+  [PASS] Shader dichiara nome esatto 'SpaceGame/NeutronStar/Surface'
+  [PASS] [SpaceGame/NeutronStar/Surface] CBUFFER UnityPerMaterial presente (SRP Batcher)
+  [PASS] [SpaceGame/NeutronStar/Surface] Protezione anti-NaN / anti-Inf intervallare per singolo canale presente
+  [PASS] [SpaceGame/NeutronStar/Surface] Default _MagneticAxisOS allineato a Quaternion.Euler(0,0,28)*up
+  [PASS] [SpaceGame/NeutronStar/Surface] Nessun pow(negativo, 2.0) nell'anello aurorale
+  [PASS] [SpaceGame/NeutronStar/Surface] Asset Shader caricato correttamente
+  [PASS] [SpaceGame/NeutronStar/Surface] Compilazione HLSL senza errori (ShaderHasError == false)
+  [PASS] [SpaceGame/NeutronStar/Surface] ShaderUtil.GetShaderMessages: 0 errori, 0 warning
+  [PASS] Shader file esiste: Assets/Materials_Shader/Shader_NeutronStar_Atmosphere.shader
+  [PASS] Shader dichiara nome esatto 'SpaceGame/NeutronStar/Atmosphere'
+  [PASS] [SpaceGame/NeutronStar/Atmosphere] CBUFFER UnityPerMaterial presente (SRP Batcher)
+  [PASS] [SpaceGame/NeutronStar/Atmosphere] Protezione anti-NaN / anti-Inf intervallare per singolo canale presente
+  [PASS] [SpaceGame/NeutronStar/Atmosphere] Default _MagneticAxisOS allineato a Quaternion.Euler(0,0,28)*up
+  [PASS] [SpaceGame/NeutronStar/Atmosphere] Asset Shader caricato correttamente
+  [PASS] [SpaceGame/NeutronStar/Atmosphere] Compilazione HLSL senza errori (ShaderHasError == false)
+  [PASS] [SpaceGame/NeutronStar/Atmosphere] ShaderUtil.GetShaderMessages: 0 errori, 0 warning
+  [PASS] Shader file esiste: Assets/Materials_Shader/Shader_NeutronStar_PulsarJet.shader
+  [PASS] Shader dichiara nome esatto 'SpaceGame/NeutronStar/PulsarJet'
+  [PASS] [SpaceGame/NeutronStar/PulsarJet] CBUFFER UnityPerMaterial presente (SRP Batcher)
+  [PASS] [SpaceGame/NeutronStar/PulsarJet] Protezione anti-NaN / anti-Inf intervallare per singolo canale presente
+  [PASS] [SpaceGame/NeutronStar/PulsarJet] Asset Shader caricato correttamente
+  [PASS] [SpaceGame/NeutronStar/PulsarJet] Compilazione HLSL senza errori (ShaderHasError == false)
+  [PASS] [SpaceGame/NeutronStar/PulsarJet] ShaderUtil.GetShaderMessages: 0 errori, 0 warning
+  [PASS] Shader file esiste: Assets/Materials_Shader/Shader_NeutronStar_MagneticField.shader
+  [PASS] Shader dichiara nome esatto 'SpaceGame/NeutronStar/MagneticField'
+  [PASS] [SpaceGame/NeutronStar/MagneticField] CBUFFER UnityPerMaterial presente (SRP Batcher)
+  [PASS] [SpaceGame/NeutronStar/MagneticField] Protezione anti-NaN / anti-Inf intervallare per singolo canale presente
+  [PASS] [SpaceGame/NeutronStar/MagneticField] Asset Shader caricato correttamente
+  [PASS] [SpaceGame/NeutronStar/MagneticField] Compilazione HLSL senza errori (ShaderHasError == false)
+  [PASS] [SpaceGame/NeutronStar/MagneticField] ShaderUtil.GetShaderMessages: 0 errori, 0 warning
+  [PASS] Shader file esiste: Assets/Materials_Shader/Shader_NeutronStar_AccretionDisk.shader
+  [PASS] Shader dichiara nome esatto 'SpaceGame/NeutronStar/AccretionDisk'
+  [PASS] [SpaceGame/NeutronStar/AccretionDisk] CBUFFER UnityPerMaterial presente (SRP Batcher)
+  [PASS] [SpaceGame/NeutronStar/AccretionDisk] Protezione anti-NaN / anti-Inf intervallare per singolo canale presente
+  [PASS] [SpaceGame/NeutronStar/AccretionDisk] Asset Shader caricato correttamente
+  [PASS] [SpaceGame/NeutronStar/AccretionDisk] Compilazione HLSL senza errori (ShaderHasError == false)
+  [PASS] [SpaceGame/NeutronStar/AccretionDisk] ShaderUtil.GetShaderMessages: 0 errori, 0 warning
+  [PASS] Shader file esiste: Assets/Materials_Shader/Shader_NeutronStar_LensedHalo.shader
+  [PASS] Shader dichiara nome esatto 'SpaceGame/NeutronStar/LensedHalo'
+  [PASS] [SpaceGame/NeutronStar/LensedHalo] CBUFFER UnityPerMaterial presente (SRP Batcher)
+  [PASS] [SpaceGame/NeutronStar/LensedHalo] Protezione anti-NaN / anti-Inf intervallare per singolo canale presente
+  [PASS] [SpaceGame/NeutronStar/LensedHalo] Asset Shader caricato correttamente
+  [PASS] [SpaceGame/NeutronStar/LensedHalo] Compilazione HLSL senza errori (ShaderHasError == false)
+  [PASS] [SpaceGame/NeutronStar/LensedHalo] ShaderUtil.GetShaderMessages: 0 errori, 0 warning
+  [PASS] Shader file esiste: Assets/Materials_Shader/Shader_GravitationalLensInward.shader
+  [PASS] Shader dichiara nome esatto 'SpaceGame/GravitationalLensInward'
+  [PASS] [SpaceGame/GravitationalLensInward] CBUFFER UnityPerMaterial presente (SRP Batcher)
+  [PASS] [SpaceGame/GravitationalLensInward] Asset Shader caricato correttamente
+  [PASS] [SpaceGame/GravitationalLensInward] Compilazione HLSL senza errori (ShaderHasError == false)
+  [PASS] [SpaceGame/GravitationalLensInward] ShaderUtil.GetShaderMessages: 0 errori, 0 warning
+  [PASS] Shader file esiste: Assets/Materials_Shader/Shader_SunCorona.shader
+  [PASS] Shader dichiara nome esatto 'SpaceGame/SunCorona'
+  [PASS] [SpaceGame/SunCorona] CBUFFER UnityPerMaterial presente (SRP Batcher)
+  [PASS] [SpaceGame/SunCorona] Asset Shader caricato correttamente
+  [PASS] [SpaceGame/SunCorona] Compilazione HLSL senza errori (ShaderHasError == false)
+  [PASS] [SpaceGame/SunCorona] ShaderUtil.GetShaderMessages: 0 errori, 0 warning
+  [PASS] Mesh caricata: NeutronStar_Core_LOD0.asset
+  [PASS] [NeutronStar_Core_LOD0] Nome asset mesh normalizzato = 'NeutronStar_Core_LOD0' (atteso 'NeutronStar_Core_LOD0')
+  [PASS] [NeutronStar_Core_LOD0] vertexCount=2618 >= 2000
+  [PASS] [NeutronStar_Core_LOD0] triangles=5120 >= 4000
+  [PASS] [NeutronStar_Core_LOD0] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_Core_LOD0] Normali presenti per ogni vertice (2618)
+  [PASS] [NeutronStar_Core_LOD0] Coordinate UV presenti per ogni vertice (2618)
+  [PASS] Mesh caricata: NeutronStar_Core_LOD1.asset
+  [PASS] [NeutronStar_Core_LOD1] Nome asset mesh normalizzato = 'NeutronStar_Core_LOD1' (atteso 'NeutronStar_Core_LOD1')
+  [PASS] [NeutronStar_Core_LOD1] vertexCount=674 >= 500
+  [PASS] [NeutronStar_Core_LOD1] triangles=1280 >= 1000
+  [PASS] [NeutronStar_Core_LOD1] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_Core_LOD1] Normali presenti per ogni vertice (674)
+  [PASS] [NeutronStar_Core_LOD1] Coordinate UV presenti per ogni vertice (674)
+  [PASS] Mesh caricata: NeutronStar_Core_LOD2.asset
+  [PASS] [NeutronStar_Core_LOD2] Nome asset mesh normalizzato = 'NeutronStar_Core_LOD2' (atteso 'NeutronStar_Core_LOD2')
+  [PASS] [NeutronStar_Core_LOD2] vertexCount=182 >= 150
+  [PASS] [NeutronStar_Core_LOD2] triangles=320 >= 300
+  [PASS] [NeutronStar_Core_LOD2] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_Core_LOD2] Normali presenti per ogni vertice (182)
+  [PASS] [NeutronStar_Core_LOD2] Coordinate UV presenti per ogni vertice (182)
+  [PASS] Mesh caricata: NeutronStar_Atmosphere.asset
+  [PASS] [NeutronStar_Atmosphere] Nome asset mesh normalizzato = 'NeutronStar_Atmosphere' (atteso 'NeutronStar_Atmosphere')
+  [PASS] [NeutronStar_Atmosphere] vertexCount=674 >= 500
+  [PASS] [NeutronStar_Atmosphere] triangles=1280 >= 1000
+  [PASS] [NeutronStar_Atmosphere] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_Atmosphere] Normali presenti per ogni vertice (674)
+  [PASS] [NeutronStar_Atmosphere] Coordinate UV presenti per ogni vertice (674)
+  [PASS] Mesh caricata: NeutronStar_JetCore.asset
+  [PASS] [NeutronStar_JetCore] Nome asset mesh normalizzato = 'NeutronStar_JetCore' (atteso 'NeutronStar_JetCore')
+  [PASS] [NeutronStar_JetCore] vertexCount=1125 >= 300
+  [PASS] [NeutronStar_JetCore] triangles=2112 >= 500
+  [PASS] [NeutronStar_JetCore] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_JetCore] Normali presenti per ogni vertice (1125)
+  [PASS] [NeutronStar_JetCore] Coordinate UV presenti per ogni vertice (1125)
+  [PASS] [NeutronStar_JetCore] Svasatura getto valida (baseR=0,055, tipR=0,620)
+  [PASS] Mesh caricata: NeutronStar_JetSheath.asset
+  [PASS] [NeutronStar_JetSheath] Nome asset mesh normalizzato = 'NeutronStar_JetSheath' (atteso 'NeutronStar_JetSheath')
+  [PASS] [NeutronStar_JetSheath] vertexCount=1421 >= 300
+  [PASS] [NeutronStar_JetSheath] triangles=2688 >= 500
+  [PASS] [NeutronStar_JetSheath] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_JetSheath] Normali presenti per ogni vertice (1421)
+  [PASS] [NeutronStar_JetSheath] Coordinate UV presenti per ogni vertice (1421)
+  [PASS] [NeutronStar_JetSheath] Svasatura getto valida (baseR=0,110, tipR=2,350)
+  [PASS] Mesh caricata: NeutronStar_FieldLines_Inner.asset
+  [PASS] [NeutronStar_FieldLines_Inner] Nome asset mesh normalizzato = 'NeutronStar_FieldLines_Inner' (atteso 'NeutronStar_FieldLines_Inner')
+  [PASS] [NeutronStar_FieldLines_Inner] vertexCount=3150 >= 1500
+  [PASS] [NeutronStar_FieldLines_Inner] triangles=5280 >= 2500
+  [PASS] [NeutronStar_FieldLines_Inner] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_FieldLines_Inner] Normali presenti per ogni vertice (3150)
+  [PASS] [NeutronStar_FieldLines_Inner] Coordinate UV presenti per ogni vertice (3150)
+  [PASS] [NeutronStar_FieldLines_Inner] Raggio archi dipolari coerente (minR=0,47, maxR=1,92)
+  [PASS] [NeutronStar_FieldLines_Inner] Vertex colors presenti per fasi impulsi (3150)
+  [PASS] [NeutronStar_FieldLines_Inner] Winding tubi dipolari outward-facing (5280/5280)
+  [PASS] [NeutronStar_FieldLines_Inner] Continuità frame tubi dipolari (maxTwist=8,3°, salti>35°=0)
+  [PASS] Mesh caricata: NeutronStar_FieldLines_Outer.asset
+  [PASS] [NeutronStar_FieldLines_Outer] Nome asset mesh normalizzato = 'NeutronStar_FieldLines_Outer' (atteso 'NeutronStar_FieldLines_Outer')
+  [PASS] [NeutronStar_FieldLines_Outer] vertexCount=5194 >= 1500
+  [PASS] [NeutronStar_FieldLines_Outer] triangles=8736 >= 2500
+  [PASS] [NeutronStar_FieldLines_Outer] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_FieldLines_Outer] Normali presenti per ogni vertice (5194)
+  [PASS] [NeutronStar_FieldLines_Outer] Coordinate UV presenti per ogni vertice (5194)
+  [PASS] [NeutronStar_FieldLines_Outer] Raggio archi dipolari coerente (minR=0,47, maxR=3,64)
+  [PASS] [NeutronStar_FieldLines_Outer] Vertex colors presenti per fasi impulsi (5194)
+  [PASS] [NeutronStar_FieldLines_Outer] Winding tubi dipolari outward-facing (8736/8736)
+  [PASS] [NeutronStar_FieldLines_Outer] Continuità frame tubi dipolari (maxTwist=8,4°, salti>35°=0)
+  [PASS] Mesh caricata: NeutronStar_AccretionDisk.asset
+  [PASS] [NeutronStar_AccretionDisk] Nome asset mesh normalizzato = 'NeutronStar_AccretionDisk' (atteso 'NeutronStar_AccretionDisk')
+  [PASS] [NeutronStar_AccretionDisk] vertexCount=2451 >= 1500
+  [PASS] [NeutronStar_AccretionDisk] triangles=4608 >= 3500
+  [PASS] [NeutronStar_AccretionDisk] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_AccretionDisk] Normali presenti per ogni vertice (2451)
+  [PASS] [NeutronStar_AccretionDisk] Coordinate UV presenti per ogni vertice (2451)
+  [PASS] Mesh caricata: NeutronStar_LensedArch_Upper.asset
+  [PASS] [NeutronStar_LensedArch_Upper] Nome asset mesh normalizzato = 'NeutronStar_LensedArch_Upper' (atteso 'NeutronStar_LensedArch_Upper')
+  [PASS] [NeutronStar_LensedArch_Upper] vertexCount=1215 >= 1000
+  [PASS] [NeutronStar_LensedArch_Upper] triangles=2240 >= 1800
+  [PASS] [NeutronStar_LensedArch_Upper] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_LensedArch_Upper] Normali presenti per ogni vertice (1215)
+  [PASS] [NeutronStar_LensedArch_Upper] Coordinate UV presenti per ogni vertice (1215)
+  [PASS] Mesh caricata: NeutronStar_LensedArch_Lower.asset
+  [PASS] [NeutronStar_LensedArch_Lower] Nome asset mesh normalizzato = 'NeutronStar_LensedArch_Lower' (atteso 'NeutronStar_LensedArch_Lower')
+  [PASS] [NeutronStar_LensedArch_Lower] vertexCount=1215 >= 1000
+  [PASS] [NeutronStar_LensedArch_Lower] triangles=2240 >= 1800
+  [PASS] [NeutronStar_LensedArch_Lower] Tutti i vertici sono finiti (nessun NaN/Inf)
+  [PASS] [NeutronStar_LensedArch_Lower] Normali presenti per ogni vertice (1215)
+  [PASS] [NeutronStar_LensedArch_Lower] Coordinate UV presenti per ogni vertice (1215)
+  [PASS] Materiale caricato: Mat_NeutronStar_Surface.mat
+  [PASS] [Mat_NeutronStar_Surface] Shader assegnato = 'SpaceGame/NeutronStar/Surface' (atteso 'SpaceGame/NeutronStar/Surface')
+  [PASS] [Mat_NeutronStar_Surface] Materiale non è vuoto né error shader
+  [PASS] [Mat_NeutronStar_Surface] renderQueue esatto = 2000 (atteso 2000)
+  [PASS] Materiale caricato: Mat_NeutronStar_Atmosphere.mat
+  [PASS] [Mat_NeutronStar_Atmosphere] Shader assegnato = 'SpaceGame/NeutronStar/Atmosphere' (atteso 'SpaceGame/NeutronStar/Atmosphere')
+  [PASS] [Mat_NeutronStar_Atmosphere] Materiale non è vuoto né error shader
+  [PASS] [Mat_NeutronStar_Atmosphere] renderQueue esatto = 3005 (atteso 3005)
+  [PASS] Materiale caricato: Mat_NeutronStar_JetCore.mat
+  [PASS] [Mat_NeutronStar_JetCore] Shader assegnato = 'SpaceGame/NeutronStar/PulsarJet' (atteso 'SpaceGame/NeutronStar/PulsarJet')
+  [PASS] [Mat_NeutronStar_JetCore] Materiale non è vuoto né error shader
+  [PASS] [Mat_NeutronStar_JetCore] renderQueue esatto = 3020 (atteso 3020)
+  [PASS] Materiale caricato: Mat_NeutronStar_JetSheath.mat
+  [PASS] [Mat_NeutronStar_JetSheath] Shader assegnato = 'SpaceGame/NeutronStar/PulsarJet' (atteso 'SpaceGame/NeutronStar/PulsarJet')
+  [PASS] [Mat_NeutronStar_JetSheath] Materiale non è vuoto né error shader
+  [PASS] [Mat_NeutronStar_JetSheath] renderQueue esatto = 3020 (atteso 3020)
+  [PASS] Materiale caricato: Mat_NeutronStar_MagneticField_Inner.mat
+  [PASS] [Mat_NeutronStar_MagneticField_Inner] Shader assegnato = 'SpaceGame/NeutronStar/MagneticField' (atteso 'SpaceGame/NeutronStar/MagneticField')
+  [PASS] [Mat_NeutronStar_MagneticField_Inner] Materiale non è vuoto né error shader
+  [PASS] [Mat_NeutronStar_MagneticField_Inner] renderQueue esatto = 3012 (atteso 3012)
+  [PASS] Materiale caricato: Mat_NeutronStar_MagneticField_Outer.mat
+  [PASS] [Mat_NeutronStar_MagneticField_Outer] Shader assegnato = 'SpaceGame/NeutronStar/MagneticField' (atteso 'SpaceGame/NeutronStar/MagneticField')
+  [PASS] [Mat_NeutronStar_MagneticField_Outer] Materiale non è vuoto né error shader
+  [PASS] [Mat_NeutronStar_MagneticField_Outer] renderQueue esatto = 3012 (atteso 3012)
+  [PASS] Materiale caricato: Mat_NeutronStar_AccretionDisk.mat
+  [PASS] [Mat_NeutronStar_AccretionDisk] Shader assegnato = 'SpaceGame/NeutronStar/AccretionDisk' (atteso 'SpaceGame/NeutronStar/AccretionDisk')
+  [PASS] [Mat_NeutronStar_AccretionDisk] Materiale non è vuoto né error shader
+  [PASS] [Mat_NeutronStar_AccretionDisk] Proprietà serializzate valide (_InnerRadius/_OuterRadius/_CoreColor/_EmissionBoost)
+  [PASS] [Mat_NeutronStar_AccretionDisk] renderQueue esatto = 3010 (atteso 3010)
+  [PASS] Materiale caricato: Mat_NeutronStar_LensedHalo.mat
+  [PASS] [Mat_NeutronStar_LensedHalo] Shader assegnato = 'SpaceGame/NeutronStar/LensedHalo' (atteso 'SpaceGame/NeutronStar/LensedHalo')
+  [PASS] [Mat_NeutronStar_LensedHalo] Materiale non è vuoto né error shader
+  [PASS] [Mat_NeutronStar_LensedHalo] Proprietà serializzate valide (_InnerRadius/_OuterRadius/_CoreColor/_EmissionBoost)
+  [PASS] [Mat_NeutronStar_LensedHalo] renderQueue esatto = 3014 (atteso 3014)
+  [PASS] Materiale caricato: Mat_NeutronStar_GravitationalLens.mat
+  [PASS] [Mat_NeutronStar_GravitationalLens] Shader assegnato = 'SpaceGame/GravitationalLensInward' (atteso 'SpaceGame/GravitationalLensInward')
+  [PASS] [Mat_NeutronStar_GravitationalLens] Materiale non è vuoto né error shader
+  [PASS] [Mat_NeutronStar_GravitationalLens] _InnerRadius=0,115 protegge il nucleo stellare da sfocatura OpaqueTexture
+  [PASS] [Mat_NeutronStar_GravitationalLens] renderQueue esatto = 3000 (atteso 3000)
+  [PASS] Materiale caricato: Mat_NeutronStar_Corona.mat
+  [PASS] [Mat_NeutronStar_Corona] Shader assegnato = 'SpaceGame/SunCorona' (atteso 'SpaceGame/SunCorona')
+  [PASS] [Mat_NeutronStar_Corona] Materiale non è vuoto né error shader
+  [PASS] [Mat_NeutronStar_Corona] renderQueue esatto = 3025 e ordine trasparenti stretto (Lens 3000 < Atmos 3005 < Disk 3010 < Field 3012 < Halo 3014 < Jet 3020 < Corona 3025)
+  [PASS] Prefab caricato: Assets/Prefabs_UI/Space_Structures_Prefabs/NeutronStar_Pulsar.prefab
+  [PASS] [NeutronStar_Pulsar.prefab] Controller NeutronStarVisualController presente
+  [PASS] [NeutronStar_Pulsar.prefab] LODGroup 3 livelli con CrossFade
+  [PASS] [NeutronStar_Pulsar.prefab] SphereCollider trigger presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/NeutronStar_Core_LOD0' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/NeutronStar_Core_LOD1' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/NeutronStar_Core_LOD2' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/NeutronStar_Atmosphere' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/PulsarJet_North_Core' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/PulsarJet_North_Sheath' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/PulsarJet_South_Core' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/PulsarJet_South_Sheath' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/MagneticField_Inner' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/MagneticField_Outer' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_AccretionDisk' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_LensedHalo_Upper' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_LensedHalo_Lower' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_GravitationalLens' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_Corona' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_Light' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Tutti i 15 MeshFilter hanno mesh valida
+  [PASS] [NeutronStar_Pulsar.prefab] Tutti i 15 Renderer hanno materiale/shader valido
+  [PASS] [NeutronStar_Pulsar.prefab] Un solo collider (trigger sulla radice), nessun collider residuo sui figli
+  [PASS] Prefab caricato: Assets/Resources/NeutronStar_Pulsar.prefab
+  [PASS] [NeutronStar_Pulsar.prefab] Controller NeutronStarVisualController presente
+  [PASS] [NeutronStar_Pulsar.prefab] LODGroup 3 livelli con CrossFade
+  [PASS] [NeutronStar_Pulsar.prefab] SphereCollider trigger presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/NeutronStar_Core_LOD0' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/NeutronStar_Core_LOD1' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/NeutronStar_Core_LOD2' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/NeutronStar_Atmosphere' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/PulsarJet_North_Core' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/PulsarJet_North_Sheath' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/PulsarJet_South_Core' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/PulsarJet_South_Sheath' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/MagneticField_Inner' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'Spin_Pivot/Magnetic_Axis_Pivot/MagneticField_Outer' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_AccretionDisk' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_LensedHalo_Upper' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_LensedHalo_Lower' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_GravitationalLens' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_Corona' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Child 'NeutronStar_Light' presente
+  [PASS] [NeutronStar_Pulsar.prefab] Tutti i 15 MeshFilter hanno mesh valida
+  [PASS] [NeutronStar_Pulsar.prefab] Tutti i 15 Renderer hanno materiale/shader valido
+  [PASS] [NeutronStar_Pulsar.prefab] Un solo collider (trigger sulla radice), nessun collider residuo sui figli
+  [PASS] Runtime: Istanza prefab ha NeutronStarVisualController
+  [PASS] Runtime: Preset Magnetar applicato
+  [PASS] Runtime: Preset ClassicPulsar disabilita il disco di accrescimento
+  [PASS] Runtime: Preset AccretingXRayPulsar riabilita il disco di accrescimento
+  [PASS] Runtime: Ripristino MillisecondPulsar
+  [PASS] Runtime: QualityPreset Lightweight disabilita layer secondari pesanti
+  [PASS] Runtime: QualityPreset Balanced_Mobile riabilita linee magnetiche esterne e mantiene lente disabilitata
+  [PASS] Runtime: QualityPreset Cinematic_Ultra rispetta supporto texture URP per lente gravitazionale (active=False, atteso=False)
+  [PASS] Runtime: Pipeline attiva è UniversalRenderPipelineAsset (necessaria per verificare guard lente)
+  [PASS] Runtime: Guard disabilita lente gravitazionale senza OpaqueTexture
+  [PASS] Runtime: Guard disabilita lente gravitazionale senza DepthTexture
+  [PASS] Runtime: Guard abilita lente gravitazionale con OpaqueTexture e DepthTexture attive
+  [PASS] Runtime: Guard disabilita lente gravitazionale quando mancano entrambe le texture URP
+  [PASS] Runtime: Metodo Update() trovato per test live-switch URP
+  [PASS] Runtime: Update() riabilita lente gravitazionale quando entrambe le texture URP tornano attive
+  [PASS] Runtime: Update() disabilita lente gravitazionale quando OpaqueTexture viene disattivata live
+  [PASS] Runtime: Switch live a Mobile_RPAsset disabilita lente gravitazionale anche in Cinematic_Ultra
+  [PASS] Runtime: Switch live a PC_RPAsset riabilita lente gravitazionale in Cinematic_Ultra
+  [PASS] Runtime: Obliquità magnetica clampata al massimo di 80°
+  [PASS] Runtime: Obliquità magnetica clampata al minimo di 0°
+  [PASS] Runtime: _MagneticAxisOS sincronizzato sul core (-0,469, 0,883, 0,000)
+  [PASS] Runtime: Simulazione spin continua (200 frame) senza NaN e con wrap [0, 360)
+  [PASS] Runtime: _MagneticSweepPhase finito sul disco (1,606 rad)
+================================================================================
+--> [NeutronStarVerification] ESITO FINALE: 260 SUPERATI, 0 FALLITI.
+================================================================================

@@ -5,6 +5,19 @@ using System.Collections.Generic;
 
 public class AudioManager : MonoBehaviour
 {
+    public enum SFXCategory
+    {
+        General,
+        MenuClick,
+        TibetanGong,
+        ResearchTintinnio,
+        AsteroidSubThump,
+        EnergyTap,
+        StationConstruction,
+        ObjectiveBell,
+        LaunchAndSystem
+    }
+
     public static AudioManager Instance { get; private set; }
 
     [Header("Mixer Reference")]
@@ -23,6 +36,54 @@ public class AudioManager : MonoBehaviour
     [Header("Defaults")]
     [SerializeField] private float defaultCrossfadeDuration = 2.0f;
 
+    [Header("Music Breathing Cycle (Musica -> Silenzio -> Musica)")]
+    [Tooltip("Se attivo, la musica suona per qualche minuto poi sfuma lentamente a 0 lasciando solo suoni UI e sistema per un po', prima di ripartire.")]
+    [SerializeField] private bool enableMusicBreathingCycle = true;
+    [Tooltip("Durata in secondi della fase di musica attiva prima che inizi a sfumare (es. 180s = 3 minuti).")]
+    [SerializeField] private float musicPlayDuration = 180f;
+    [Tooltip("Durata in secondi della dissolvenza lenta verso il silenzio.")]
+    [SerializeField] private float musicFadeOutDuration = 10f;
+    [Tooltip("Durata in secondi della pausa di silenzio musicale (restano attivi UI chimes e SFX).")]
+    [SerializeField] private float silenceBreathingDuration = 60f;
+    [Tooltip("Durata in secondi del rientro dolce della musica dopo la pausa.")]
+    [SerializeField] private float musicFadeInDuration = 6f;
+
+    [Header("Bilanciamento Volumi SFX (Master Multipliers)")]
+    [Tooltip("Volume globale per tutti i click semplici di menu e bottoni interni.")]
+    [Range(0f, 1.5f)] [SerializeField] private float menuClickVolume = 0.85f;
+    [Tooltip("Volume del gong tibetano pentatonico (tasti navigazione pannelli).")]
+    [Range(0f, 1.5f)] [SerializeField] private float windChimeVolume = 0.62f;
+    [Tooltip("Volume del tintinnio breve per ricerche e potenziamenti.")]
+    [Range(0f, 1.5f)] [SerializeField] private float researchTintinnioVolume = 0.60f;
+    [Tooltip("Volume del Sub-Thump sordo all'impatto di un asteroide.")]
+    [Range(0f, 1.5f)] [SerializeField] private float asteroidSubThumpVolume = 1.00f;
+    [Tooltip("Volume del suono di click/tap per la generazione manuale di energia.")]
+    [Range(0f, 1.5f)] [SerializeField] private float energyTapVolume = 1.00f;
+    [Tooltip("Volume degli effetti di avvio e completamento costruzione stazione orbitale.")]
+    [Range(0f, 1.5f)] [SerializeField] private float stationConstructionVolume = 1.00f;
+    [Tooltip("Volume della campana al completamento degli obiettivi tutorial.")]
+    [Range(0f, 1.5f)] [SerializeField] private float objectiveBellVolume = 0.90f;
+    [Tooltip("Volume degli effetti di sistema, lancio razzo e popup offline.")]
+    [Range(0f, 1.5f)] [SerializeField] private float launchAndSystemVolume = 1.00f;
+
+    [Header("UI Zen Audio (Navigazione Gong & Ricerche)")]
+    [Tooltip("Se attivo, sui tasti di navigazione pannelli c'è una probabilità di attivare il gong tibetano pentatonico rispettando un cooldown minimo.")]
+    [SerializeField] private bool enableZenUISounds = true;
+    [Tooltip("Click semplice di default se il singolo pulsante non ha una clip assegnata.")]
+    [SerializeField] private AudioClip defaultMenuClickClip;
+    [Tooltip("Tempo minimo in secondi tra l'inizio di un gong e il successivo (es. 6s per un gong da ~5s, evita qualsiasi sovrapposizione).")]
+    [Min(0.5f)] [SerializeField] private float gongCooldownSeconds = 6.0f;
+    [Tooltip("Probabilità (0-1) che un tasto di navigazione tra pannelli attivi il gong una volta trascorso il cooldown (0.25 = 25%).")]
+    [Range(0f, 1f)] [SerializeField] private float gongTriggerProbability = 0.25f;
+    [Tooltip("Se attivo, mantiene comunque un click soffuso sotto al gong per garantire reattività tattile immediata.")]
+    [SerializeField] private bool layerSoftClickUnderGong = true;
+    [Tooltip("Clip base opzionale per il gong / campana tibetana (se vuoto usa sintesi procedurale ~4.8s LA3).")]
+    [SerializeField] private AudioClip menuWindChimeClip;
+    [Tooltip("Clip base opzionale per il tintinnio breve delle ricerche (se vuoto usa sintesi procedurale MI5).")]
+    [SerializeField] private AudioClip researchTintinnioClip;
+    [Tooltip("Numero massimo di voci simultanee per le campanelle UI (evita impasti durante click rapidi).")]
+    [Range(2, 8)] [SerializeField] private int maxChimePolyphony = 4;
+
     [Header("Vacuum Space Impact (Asteroid) & Haptics")]
     [Tooltip("Clip audio per il Sub-Thump sordo dell'asteroide (se vuoto, usa sintesi procedurale).")]
     [SerializeField] private AudioClip asteroidSubThumpClip;
@@ -35,16 +96,34 @@ public class AudioManager : MonoBehaviour
     [Tooltip("Abilita il feedback aptico su dispositivi mobili.")]
     [SerializeField] private bool enableHaptics = true;
 
-    // Internal State
+    // Internal Music State
     private bool _isUsingSourceA = true;
     private const string MIXER_MASTER = "MasterVol";
     private const string MIXER_MUSIC = "MusicVol";
     private const string MIXER_SFX = "SFXVol";
 
-    // Ducking State
+    // Volume Composition: _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier
     public float CurrentDuckMultiplier { get; private set; } = 1.0f;
-    private Coroutine _duckCoroutine;
     private float _baseMusicSourceVolume = 1.0f;
+    private float _breathingMultiplier = 1.0f;
+    private bool _isInBreathingSilence = false;
+
+    private Coroutine _duckCoroutine;
+    private Coroutine _crossfadeCoroutine;
+    private Coroutine _fadeOutCoroutine;
+    private Coroutine _breathingCoroutine;
+
+    // UI Zen Chimes Pool & Pentatonic State (Scala Pentatonica Minore: 0, 3, 5, 7, 10, 12 semitoni)
+    private static readonly int[] PentatonicSemitones = { 0, 3, 5, 7, 10, 12 };
+    private readonly List<AudioSource> _chimeVoices = new List<AudioSource>();
+    private int _nextChimeVoiceIndex = 0;
+
+    private int _lastMenuChimeIndex = -1;
+    private float _lastGongStartTime = -100f;
+    private float _lastMenuClickTime = -10f;
+
+    private int _researchStepIndex = 0;
+    private float _lastResearchChimeTime = -10f;
 
     private void Awake()
     {
@@ -65,6 +144,8 @@ public class AudioManager : MonoBehaviour
                 gameObject.AddComponent<AdaptiveAudioManager>();
             }
         }
+
+        EnsureChimePool();
     }
 
     private void Start()
@@ -72,17 +153,31 @@ public class AudioManager : MonoBehaviour
         LoadVolumeSettings();
     }
 
-    // --- MUSIC SYSTEM (Con Crossfade & Stop) ---
+    // --- MUSIC SYSTEM (Con Crossfade, Stop & Breathing Cycle) ---
     public void StopMusic(float fadeDuration = 0f)
     {
+        StopBreathingCycle();
+
+        if (_crossfadeCoroutine != null)
+        {
+            StopCoroutine(_crossfadeCoroutine);
+            _crossfadeCoroutine = null;
+        }
+        if (_fadeOutCoroutine != null)
+        {
+            StopCoroutine(_fadeOutCoroutine);
+            _fadeOutCoroutine = null;
+        }
+
         if (fadeDuration <= 0f)
         {
+            _baseMusicSourceVolume = 0f;
             if (musicSourceA != null) { musicSourceA.Stop(); musicSourceA.clip = null; }
             if (musicSourceB != null) { musicSourceB.Stop(); musicSourceB.clip = null; }
         }
         else
         {
-            StartCoroutine(FadeOutMusicRoutine(fadeDuration));
+            _fadeOutCoroutine = StartCoroutine(FadeOutMusicRoutine(fadeDuration));
         }
     }
 
@@ -101,29 +196,92 @@ public class AudioManager : MonoBehaviour
             yield return null;
         }
 
+        _baseMusicSourceVolume = 0f;
         if (musicSourceA != null) { musicSourceA.Stop(); musicSourceA.clip = null; }
         if (musicSourceB != null) { musicSourceB.Stop(); musicSourceB.clip = null; }
+        _fadeOutCoroutine = null;
     }
 
-    public void PlayMusic(AudioClip newClip, float fadeDuration = -1f)
+    public void PlayMusic(AudioClip newClip, float fadeDuration = -1f, bool restartCycle = true)
     {
         if (newClip == null) return;
 
         float duration = fadeDuration < 0 ? defaultCrossfadeDuration : fadeDuration;
-        
-        // Determina quale sorgente è attiva e quale è libera
+
+        if (_fadeOutCoroutine != null)
+        {
+            StopCoroutine(_fadeOutCoroutine);
+            _fadeOutCoroutine = null;
+        }
+
         AudioSource activeSource = _isUsingSourceA ? musicSourceA : musicSourceB;
         AudioSource newSource = _isUsingSourceA ? musicSourceB : musicSourceA;
 
-        // Se la stessa canzone sta già suonando, non fare nulla
-        if (activeSource.clip == newClip && activeSource.isPlaying) return;
+        // Se lo stesso brano è già attivo: se era in pausa silenziosa e restartCycle=true, risveglialo
+        if (activeSource != null && activeSource.clip == newClip && (activeSource.isPlaying || _isInBreathingSilence))
+        {
+            if (restartCycle && (_isInBreathingSilence || _breathingMultiplier < 0.99f))
+            {
+                WakeUpMusicFromSilence(activeSource);
+            }
+            return;
+        }
 
-        StartCoroutine(CrossfadeRoutine(activeSource, newSource, newClip, duration));
+        if (_crossfadeCoroutine != null)
+        {
+            StopCoroutine(_crossfadeCoroutine);
+        }
+
+        _isInBreathingSilence = false;
+        _breathingMultiplier = 1.0f;
+        _crossfadeCoroutine = StartCoroutine(CrossfadeRoutine(activeSource, newSource, newClip, duration));
         _isUsingSourceA = !_isUsingSourceA;
+
+        if (enableMusicBreathingCycle && restartCycle)
+        {
+            StartBreathingCycle();
+        }
+    }
+
+    private void WakeUpMusicFromSilence(AudioSource activeSource)
+    {
+        StopBreathingCycle();
+        _isInBreathingSilence = false;
+
+        if (activeSource != null)
+        {
+            activeSource.UnPause();
+            if (!activeSource.isPlaying) activeSource.Play();
+        }
+
+        StartCoroutine(QuickFadeInBreathingRoutine(Mathf.Min(defaultCrossfadeDuration, musicFadeInDuration)));
+        if (enableMusicBreathingCycle)
+        {
+            StartBreathingCycle();
+        }
+    }
+
+    private IEnumerator QuickFadeInBreathingRoutine(float duration)
+    {
+        float startVal = _breathingMultiplier;
+        float timer = 0f;
+        while (timer < duration)
+        {
+            timer += Time.unscaledDeltaTime;
+            float t = duration > 0f ? Mathf.Clamp01(timer / duration) : 1f;
+            float smooth = 0.5f * (1f - Mathf.Cos(Mathf.PI * t));
+            _breathingMultiplier = Mathf.Lerp(startVal, 1f, smooth);
+            ApplyMusicVolume();
+            yield return null;
+        }
+        _breathingMultiplier = 1f;
+        ApplyMusicVolume();
     }
 
     private IEnumerator CrossfadeRoutine(AudioSource fadingOut, AudioSource fadingIn, AudioClip newClip, float duration)
     {
+        if (fadingIn == null) yield break;
+
         fadingIn.clip = newClip;
         fadingIn.volume = 0f;
         fadingIn.Play();
@@ -132,25 +290,359 @@ public class AudioManager : MonoBehaviour
         while (timer < duration)
         {
             timer += Time.unscaledDeltaTime; // Funziona anche in pausa
-            float t = timer / duration;
+            float t = duration > 0f ? Mathf.Clamp01(timer / duration) : 1f;
 
             _baseMusicSourceVolume = Mathf.Lerp(0f, 1f, t);
-            fadingIn.volume = _baseMusicSourceVolume * CurrentDuckMultiplier;
-            fadingOut.volume = Mathf.Lerp(1f, 0f, t) * CurrentDuckMultiplier;
+            fadingIn.volume = _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier;
+            if (fadingOut != null)
+            {
+                fadingOut.volume = Mathf.Lerp(1f, 0f, t) * _breathingMultiplier * CurrentDuckMultiplier;
+            }
 
             yield return null;
         }
 
         _baseMusicSourceVolume = 1f;
-        fadingIn.volume = 1f * CurrentDuckMultiplier;
-        fadingOut.volume = 0f;
-        fadingOut.Stop();
+        fadingIn.volume = _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier;
+        if (fadingOut != null)
+        {
+            fadingOut.volume = 0f;
+            fadingOut.Stop();
+        }
+        _crossfadeCoroutine = null;
+    }
+
+    public void SetMusicBreathingCycleEnabled(bool enabled)
+    {
+        enableMusicBreathingCycle = enabled;
+        if (!enabled)
+        {
+            StopBreathingCycle();
+            AudioSource activeSource = GetActiveMusicSource();
+            if (_isInBreathingSilence && activeSource != null)
+            {
+                activeSource.UnPause();
+                if (!activeSource.isPlaying && activeSource.clip != null) activeSource.Play();
+            }
+            _isInBreathingSilence = false;
+            _breathingMultiplier = 1.0f;
+            ApplyMusicVolume();
+        }
+        else
+        {
+            AudioSource activeSource = GetActiveMusicSource();
+            if (activeSource != null && activeSource.clip != null && _breathingCoroutine == null)
+            {
+                StartBreathingCycle();
+            }
+        }
+    }
+
+    private void StartBreathingCycle()
+    {
+        StopBreathingCycle();
+        _breathingCoroutine = StartCoroutine(MusicBreathingCycleRoutine());
+    }
+
+    private void StopBreathingCycle()
+    {
+        if (_breathingCoroutine != null)
+        {
+            StopCoroutine(_breathingCoroutine);
+            _breathingCoroutine = null;
+        }
+    }
+
+    private IEnumerator MusicBreathingCycleRoutine()
+    {
+        while (enableMusicBreathingCycle)
+        {
+            // 1. Fase musicale attiva (qualche minuto di ascolto continuo)
+            _isInBreathingSilence = false;
+            _breathingMultiplier = 1.0f;
+            ApplyMusicVolume();
+
+            float playTimer = 0f;
+            while (playTimer < musicPlayDuration)
+            {
+                playTimer += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            // 2. Dissolvenza lenta e naturale verso 0
+            float fadeOutDur = Mathf.Max(0.5f, musicFadeOutDuration);
+            float fadeTimer = 0f;
+            while (fadeTimer < fadeOutDur)
+            {
+                fadeTimer += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(fadeTimer / fadeOutDur);
+                // Curva coseno morbida (1 -> 0)
+                _breathingMultiplier = 0.5f * (1f + Mathf.Cos(Mathf.PI * t));
+                ApplyMusicVolume();
+                yield return null;
+            }
+
+            _breathingMultiplier = 0f;
+            ApplyMusicVolume();
+            _isInBreathingSilence = true;
+
+            // Mette in pausa lo stream audio durante la quiete per risparmiare batteria su mobile
+            AudioSource activeSource = GetActiveMusicSource();
+            if (activeSource != null && activeSource.isPlaying)
+            {
+                activeSource.Pause();
+            }
+
+            // 3. Pausa di respiro: restano solo campanelle eoliche UI, tintinnii e suoni di sistema
+            float silenceTimer = 0f;
+            while (silenceTimer < silenceBreathingDuration)
+            {
+                silenceTimer += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            // 4. Rientro dolce della colonna sonora
+            _isInBreathingSilence = false;
+            activeSource = GetActiveMusicSource();
+            if (activeSource != null && activeSource.clip != null)
+            {
+                activeSource.UnPause();
+                if (!activeSource.isPlaying) activeSource.Play();
+            }
+
+            float fadeInDur = Mathf.Max(0.5f, musicFadeInDuration);
+            fadeTimer = 0f;
+            while (fadeTimer < fadeInDur)
+            {
+                fadeTimer += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(fadeTimer / fadeInDur);
+                _breathingMultiplier = 0.5f * (1f - Mathf.Cos(Mathf.PI * t));
+                ApplyMusicVolume();
+                yield return null;
+            }
+
+            _breathingMultiplier = 1.0f;
+            ApplyMusicVolume();
+        }
+
+        _breathingCoroutine = null;
+    }
+
+    private AudioSource GetActiveMusicSource()
+    {
+        return _isUsingSourceA ? musicSourceA : musicSourceB;
+    }
+
+    private void ApplyMusicVolume()
+    {
+        // Durante un crossfade attivo, la coroutine di crossfade gestisce entrambe le sorgenti
+        if (_crossfadeCoroutine != null) return;
+
+        AudioSource activeSource = GetActiveMusicSource();
+        if (activeSource != null)
+        {
+            activeSource.volume = _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier;
+        }
+    }
+
+    // --- UI ZEN CHIMES (Campanelle Eoliche Pentatoniche & Tintinnii Ricerche) ---
+    private void EnsureChimePool()
+    {
+        int targetCount = Mathf.Clamp(maxChimePolyphony, 2, 8);
+        AudioMixerGroup sfxGroup = sfxSource != null ? sfxSource.outputAudioMixerGroup : null;
+
+        while (_chimeVoices.Count < targetCount)
+        {
+            GameObject voiceObj = new GameObject($"UIChimeVoice_{_chimeVoices.Count}");
+            voiceObj.transform.SetParent(transform, false);
+            AudioSource src = voiceObj.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.loop = false;
+            src.spatialBlend = 0f; // 2D UI puro
+            if (sfxGroup != null) src.outputAudioMixerGroup = sfxGroup;
+            _chimeVoices.Add(src);
+        }
+    }
+
+    /// <summary>
+    /// Riproduce un click UI semplice e discreto (usato per i bottoni interni ai pannelli o come fallback).
+    /// </summary>
+    public void PlaySimpleMenuClick(AudioClip simpleClickClip, float volumeScale = 1f, float pitchVariance = 0.05f)
+    {
+        float now = Time.unscaledTime;
+        if (now - _lastMenuClickTime < 0.03f) return;
+        _lastMenuClickTime = now;
+
+        AudioClip clickToPlay = simpleClickClip != null
+            ? simpleClickClip
+            : (defaultMenuClickClip != null ? defaultMenuClickClip : ProceduralSpaceAudio.GetSoftClickClip());
+
+        PlaySFX(clickToPlay, SFXCategory.MenuClick, volumeScale, pitchVariance);
+    }
+
+    /// <summary>
+    /// Riproduce il suono dei tasti di navigazione tra pannelli principali:
+    /// se sono trascorsi almeno `gongCooldownSeconds` (es. 6s) dall'ultimo gong,
+    /// attiva il gong tibetano pentatonico con probabilità `gongTriggerProbability` (es. 25%).
+    /// </summary>
+    public void PlayPanelNavigationClick(AudioClip simpleClickClip, float volumeScale = 1f, float pitchVariance = 0.05f)
+    {
+        float now = Time.unscaledTime;
+        if (now - _lastMenuClickTime < 0.03f) return;
+        _lastMenuClickTime = now;
+
+        bool cooldownElapsed = (now - _lastGongStartTime) >= gongCooldownSeconds;
+        if (enableZenUISounds && cooldownElapsed && Random.value <= gongTriggerProbability)
+        {
+            PlayMenuWindChime(volumeScale);
+
+            if (layerSoftClickUnderGong)
+            {
+                AudioClip clickToPlay = simpleClickClip != null
+                    ? simpleClickClip
+                    : (defaultMenuClickClip != null ? defaultMenuClickClip : ProceduralSpaceAudio.GetSoftClickClip());
+                PlaySFX(clickToPlay, SFXCategory.MenuClick, volumeScale * 0.35f, pitchVariance);
+            }
+            return;
+        }
+
+        AudioClip normalClick = simpleClickClip != null
+            ? simpleClickClip
+            : (defaultMenuClickClip != null ? defaultMenuClickClip : ProceduralSpaceAudio.GetSoftClickClip());
+
+        PlaySFX(normalClick, SFXCategory.MenuClick, volumeScale, pitchVariance);
+    }
+
+    /// <summary>
+    /// Riproduce una nota di gong / campana tibetana su scala pentatonica (mai due note uguali di seguito)
+    /// e aggiorna il cooldown globale anti-sovrapposizione.
+    /// </summary>
+    public void PlayMenuWindChime(float volumeScale = 1f)
+    {
+        if (!enableZenUISounds) return;
+
+        AudioClip clip = menuWindChimeClip != null ? menuWindChimeClip : ProceduralSpaceAudio.GetWindChimeBaseClip();
+        if (clip == null) return;
+
+        float now = Time.unscaledTime;
+        if (now - _lastGongStartTime < 0.05f) return;
+
+        int noteIndex = Random.Range(0, PentatonicSemitones.Length);
+        if (noteIndex == _lastMenuChimeIndex)
+        {
+            noteIndex = (noteIndex + Random.Range(1, PentatonicSemitones.Length)) % PentatonicSemitones.Length;
+        }
+
+        _lastMenuChimeIndex = noteIndex;
+        _lastGongStartTime = now;
+
+        float pitch = Mathf.Pow(2f, PentatonicSemitones[_lastMenuChimeIndex] / 12f);
+        // Micro-variazione organica (+/- 0.5%)
+        pitch *= 1f + Random.Range(-0.005f, 0.005f);
+
+        PlayPooledChime(clip, windChimeVolume * volumeScale, pitch);
+    }
+
+    /// <summary>
+    /// Riproduce un tintinnio breve, cristallino e definito per ricerche e potenziamenti.
+    /// In serie rapida sale leggermente lungo la scala pentatonica per trasmettere progresso.
+    /// </summary>
+    public void PlayResearchTintinnio(float volumeScale = 1f)
+    {
+        if (!enableZenUISounds) return;
+
+        AudioClip clip = researchTintinnioClip != null ? researchTintinnioClip : ProceduralSpaceAudio.GetResearchTintinnioBaseClip();
+        if (clip == null) return;
+
+        float now = Time.unscaledTime;
+        // Micro-throttle per tenere pulito il suono durante hold-to-buy molto rapidi
+        if (now - _lastResearchChimeTime < 0.045f) return;
+
+        if (now - _lastResearchChimeTime <= 0.45f)
+        {
+            _researchStepIndex = Mathf.Min(_researchStepIndex + 1, PentatonicSemitones.Length - 1);
+        }
+        else if (now - _lastResearchChimeTime > 0.85f)
+        {
+            _researchStepIndex = 0;
+        }
+        else
+        {
+            _researchStepIndex = (_researchStepIndex + 1) % 3;
+        }
+
+        _lastResearchChimeTime = now;
+
+        float pitch = Mathf.Pow(2f, PentatonicSemitones[_researchStepIndex] / 12f);
+        pitch *= 1f + Random.Range(-0.01f, 0.01f);
+
+        PlayPooledChime(clip, researchTintinnioVolume * volumeScale, pitch);
+    }
+
+    private void PlayPooledChime(AudioClip clip, float volume, float pitch)
+    {
+        EnsureChimePool();
+        if (_chimeVoices.Count == 0) return;
+
+        // Cerca una voce libera prima di riciclare la più vecchia (Voice Limiting)
+        AudioSource chosen = null;
+        for (int i = 0; i < _chimeVoices.Count; i++)
+        {
+            int idx = (_nextChimeVoiceIndex + i) % _chimeVoices.Count;
+            if (!_chimeVoices[idx].isPlaying)
+            {
+                chosen = _chimeVoices[idx];
+                _nextChimeVoiceIndex = (idx + 1) % _chimeVoices.Count;
+                break;
+            }
+        }
+
+        if (chosen == null)
+        {
+            chosen = _chimeVoices[_nextChimeVoiceIndex];
+            _nextChimeVoiceIndex = (_nextChimeVoiceIndex + 1) % _chimeVoices.Count;
+            chosen.Stop();
+        }
+
+        if (sfxSource != null && chosen.outputAudioMixerGroup != sfxSource.outputAudioMixerGroup)
+        {
+            chosen.outputAudioMixerGroup = sfxSource.outputAudioMixerGroup;
+        }
+
+        chosen.clip = clip;
+        chosen.pitch = pitch;
+        chosen.volume = Mathf.Clamp01(volume);
+        chosen.Play();
     }
 
     // --- SFX SYSTEM ---
+    public float GetCategoryVolumeMultiplier(SFXCategory category)
+    {
+        switch (category)
+        {
+            case SFXCategory.MenuClick: return menuClickVolume;
+            case SFXCategory.TibetanGong: return windChimeVolume;
+            case SFXCategory.ResearchTintinnio: return researchTintinnioVolume;
+            case SFXCategory.AsteroidSubThump: return asteroidSubThumpVolume;
+            case SFXCategory.EnergyTap: return energyTapVolume;
+            case SFXCategory.StationConstruction: return stationConstructionVolume;
+            case SFXCategory.ObjectiveBell: return objectiveBellVolume;
+            case SFXCategory.LaunchAndSystem: return launchAndSystemVolume;
+            case SFXCategory.General:
+            default:
+                return 1f;
+        }
+    }
+
+    public void PlaySFX(AudioClip clip, SFXCategory category, float volumeScale = 1f, float pitchVariance = 0f)
+    {
+        float effectiveVolume = Mathf.Max(0f, volumeScale * GetCategoryVolumeMultiplier(category));
+        PlaySFX(clip, effectiveVolume, pitchVariance);
+    }
+
     public void PlaySFX(AudioClip clip, float volumeScale = 1f, float pitchVariance = 0f)
     {
-        if (clip == null) return;
+        if (clip == null || sfxSource == null) return;
 
         // Piccola variazione di pitch per evitare l'effetto "mitragliatrice" robotica
         if (pitchVariance > 0)
@@ -162,7 +654,7 @@ public class AudioManager : MonoBehaviour
             sfxSource.pitch = 1f;
         }
 
-        sfxSource.PlayOneShot(clip, volumeScale);
+        sfxSource.PlayOneShot(clip, Mathf.Max(0f, volumeScale));
     }
 
     // --- VACUUM OF SPACE & ASTEROID AUDIO SYSTEM ---
@@ -193,7 +685,7 @@ public class AudioManager : MonoBehaviour
         AudioClip clip = asteroidSubThumpClip != null ? asteroidSubThumpClip : ProceduralSpaceAudio.GetSubThumpClip();
         if (clip != null)
         {
-            PlaySFX(clip, 1.0f, 0.04f);
+            PlaySFX(clip, SFXCategory.AsteroidSubThump, 1.0f, 0.04f);
         }
     }
 
@@ -228,11 +720,7 @@ public class AudioManager : MonoBehaviour
 
     private void ApplyDuckToActiveMusic()
     {
-        AudioSource activeSource = _isUsingSourceA ? musicSourceA : musicSourceB;
-        if (activeSource != null && activeSource.isPlaying)
-        {
-            activeSource.volume = _baseMusicSourceVolume * CurrentDuckMultiplier;
-        }
+        ApplyMusicVolume();
     }
 
     // --- VOLUME CONTROL (Logaritmico per AudioMixer) ---

@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Spacecraft_Discount_04
   theoryName: Ingegneria spaziale unificata
-  discoveryLog: "Permette le tecnologie pi\xF9 avanzate nei viaggi spaziali"
+  discoveryLog: 'Geodesiche spazio-temporali esatte: riduce drasticamente la soglia di Vespera.'
   icon: {fileID: 21300000, guid: b9aa1cbfb7a5c754fb4bd0caea4529cc, type: 3}
   rarity: 3
-  dropWeight: 2
+  dropWeight: 100
   baseDataRequired: 12
   baseIridiumCost: 150
   bonusType: 9
-  baseBonusValue: 3
-  bonusPerLevel: 1
+  baseBonusValue: 199
+  bonusPerLevel: 400

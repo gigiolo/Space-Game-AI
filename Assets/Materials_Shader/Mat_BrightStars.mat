@@ -29,8 +29,8 @@ Material:
     m_Ints: []
     m_Floats:
     - _Exposure: 1
-    - _GlobalBrightness: 0.15
-    - _SpikeIntensity: 1
+    - _GlobalBrightness: 0.1
+    - _SpikeIntensity: 0.65
     - _SpikeLengthFalloff: 1.2
     - _SpikeSharpness: 18
     - _TwinkleAmount: 0.25

@@ -3,8 +3,8 @@ Shader "SpaceGame/BlackHole/AccretionDisk"
     Properties
     {
         [Header(Accretion Disk Geometry)]
-        _InnerRadius ("Inner Radius (ISCO)", Range(1.0, 3.0)) = 1.6
-        _OuterRadius ("Outer Radius", Range(3.0, 10.0)) = 5.2
+        _InnerRadius ("Inner Radius (ISCO)", Range(1.0, 5.0)) = 1.6
+        _OuterRadius ("Outer Radius", Range(3.0, 25.0)) = 12.0
 
         [Header(Dynamics and Relativistic Doppler)]
         _RotationSpeed ("Keplerian Swirl Speed", Range(-5.0, 5.0)) = 1.3

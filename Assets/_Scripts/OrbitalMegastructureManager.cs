@@ -42,24 +42,17 @@ public class MegastructureStage
             if (double.TryParse(cost, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double dVal)) return dVal;
         }
 
-        switch (fallbackIndex)
-        {
-            case 0: return 1e11;
-            case 1: return 1e14;
-            case 2: return 50;
-            case 3: return 1e18;
-            case 4: return 250;
-            case 5: return 1e22;
-            case 6: return 1000;
-            case 7: return 5000;
-            default: return 1e11;
-        }
+        if (fallbackIndex == 0) return 2500;
+        if (OrbitalMegastructureManager.TryGetBalancedRingStageCost(fallbackIndex, out BigDouble balancedCost))
+            return balancedCost;
+        return 1e11;
     }
 
     public string GetEffectiveDescription(int fallbackIndex = 0)
     {
-        if (!string.IsNullOrEmpty(stageDescription)) return stageDescription;
-        return OrbitalMegastructureManager.GetDefaultStageDescription(fallbackIndex);
+        return !string.IsNullOrEmpty(stageDescription)
+            ? stageDescription
+            : OrbitalMegastructureManager.GetDefaultStageDescription(fallbackIndex);
     }
 
     public float GetConstructionTime(int fallbackIndex = 0)
@@ -109,23 +102,38 @@ public class OrbitalMegastructureManager : MonoBehaviour
         "Mk V — Singolarità Quantistica"
     };
 
-    private static readonly string[] Tier1Descriptions =
+    private static readonly string[] BalancedRingCosts =
     {
-        "Tier 1 (1/8 - 45°): Costruisci il primo settore portante. Inizia l'ancoraggio della megastruttura.",
-        "Tier 1 (2/8 - 90°): Estende l'anello orbitale fino a 90° con tralicci di sostegno e giroscopi stabilizzatori.",
-        "Tier 1 (3/8 - 135°): Condotti di trasferimento ad alta pressione e tralicci in lega di Iridio.",
-        "Tier 1 (4/8 - 180°): Semicerchio orbitale completo a 180°. Raggiunto il primo arco continuo planetario.",
-        "Tier 1 (5/8 - 225°): Ancore inerziali di profondità e sovrastruttura per il quinto quadrante.",
-        "Tier 1 (6/8 - 270°): Tre quarti di anello orbitale e linee di distribuzione gravitazionale.",
-        "Tier 1 (7/8 - 315°): Settore di pre-chiusura orbitale con raccordi pressurizzati ad alta tensione.",
-        "Tier 1 (8/8 - 360°): Chiusura finale dell'Anello Orbitale Mk I! Circuito chiuso con raddoppio globale."
+        // Mk I (Tier 1): Stadio 1 in Energia, poi Iridio Puro
+        "2500", "15", "25", "40", "60", "90", "130", "200",
+        // Mk II (Tier 2): Iridio Puro (Run 1: P3-P4)
+        "250", "320", "400", "500", "620", "760", "950", "1200",
+        // Mk III (Tier 3): Iridio Puro (Run 1: P5-P6 -> ~1.0e10 cumulativo)
+        "1000", "1250", "1500", "1800", "2100", "2500", "3000", "3850",
+        // Mk IV (Tier 4): Iridio Puro (Post-Reset Quantistico)
+        "6000", "7500", "9500", "12000", "15000", "19000", "24000", "30000",
+        // Mk V (Tier 5): Iridio Puro (100% / Endgame)
+        "38000", "48000", "60000", "75000", "95000", "120000", "150000", "200000"
     };
 
-    private static readonly string[] Tier1Costs = { "1e11", "1e14", "50", "1e18", "250", "1e22", "1000", "5000" };
-    private static readonly StationPieceCurrency[] Tier1Currencies =
+    public static bool TryGetBalancedRingStageCost(int index, out BigDouble parsedCost)
     {
-        StationPieceCurrency.Energy, StationPieceCurrency.Energy, StationPieceCurrency.PureIridium, StationPieceCurrency.Energy,
-        StationPieceCurrency.PureIridium, StationPieceCurrency.Energy, StationPieceCurrency.PureIridium, StationPieceCurrency.PureIridium
+        string costStr = GetDefaultStageCostString(index);
+        if (BigDouble.TryParse(costStr, out parsedCost)) return true;
+        parsedCost = 1000;
+        return false;
+    }
+
+    private static readonly string[] Tier1Descriptions =
+    {
+        "Fascia 1 (1/8 - 45°): Ancora il primo settore portante (+30% Produzione Energia & Logistica).",
+        "Fascia 1 (2/8 - 90°): Estende l'anello orbitale a 90° con tralicci e giroscopi (x1.30 Produzione & Logistica).",
+        "Fascia 1 (3/8 - 135°): Condotti di trasferimento ad alta pressione in Iridio (x1.30 Produzione & Logistica).",
+        "Fascia 1 (4/8 - 180°): Semicerchio orbitale continuo a 180° (x1.30 Produzione & Logistica).",
+        "Fascia 1 (5/8 - 225°): Ancore inerziali e raccordi di distribuzione (x1.30 Produzione & Logistica).",
+        "Fascia 1 (6/8 - 270°): Tre quarti di orbita coperta (x1.30 Produzione & Logistica).",
+        "Fascia 1 (7/8 - 315°): Settore di pre-chiusura pressurizzato (x1.30 Produzione & Logistica).",
+        "Fascia 1 (8/8 - 360°): Chiusura dell'Anello Orbitale Mk I! Bonus chiusura x5 su Produzione Energia & Logistica (+1 Slot Teoria Fisica)."
     };
 
     public static string GetDefaultStageTitle(int index)
@@ -153,8 +161,9 @@ public class OrbitalMegastructureManager : MonoBehaviour
         int tier = index / StagesPerTier;
         int step = (index % StagesPerTier) + 1;
         int angle = step * 45;
-        double bonusPercent = 15.0 * (1.0 + 0.5 * tier);
-        double completionMult = 2.0 + 0.5 * tier;
+        double segMult = StationBonuses.GetRingTierSegmentMultiplier(tier);
+        double completionMult = StationBonuses.GetRingTierClosureMultiplier(tier);
+        string stepBonusLabel = tier == 0 ? "+30%" : $"x{segMult:0.#}";
 
         string tierAction;
         switch (tier)
@@ -163,59 +172,37 @@ public class OrbitalMegastructureManager : MonoBehaviour
             case 2: tierAction = "Integra bobine superconduttrici al plasma ad alta densità"; break;
             case 3: tierAction = "Collega nodi collettori Dyson-ibridi lungo l'orbita equatoriale"; break;
             case 4: tierAction = "Ancora stabilizzatori di singolarità e risonatori quantistici"; break;
-            default: tierAction = $"Potenzia la sovrastruttura orbitale di Tier {tier + 1}"; break;
+            default: tierAction = $"Potenzia la sovrastruttura orbitale di Fascia {tier + 1}"; break;
         }
 
         if (step == StagesPerTier)
         {
-            return $"Tier {tier + 1} ({step}/8 - {angle}°): {tierAction}. Completa l'anello Mk {tier + 1} attivando il moltiplicatore di chiusura x{completionMult:0.#}!";
+            string slotUnlockSuffix = tier == 1 ? " (+1 Slot Teoria Fisica)" : "";
+            return $"Fascia {tier + 1} ({step}/8 - {angle}°): {tierAction}. Completa Mk {tier + 1} ({stepBonusLabel} + chiusura x{completionMult:0.#} su Produzione & Logistica){slotUnlockSuffix}!";
         }
 
-        return $"Tier {tier + 1} ({step}/8 - {angle}°): {tierAction}. (+{bonusPercent:0.#}% resa Tier {tier + 1})";
+        return $"Fascia {tier + 1} ({step}/8 - {angle}°): {tierAction}. ({stepBonusLabel} Produzione & Logistica)";
     }
 
     public static StationPieceCurrency GetDefaultStageCurrency(int index)
     {
-        if (index >= 0 && index < Tier1Currencies.Length)
-        {
-            return Tier1Currencies[index];
-        }
-
-        int step = index % StagesPerTier; // 0..7
-        // Nei Tier superiori: gli stadi 3, 6 e 8 (indici 2, 5, 7) richiedono Iridio Puro; gli altri Energia
-        return (step == 2 || step == 5 || step == 7)
-            ? StationPieceCurrency.PureIridium
-            : StationPieceCurrency.Energy;
+        // Regola valute Fase B: Stadio 1 in Energia; stadi 2..40+ tutti in Iridio Puro.
+        return index <= 0
+            ? StationPieceCurrency.Energy
+            : StationPieceCurrency.PureIridium;
     }
 
     public static string GetDefaultStageCostString(int index)
     {
-        if (index >= 0 && index < Tier1Costs.Length)
+        if (index >= 0 && index < BalancedRingCosts.Length)
         {
-            return Tier1Costs[index];
+            return BalancedRingCosts[index];
         }
 
-        int tier = index / StagesPerTier; // 1 = Tier 2, 2 = Tier 3, 3 = Tier 4, 4 = Tier 5, ...
-        int step = index % StagesPerTier; // 0..7
-
-        if (GetDefaultStageCurrency(index) == StationPieceCurrency.PureIridium)
-        {
-            // Progressione Iridio Puro sostenibile tra Tier 2 e Tier 5+
-            double[] tierBaseIridium = { 50.0, 1500.0, 8000.0, 22000.0, 50000.0 };
-            double baseIri = tier < tierBaseIridium.Length
-                ? tierBaseIridium[tier]
-                : 50000.0 * System.Math.Pow(2.0, tier - 4);
-
-            double stepFactor = step == 2 ? 1.0 : (step == 5 ? 2.0 : 3.5);
-            double finalIri = System.Math.Round((baseIri * stepFactor) / 50.0) * 50.0;
-            return ((long)System.Math.Max(50.0, finalIri)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        }
-
-        // Progressione Energia tarata da Tier 2 (1e23..1e28) fino a Tier 5 (1e39..1e44+)
-        // Base esponente: Tier 2 parte da 1e23 (+5/6 ordini per Tier)
-        int[] energyStepOffsets = { 0, 1, 2, 2, 3, 4, 4, 5 };
-        int baseExp = 18 + (tier * 5) + energyStepOffsets[step];
-        return $"1e{baseExp}";
+        int extraStage = index - BalancedRingCosts.Length + 1;
+        double scaled = 200000.0 * System.Math.Pow(1.28, extraStage);
+        double rounded = System.Math.Round(scaled / 1000.0) * 1000.0;
+        return ((long)System.Math.Max(200000.0, rounded)).ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public static float GetDefaultConstructionTime(int index)

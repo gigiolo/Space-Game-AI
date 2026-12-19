@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Spacecraft_Discount_02
   theoryName: Ingegneria spaziale avanzata
-  discoveryLog: Ingegneria spaziale di livello superiore
+  discoveryLog: Propulsione ionica ad alto impulso per abbattere i requisiti di transito.
   icon: {fileID: 21300000, guid: b9aa1cbfb7a5c754fb4bd0caea4529cc, type: 3}
   rarity: 1
-  dropWeight: 40
+  dropWeight: 100
   baseDataRequired: 5
   baseIridiumCost: 15
   bonusType: 9
-  baseBonusValue: 0.3
-  bonusPerLevel: 0.1
+  baseBonusValue: 3
+  bonusPerLevel: 3

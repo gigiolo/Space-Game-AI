@@ -15,8 +15,8 @@ MonoBehaviour:
   objectiveId: OBJ_13_UNLOCK_TIER4
   orderIndex: 13
   storyPhase: 4
-  title: Sblocca il Tier 4 (Interstellare)
-  description: Completa i settori del Tier 3 per raggiungere la Nube di Oort.
+  title: Sblocca la Fascia 4 (Interstellare)
+  description: Completa i settori della Fascia 3 per raggiungere la Nube di Oort.
   objectiveType: 12
   targetIntValue: 4
   targetBigDoubleValue: 0

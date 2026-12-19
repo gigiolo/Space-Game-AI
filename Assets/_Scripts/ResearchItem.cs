@@ -13,7 +13,7 @@ public class ResearchItem
     public int currentLevel;
 
     public string id => info != null ? info.id : "null";
-    public string title => info != null ? info.title : "Error";
+    public string title => info != null ? info.title : "Errore";
     public string description => info != null ? info.description : "";
     private static System.Collections.Generic.Dictionary<string, Sprite> _iconCache = new System.Collections.Generic.Dictionary<string, Sprite>();
 

@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Drone_cost_discount_04
   theoryName: Propulsione a vele fotoniche unificata
-  discoveryLog: Porta l'ingegneria applicata alle missioni-sonda al suo limite fisico
+  discoveryLog: 'Lancio a punto zero: abbatte il costo di esplorazione verso i settori T5.'
   icon: {fileID: 21300000, guid: 79ad0b2ad17c1fb4f87cc57bedab0cb7, type: 3}
   rarity: 3
-  dropWeight: 2
+  dropWeight: 100
   baseDataRequired: 12
   baseIridiumCost: 150
   bonusType: 10
-  baseBonusValue: 3
-  bonusPerLevel: 1
+  baseBonusValue: 39
+  bonusPerLevel: 80

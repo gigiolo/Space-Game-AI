@@ -412,6 +412,8 @@ public class StationPieceSlotUI : MonoBehaviour
                         return $"Raffreddamento +{effectiveLevel * 15}%";
                     case "mod_condenser":
                         return $"Capacità offline +{effectiveLevel * 20}%";
+                    case "mod_astrolabe":
+                        return "Sblocca Sfera 3D Dati Fisici";
                 }
                 break;
         }

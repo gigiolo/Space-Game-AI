@@ -14,6 +14,9 @@ public static class ProceduralSpaceAudio
     private static AudioClip _cachedVoid;
     private static AudioClip _cachedHum;
     private static AudioClip _cachedChoir;
+    private static AudioClip _cachedWindChime;
+    private static AudioClip _cachedResearchTintinnio;
+    private static AudioClip _cachedSoftClick;
 
     public static void ResetCache()
     {
@@ -21,6 +24,9 @@ public static class ProceduralSpaceAudio
         _cachedVoid = null;
         _cachedHum = null;
         _cachedChoir = null;
+        _cachedWindChime = null;
+        _cachedResearchTintinnio = null;
+        _cachedSoftClick = null;
     }
 
     /// <summary>
@@ -220,5 +226,119 @@ public static class ProceduralSpaceAudio
         _cachedChoir = AudioClip.Create("Procedural_Choir_EtherealPad", N, 1, sampleRate, false);
         _cachedChoir.SetData(data, 0);
         return _cachedChoir;
+    }
+
+    /// <summary>
+    /// Genera un gong / campana tibetana profonda e meditativa (~4.8s, accordata a LA3 = 220 Hz).
+    /// Pensata per essere attivata con probabilità controllata e cooldown di sicurezza (>= 6s)
+    /// sui soli tasti di navigazione tra pannelli, garantendo zero sovrapposizioni.
+    /// </summary>
+    public static AudioClip GetWindChimeBaseClip()
+    {
+        if (_cachedWindChime != null) return _cachedWindChime;
+
+        int sampleRate = 44100;
+        float duration = 4.8f;
+        int totalSamples = Mathf.RoundToInt(sampleRate * duration);
+        float[] data = new float[totalSamples];
+
+        float baseFreq = 220.0f; // LA3 - registro caldo, profondo e avvolgente da gong tibetano
+
+        for (int i = 0; i < totalSamples; i++)
+        {
+            float t = (float)i / sampleRate;
+            float normT = (float)i / totalSamples;
+
+            // Attacco morbido ma percepibile (15ms) da batacchio in feltro
+            float attack = Mathf.Clamp01(t / 0.015f);
+            float bodyDecay = Mathf.Exp(-0.85f * t);
+            float subDecay = Mathf.Exp(-1.10f * t);
+            float harmonicDecay = Mathf.Exp(-1.55f * t);
+            float strikeEnv = Mathf.Exp(-14.0f * t);
+
+            // Dissolvenza finale negli ultimi ~0.7s con curva coseno per chiusura impercettibile
+            float tailFade = normT > 0.85f ? 0.5f * (1f + Mathf.Cos(Mathf.PI * ((normT - 0.85f) / 0.15f))) : 1f;
+
+            // Battimento organico lento tipico di campana tibetana / gong (~0.55 Hz)
+            float bowlBeat = 0.88f + 0.12f * Mathf.Sin(2f * Mathf.PI * 0.55f * t);
+
+            float subOctave = Mathf.Sin(2f * Mathf.PI * (baseFreq * 0.5f) * t) * 0.15f * subDecay;
+            float fundamental = Mathf.Sin(2f * Mathf.PI * baseFreq * t) * 0.60f * bodyDecay * bowlBeat;
+            float warmDetune = Mathf.Sin(2f * Mathf.PI * (baseFreq * 1.0018f) * t) * 0.16f * bodyDecay;
+            float octave = Mathf.Sin(2f * Mathf.PI * (baseFreq * 2.0f) * t) * 0.17f * harmonicDecay;
+            float gongPartial = Mathf.Sin(2f * Mathf.PI * (baseFreq * 2.756f) * t) * 0.08f * Mathf.Exp(-2.4f * t);
+            float softStrike = Mathf.Sin(2f * Mathf.PI * (baseFreq * 3.0f) * t) * 0.05f * strikeEnv;
+
+            float sample = (subOctave + fundamental + warmDetune + octave + gongPartial + softStrike) * attack * tailFade;
+            data[i] = (float)System.Math.Tanh(sample * 1.15f) * 0.72f;
+        }
+
+        _cachedWindChime = AudioClip.Create("Procedural_UI_TibetanGong_A3", totalSamples, 1, sampleRate, false);
+        _cachedWindChime.SetData(data, 0);
+        return _cachedWindChime;
+    }
+
+    /// <summary>
+    /// Genera un click UI semplice, morbido e pulito (35ms) come fallback quando un pulsante
+    /// non ha un file clickSound dedicato.
+    /// </summary>
+    public static AudioClip GetSoftClickClip()
+    {
+        if (_cachedSoftClick != null) return _cachedSoftClick;
+
+        int sampleRate = 44100;
+        float duration = 0.035f;
+        int totalSamples = Mathf.RoundToInt(sampleRate * duration);
+        float[] data = new float[totalSamples];
+
+        for (int i = 0; i < totalSamples; i++)
+        {
+            float t = (float)i / sampleRate;
+            float env = Mathf.Clamp01(t / 0.0015f) * Mathf.Exp(-110f * t);
+            float freq = Mathf.Lerp(900f, 380f, t / duration);
+            data[i] = Mathf.Sin(2f * Mathf.PI * freq * t) * env * 0.45f;
+        }
+
+        _cachedSoftClick = AudioClip.Create("Procedural_UI_SoftClick", totalSamples, 1, sampleRate, false);
+        _cachedSoftClick.SetData(data, 0);
+        return _cachedSoftClick;
+    }
+
+    /// <summary>
+    /// Genera un tintinnio breve, cristallino e definito (accordato a MI5 = 659.25 Hz) per acquisti/ricerche.
+    /// Durata breve (0.28s) ideale per serie rapide di potenziamenti senza code invasive.
+    /// </summary>
+    public static AudioClip GetResearchTintinnioBaseClip()
+    {
+        if (_cachedResearchTintinnio != null) return _cachedResearchTintinnio;
+
+        int sampleRate = 44100;
+        float duration = 0.28f;
+        int totalSamples = Mathf.RoundToInt(sampleRate * duration);
+        float[] data = new float[totalSamples];
+
+        float baseFreq = 659.25f; // MI5
+
+        for (int i = 0; i < totalSamples; i++)
+        {
+            float t = (float)i / sampleRate;
+            float normT = (float)i / totalSamples;
+
+            float attack = Mathf.Clamp01(t / 0.002f);
+            float decay = Mathf.Exp(-15.5f * t);
+            float sparkleDecay = Mathf.Exp(-26.0f * t);
+            float tailFade = normT > 0.85f ? Mathf.Clamp01((1f - normT) / 0.15f) : 1f;
+
+            float f1 = Mathf.Sin(2f * Mathf.PI * baseFreq * t) * 0.60f * decay;
+            float f2 = Mathf.Sin(2f * Mathf.PI * (baseFreq * 2.0f) * t) * 0.28f * sparkleDecay;
+            float f3 = Mathf.Sin(2f * Mathf.PI * (baseFreq * 3.0f) * t) * 0.12f * Mathf.Exp(-38.0f * t);
+
+            float sample = (f1 + f2 + f3) * attack * tailFade;
+            data[i] = (float)System.Math.Tanh(sample * 1.1f) * 0.62f;
+        }
+
+        _cachedResearchTintinnio = AudioClip.Create("Procedural_UI_Tintinnio_E5", totalSamples, 1, sampleRate, false);
+        _cachedResearchTintinnio.SetData(data, 0);
+        return _cachedResearchTintinnio;
     }
 }

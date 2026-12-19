@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ship_probe_3
   m_EditorClassIdentifier: Assembly-CSharp::DroneMissionSO
   id: ship_probe_3
-  missionName: Attraversamento Wormhole
+  missionName: Attraversamento Varco Spaziotemporale
   description: 
   fixedEnergyCost: 1000
   durationSeconds: 300

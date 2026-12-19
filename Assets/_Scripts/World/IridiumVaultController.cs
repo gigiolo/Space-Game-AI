@@ -2,7 +2,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using BreakInfinity;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using TMPro;
 
 /// <summary>
@@ -16,7 +18,7 @@ using TMPro;
 /// 6. Risucchio ed assorbimento con micro-flash nel nucleo centrale.
 /// 7. VINCOLI: Nessun rimbalzo di scala (punch-scale) e nessun suono (spazio profondo silenzioso).
 /// </summary>
-public class IridiumVaultController : MonoBehaviour
+public class IridiumVaultController : MonoBehaviour, IOrbitalSphereStageTarget
 {
     public static IridiumVaultController Instance
     {
@@ -48,11 +50,14 @@ public class IridiumVaultController : MonoBehaviour
     [SerializeField] private Transform intakePoint;
 
     [Header("Stoccaggio & Capacità")]
-    [Tooltip("Quantità attuale di Iridio stoccata nel deposito")]
+    [Tooltip("Quantità attuale di Iridio stoccata nel deposito (fallback se GameManager non è presente)")]
     [SerializeField] private int currentStoredIridium = 0;
 
-    [Tooltip("Capacità massima di stoccaggio dell'Iridio")]
+    [Tooltip("Capacità massima di riferimento dell'Iridio (usata come IridiumCap per la % di riempimento)")]
     [SerializeField] private int maxCapacity = 1000;
+
+    [Tooltip("Se attivo, calcola il riempimento usando GameManager.Instance.PureIridium rispetto a GetEffectiveMaxCapacity().")]
+    [SerializeField] private bool useGlobalPureIridiumForFill = true;
 
     [Header("UI & Visuals Opzionali (No scale punch / No audio)")]
     [Tooltip("Testo UI TMP opzionale per mostrare la quantità stoccata")]
@@ -71,14 +76,40 @@ public class IridiumVaultController : MonoBehaviour
     [Tooltip("Renderer del nucleo interno")]
     [SerializeField] private Renderer coreRenderer;
 
-    [Tooltip("Rapporto di scala del nucleo rispetto al raggio della sfera esterna")]
+    [Tooltip("Rapporto di scala base del nucleo rispetto al raggio della sfera esterna (usato se scaleCoreByStorageFill è disattivo)")]
     [Range(0.15f, 0.65f)]
     [SerializeField] private float coreScaleRatio = 0.38f;
 
+    [Tooltip("Se attivo, il nucleo viola cresce progressivamente in base alla percentuale di riempimento del magazzino.")]
+    [SerializeField] private bool scaleCoreByStorageFill = true;
+
+    [Tooltip("Rapporto di scala del nucleo a magazzino vuoto (0%).")]
+    [Range(0.08f, 0.50f)]
+    [SerializeField] private float coreMinScaleRatio = 0.20f;
+
+    [Tooltip("Rapporto di scala del nucleo a magazzino pieno (100%).")]
+    [Range(0.15f, 0.65f)]
+    [SerializeField] private float coreMaxScaleRatio = 0.45f;
+
+    [Header("Guscio Interno di Occlusione (Blocca Stelle/Sfondo)")]
+    [Tooltip("Abilita una parete interna opaca a Cull Front che impedisce alle stelle/luci dietro la sfera di filtrare tra le tessere.")]
+    [SerializeField] private bool enableInnerOcclusionShell = true;
+
+    [Tooltip("Rapporto del raggio della parete interna di occlusione rispetto alla sfera esterna.")]
+    [Range(0.50f, 0.99f)]
+    [SerializeField] private float occlusionShellRadiusRatio = 0.77f;
+
+    [Tooltip("Materiale opzionale con shader Aetheris/IridiumInnerOcclusion.")]
+    [SerializeField] private Material occlusionMaterial;
+
     [Header("Parametri Apertura Circolare & Plasma")]
-    [Tooltip("Ampiezza massima dell'apertura circolare in gradi (~42° = ~40% dell'emisfero)")]
-    [Range(20f, 75f)]
-    [SerializeField] private float maxApertureAngleDeg = 42f;
+    [Tooltip("Ampiezza massima di ciascuna iride in gradi (20° ideale per 4 aperture simultanee)")]
+    [Range(10f, 75f)]
+    [SerializeField] private float maxApertureAngleDeg = 20f;
+
+    [Tooltip("Separazione angolare minima in gradi tra un'iride e l'altra prima di aprirne una nuova")]
+    [Range(30f, 140f)]
+    [SerializeField] private float minAngularSeparationDeg = 70f;
 
     [Tooltip("Tempo di transizione apertura completa (in secondi)")]
     [SerializeField] private float openDuration = 0.30f;
@@ -102,7 +133,43 @@ public class IridiumVaultController : MonoBehaviour
     [Tooltip("Raggio mondiale della sfera (se 0, calcolato automaticamente dai bounds del mesh)")]
     [SerializeField] private float customSphereRadius = 0f;
 
-    // Struttura dati per gestire l'apertura circolare
+    [Header("Animazione Idle & Alone Bocca")]
+    [Tooltip("Mantiene i poli della sfera allineati verticalmente (Polo Nord in alto, Polo Sud in basso, paralleli orizzontali).")]
+    [SerializeField] private bool alignPolesVertically = true;
+
+    [Tooltip("Abilita una rotazione lenta e silenziosa della sfera in idle.")]
+    [SerializeField] private bool enableIdleRotation = true;
+
+    [Tooltip("Mette in pausa dolcemente la rotazione della sfera mentre almeno un varco è aperto per evitare disallineamenti in ingresso.")]
+    [SerializeField] private bool pauseRotationWhileOpen = true;
+
+    [Tooltip("Velocità di rotazione della sfera in idle (gradi/sec).")]
+    [SerializeField] private float idleSpinSpeed = 5.5f;
+
+    [Tooltip("Asse locale di rotazione lenta della sfera (usato solo se alignPolesVertically è disattivo).")]
+    [SerializeField] private Vector3 idleSpinAxis = Vector3.up;
+
+    [Header("Tassellatura a Tessere Quadrate (CubeSphere)")]
+    [Tooltip("Sostituisce la mesh della sfera con una CubeSphere a tessere quadrate indipendenti (6 = 6x6 per faccia, 216 tessere; 8 per end-stage).")]
+    [SerializeField] private bool useTiledCubeSphere = true;
+
+    [Range(2, 32)]
+    [SerializeField] private int tileSubdivisions = 6;
+
+    [Range(1, 4)]
+    [SerializeField] private int tileMeshCurveResolution = 2;
+
+    [Header("Progressione Dimensioni Standard (Livelli 1..5)")]
+    [Tooltip("Se attivo, sincronizza raggio esterno e densità delle tessere ai livelli tramite OrbitalSphereScaleProfile.")]
+    [SerializeField] private bool useStandardStageScale = true;
+
+    [Header("Interazione Click 3D (Pannello Stato Iridio)")]
+    [Tooltip("Distanza massima in pixel tra pressione e rilascio per considerare l'azione un click (e non un drag camera).")]
+    [SerializeField] private float clickMaxDragPixels = 18f;
+
+    public const int MaxApertures = 4;
+
+    // Struttura dati per gestire ciascuna apertura circolare indipendente
     [System.Serializable]
     public class ApertureChannel
     {
@@ -113,28 +180,92 @@ public class IridiumVaultController : MonoBehaviour
         public float targetRadius = 0f;
         public float velocity = 0f;
         public float graceTimer = 0f;
+        public float flashIntensity = 0f;
         public bool isActive = false;
     }
 
-    private readonly ApertureChannel[] _apertures = new ApertureChannel[2];
+    private readonly ApertureChannel[] _apertures = new ApertureChannel[MaxApertures];
     private MaterialPropertyBlock _vaultMpb;
     private MaterialPropertyBlock _coreMpb;
+    private Mesh _generatedTiledMesh;
+    private Transform _occlusionTransform;
+    private Material _runtimeOcclusionMaterial;
+    private bool _capturedOriginalLocalBounds = false;
+    private Vector3 _capturedBaseCenterOS = Vector3.zero;
+    private float _capturedBaseLocalRadius = 0.5f;
     private float _coreFlashIntensity = 0f;
+    private float _currentCoreScaleRatio = 0.20f;
+    private float _appliedCoreScaleRatio = -1f;
+    private float _idleSpinAngleDeg = 0f;
+    private float _currentIdleSpinSpeed = 0f;
     private float _cachedSphereRadius = 0.1f;
     private Vector3 _cachedSphereCenterOS = Vector3.zero;
+    private bool _isVaultVisible = true;
+    private bool _isVaultBuilt = true;
+    private bool _pointerDownOnVault = false;
+    private Vector2 _pointerDownPos;
+
+    private int _currentStageLevel = 1;
+    private float _currentWorldRadius = 0.20f;
+    private float _startWorldRadius = 0.20f;
+    private float _targetWorldRadius = 0.20f;
+    private float _growthElapsed = 0f;
+    private float _growthDuration = 0.75f;
+    private bool _isGrowing = false;
+    private bool _stageScaleInitialized = false;
+    private float _baseTileFloatAmplitude = -1f;
+    private float _baseTileLiftAmount = -1f;
+
+    public string StationPieceId => "mod_vault";
+    public float CurrentWorldRadius => _currentWorldRadius;
+    public Vector3 GetSphereWorldCenter() => transform.TransformPoint(_cachedSphereCenterOS);
 
     // IDs delle proprietà shader
     private static readonly int SphereCenterOSProp = Shader.PropertyToID("_SphereCenterOS");
-    private static readonly int Aperture1Prop = Shader.PropertyToID("_Aperture1_DirRadius");
-    private static readonly int Aperture2Prop = Shader.PropertyToID("_Aperture2_DirRadius");
+    private static readonly int[] ApertureProps =
+    {
+        Shader.PropertyToID("_Aperture1_DirRadius"),
+        Shader.PropertyToID("_Aperture2_DirRadius"),
+        Shader.PropertyToID("_Aperture3_DirRadius"),
+        Shader.PropertyToID("_Aperture4_DirRadius")
+    };
+    private static readonly int ApertureFlashWeightsProp = Shader.PropertyToID("_ApertureFlashWeights");
     private static readonly int AbsorptionFlashProp = Shader.PropertyToID("_AbsorptionFlash");
+    private static readonly int PropTileFloatAmplitude = Shader.PropertyToID("_TileFloatAmplitude");
+    private static readonly int PropTileLiftAmount = Shader.PropertyToID("_TileLiftAmount");
 
     // Evento per ascoltatori esterni quando l'Iridio viene depositato
     public event Action<int, int> OnIridiumDeposited;
 
     public int CurrentStoredIridium => currentStoredIridium;
-    public int MaxCapacity => maxCapacity;
-    public float FillRatio => maxCapacity > 0 ? Mathf.Clamp01((float)currentStoredIridium / maxCapacity) : 0f;
+    public int MaxCapacity => GetEffectiveMaxCapacity();
+
+    /// <summary>
+    /// Restituisce la capacità massima effettiva dell'Iridio (pronta per eventuale IridiumCap globale).
+    /// </summary>
+    public int GetEffectiveMaxCapacity()
+    {
+        return Mathf.Max(0, maxCapacity);
+    }
+
+    public float FillRatio
+    {
+        get
+        {
+            int effCap = GetEffectiveMaxCapacity();
+            if (effCap <= 0) return 0f;
+
+            if (useGlobalPureIridiumForFill && GameManager.Instance != null)
+            {
+                BigDouble pure = GameManager.Instance.PureIridium;
+                if (pure <= 0) return 0f;
+                if (pure >= effCap) return 1f;
+                return Mathf.Clamp01((float)(pure / new BigDouble(effCap)).ToDouble());
+            }
+
+            return Mathf.Clamp01((float)currentStoredIridium / effCap);
+        }
+    }
 
     public Transform IntakeTransform => intakePoint;
     public Vector3 CorePosition => coreTransform != null ? coreTransform.position : transform.position;
@@ -166,6 +297,12 @@ public class IridiumVaultController : MonoBehaviour
 
         if (OrbitalStationManager.Instance != null)
         {
+            if (useStandardStageScale)
+            {
+                int currentLevel = OrbitalStationManager.Instance.GetPieceLevel("mod_vault");
+                ApplyStageLevel(Mathf.Max(1, currentLevel), instant: true);
+            }
+
             bool isBuilt = OrbitalStationManager.Instance.IsIridiumVaultBuilt();
             bool isBuilding = OrbitalStationManager.Instance.IsPieceUnderConstruction("mod_vault");
             SetVaultVisible(isBuilt || isBuilding, isBuilt);
@@ -190,6 +327,13 @@ public class IridiumVaultController : MonoBehaviour
     /// </summary>
     public void SetVaultVisible(bool visible, bool isBuilt)
     {
+        _isVaultVisible = visible;
+        _isVaultBuilt = isBuilt;
+        if (!visible || !isBuilt)
+        {
+            _pointerDownOnVault = false;
+        }
+
         GameObject visualRoot = GetVaultVisualRoot();
         if (visualRoot != null && visualRoot.activeSelf != visible)
         {
@@ -198,7 +342,7 @@ public class IridiumVaultController : MonoBehaviour
 
         if (visible)
         {
-            if (coreTransform == null)
+            if (coreTransform == null || (enableInnerOcclusionShell && _occlusionTransform == null))
             {
                 InitializeSystem();
             }
@@ -207,11 +351,36 @@ public class IridiumVaultController : MonoBehaviour
             {
                 coreTransform.gameObject.SetActive(isBuilt);
             }
+
+            if (_occlusionTransform != null)
+            {
+                bool showOcclusion = isBuilt && enableInnerOcclusionShell;
+                if (_occlusionTransform.gameObject.activeSelf != showOcclusion)
+                {
+                    _occlusionTransform.gameObject.SetActive(showOcclusion);
+                }
+            }
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_instance == this) _instance = null;
+
+        if (_generatedTiledMesh != null)
+        {
+            Destroy(_generatedTiledMesh);
+            _generatedTiledMesh = null;
+        }
+        if (_runtimeOcclusionMaterial != null)
+        {
+            Destroy(_runtimeOcclusionMaterial);
+            _runtimeOcclusionMaterial = null;
         }
     }
 
     /// <summary>
-    /// Configura il renderer della sfera esterna, il nucleo interno e i canali di apertura con fasci di luce.
+    /// Configura la mesh a tessere quadrate, il renderer esterno, il guscio interno di occlusione, il nucleo e i 4 canali.
     /// </summary>
     private void InitializeSystem()
     {
@@ -219,9 +388,222 @@ public class IridiumVaultController : MonoBehaviour
         if (_coreMpb == null) _coreMpb = new MaterialPropertyBlock();
 
         EnsureRendererAndMaterials();
+        ApplyUprightOrientation();
+        EnsureTiledSphereMesh();
         CalculateSphereGeometry();
+        EnsureClickCollider();
+        EnsureOcclusionShell();
         EnsureCentralCore();
         EnsureApertureChannels();
+
+        if (useStandardStageScale && !_stageScaleInitialized)
+        {
+            int initLevel = OrbitalStationManager.ActiveInstance != null
+                ? Mathf.Max(1, OrbitalStationManager.ActiveInstance.GetPieceLevel("mod_vault"))
+                : 1;
+            ApplyStageLevel(initLevel, instant: true);
+        }
+    }
+
+    private void ApplyUprightOrientation()
+    {
+        if (alignPolesVertically)
+        {
+            transform.rotation = Quaternion.AngleAxis(_idleSpinAngleDeg, Vector3.up);
+        }
+    }
+
+    /// <summary>
+    /// Genera o aggiorna la mesh CubeSphere a tessere quadrate mantenendo centro e raggio originali.
+    /// </summary>
+    private void EnsureTiledSphereMesh()
+    {
+        if (!useTiledCubeSphere) return;
+
+        MeshFilter mf = GetComponent<MeshFilter>();
+        if (mf == null) return;
+
+        // Disabilita eventuale ProBuilderMesh per evitare che sovrascriva la mesh procedurale a tessere
+        var pbComp = GetComponent("ProBuilderMesh") as Behaviour;
+        if (pbComp != null && pbComp.enabled)
+        {
+            pbComp.enabled = false;
+        }
+
+        if (!_capturedOriginalLocalBounds)
+        {
+            if (mf.sharedMesh != null && mf.sharedMesh != _generatedTiledMesh)
+            {
+                Bounds b = mf.sharedMesh.bounds;
+                _capturedBaseCenterOS = b.center;
+                Vector3 ext = b.extents;
+                float maxExt = Mathf.Max(ext.x, Mathf.Max(ext.y, ext.z));
+                _capturedBaseLocalRadius = maxExt > 0.001f ? maxExt : 0.5f;
+            }
+            _capturedOriginalLocalBounds = true;
+        }
+
+        if (_generatedTiledMesh == null)
+        {
+            _generatedTiledMesh = TiledCubeSphereBuilder.CreateAdaptiveParallelSphere(
+                tileSubdivisions,
+                _capturedBaseLocalRadius,
+                _capturedBaseCenterOS,
+                tileMeshCurveResolution);
+        }
+
+        if (mf.sharedMesh != _generatedTiledMesh)
+        {
+            mf.sharedMesh = _generatedTiledMesh;
+        }
+    }
+
+    /// <summary>
+    /// Permette di aggiornare dinamicamente la densità delle tessere (es. 6x6 -> 8x8 negli stadi evolutivi successivi).
+    /// </summary>
+    public void SetTileSubdivisions(int subdivisions)
+    {
+        int clamped = Mathf.Clamp(subdivisions, 2, 32);
+        if (clamped == tileSubdivisions && _generatedTiledMesh != null) return;
+
+        tileSubdivisions = clamped;
+        if (_generatedTiledMesh != null)
+        {
+            DestroyObjectSafe(_generatedTiledMesh);
+            _generatedTiledMesh = null;
+        }
+        EnsureTiledSphereMesh();
+        CalculateSphereGeometry();
+        EnsureClickCollider();
+    }
+
+    /// <summary>
+    /// Aggiorna il livello visivo standard del Magazzino Iridio (raggio condiviso + numero tessere proporzionale).
+    /// </summary>
+    public void ApplyStageLevel(int level, bool instant = false)
+    {
+        if (!useStandardStageScale) return;
+
+        if (_vaultMpb == null)
+        {
+            _stageScaleInitialized = true; // evita ricorsione da InitializeSystem
+            InitializeSystem();
+            _stageScaleInitialized = false;
+        }
+
+        OrbitalSphereScaleProfile profile = OrbitalSphereScaleProfile.Instance;
+        int clampedLevel = Mathf.Max(1, level);
+        _currentStageLevel = clampedLevel;
+
+        float targetRadius = profile.GetRadiusForLevel(clampedLevel);
+        int targetSubdivisions = profile.GetVaultTileSubdivisions(clampedLevel);
+
+        if (tileSubdivisions != targetSubdivisions || _generatedTiledMesh == null)
+        {
+            SetTileSubdivisions(targetSubdivisions);
+        }
+
+        if (instant || !_stageScaleInitialized)
+        {
+            _currentWorldRadius = targetRadius;
+            _startWorldRadius = targetRadius;
+            _targetWorldRadius = targetRadius;
+            _growthElapsed = 0f;
+            _isGrowing = false;
+            _stageScaleInitialized = true;
+            ApplyWorldRadiusToTransform(_currentWorldRadius);
+            ApplyVaultScaleMaterialProperties();
+        }
+        else if (!Mathf.Approximately(_targetWorldRadius, targetRadius))
+        {
+            _startWorldRadius = _currentWorldRadius;
+            _targetWorldRadius = targetRadius;
+            _growthElapsed = 0f;
+            _growthDuration = Mathf.Max(0.05f, profile.growthTransitionDuration);
+            _isGrowing = !Mathf.Approximately(_startWorldRadius, _targetWorldRadius);
+        }
+    }
+
+    private static void DestroyObjectSafe(UnityEngine.Object obj)
+    {
+        if (obj == null) return;
+        #if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            DestroyImmediate(obj);
+            return;
+        }
+        #endif
+        Destroy(obj);
+    }
+
+    private void ApplyWorldRadiusToTransform(float worldRadius)
+    {
+        if (!useStandardStageScale) return;
+
+        float parentScale = 1f;
+        if (transform.parent != null)
+        {
+            Vector3 ps = transform.parent.lossyScale;
+            parentScale = Mathf.Max(0.001f, Mathf.Max(ps.x, Mathf.Max(ps.y, ps.z)));
+        }
+
+        float localMeshRadius = _capturedBaseLocalRadius > 0.001f ? _capturedBaseLocalRadius : 0.5f;
+        float desiredLocalScale = Mathf.Max(0.01f, worldRadius) / (localMeshRadius * parentScale);
+        transform.localScale = Vector3.one * desiredLocalScale;
+
+        CalculateSphereGeometry();
+        ApplyCoreScale(_currentCoreScaleRatio, force: true);
+
+        if (_occlusionTransform != null)
+        {
+            float localSphereRadius = _cachedSphereRadius / Mathf.Max(0.001f, transform.lossyScale.x);
+            float shellDiameter = localSphereRadius * 2f * occlusionShellRadiusRatio;
+            _occlusionTransform.localPosition = _cachedSphereCenterOS;
+            _occlusionTransform.localScale = Vector3.one * shellDiameter;
+        }
+    }
+
+    private void CacheBaseVaultMaterialValues()
+    {
+        if (vaultRenderer == null || vaultRenderer.sharedMaterial == null) return;
+        Material mat = vaultRenderer.sharedMaterial;
+        if (_baseTileFloatAmplitude < 0f && mat.HasProperty(PropTileFloatAmplitude))
+        {
+            _baseTileFloatAmplitude = mat.GetFloat(PropTileFloatAmplitude);
+        }
+        if (_baseTileLiftAmount < 0f && mat.HasProperty(PropTileLiftAmount))
+        {
+            _baseTileLiftAmount = mat.GetFloat(PropTileLiftAmount);
+        }
+    }
+
+    private void ApplyVaultScaleMaterialProperties()
+    {
+        if (!useStandardStageScale || vaultRenderer == null) return;
+        if (_vaultMpb == null) _vaultMpb = new MaterialPropertyBlock();
+
+        vaultRenderer.GetPropertyBlock(_vaultMpb);
+        ApplyVaultTileCompensation(_vaultMpb);
+        vaultRenderer.SetPropertyBlock(_vaultMpb);
+    }
+
+    private void ApplyVaultTileCompensation(MaterialPropertyBlock mpb)
+    {
+        if (!useStandardStageScale || mpb == null) return;
+        CacheBaseVaultMaterialValues();
+
+        float baseR = Mathf.Max(0.05f, OrbitalSphereScaleProfile.Instance.baseRadiusLevel1);
+        float scaleFactor = Mathf.Max(0.1f, _currentWorldRadius / baseR);
+
+        if (_baseTileFloatAmplitude >= 0f)
+        {
+            mpb.SetFloat(PropTileFloatAmplitude, _baseTileFloatAmplitude / scaleFactor);
+        }
+        if (_baseTileLiftAmount >= 0f)
+        {
+            mpb.SetFloat(PropTileLiftAmount, Mathf.Max(0.025f, _baseTileLiftAmount / scaleFactor));
+        }
     }
 
     private void EnsureRendererAndMaterials()
@@ -244,21 +626,28 @@ public class IridiumVaultController : MonoBehaviour
             {
                 vaultRenderer.sharedMaterial = sphereMaterial;
             }
-            else if (vaultRenderer.sharedMaterial != null && !vaultRenderer.sharedMaterial.shader.name.Contains("IridiumVaultSphere"))
+            else if (vaultRenderer.sharedMaterial == null || !vaultRenderer.sharedMaterial.shader.name.Contains("IridiumVaultSphere"))
             {
                 Shader customShader = Shader.Find("Aetheris/IridiumVaultSphere");
                 if (customShader != null)
                 {
                     Material upgradedMat = new Material(customShader);
                     upgradedMat.name = "Mat_IridiumVaultSphere_Runtime";
-                    if (vaultRenderer.sharedMaterial.HasProperty("_BaseMap"))
-                        upgradedMat.SetTexture("_BaseMap", vaultRenderer.sharedMaterial.GetTexture("_BaseMap"));
-                    if (vaultRenderer.sharedMaterial.HasProperty("_BumpMap"))
-                        upgradedMat.SetTexture("_BumpMap", vaultRenderer.sharedMaterial.GetTexture("_BumpMap"));
-                    if (vaultRenderer.sharedMaterial.HasProperty("_MaskMap"))
-                        upgradedMat.SetTexture("_MaskMap", vaultRenderer.sharedMaterial.GetTexture("_MaskMap"));
+                    if (vaultRenderer.sharedMaterial != null)
+                    {
+                        if (vaultRenderer.sharedMaterial.HasProperty("_BaseMap"))
+                            upgradedMat.SetTexture("_BaseMap", vaultRenderer.sharedMaterial.GetTexture("_BaseMap"));
+                        if (vaultRenderer.sharedMaterial.HasProperty("_BumpMap"))
+                            upgradedMat.SetTexture("_BumpMap", vaultRenderer.sharedMaterial.GetTexture("_BumpMap"));
+                        if (vaultRenderer.sharedMaterial.HasProperty("_MaskMap"))
+                            upgradedMat.SetTexture("_MaskMap", vaultRenderer.sharedMaterial.GetTexture("_MaskMap"));
+                    }
 
                     vaultRenderer.material = upgradedMat;
+                }
+                else
+                {
+                    Debug.LogError("[IridiumVaultController] Shader 'Aetheris/IridiumVaultSphere' non trovato nel build.");
                 }
             }
         }
@@ -332,17 +721,13 @@ public class IridiumVaultController : MonoBehaviour
 
             // Rimuovi collider per non interferire con altre fisiche
             Collider col = coreObj.GetComponent<Collider>();
-            if (col != null) Destroy(col);
-
-            // Calcola diametro nucleo in base alla scala della sfera
-            float localSphereRadius = _cachedSphereRadius / Mathf.Max(0.001f, transform.lossyScale.x);
-            float coreDiameter = localSphereRadius * 2f * coreScaleRatio;
-            coreObj.transform.localScale = Vector3.one * coreDiameter;
+            if (col != null) DestroyObjectSafe(col);
 
             // Materiale HDR plasma
+            Renderer mrCore = coreObj.GetComponent<Renderer>();
             if (coreMaterial != null)
             {
-                coreObj.GetComponent<Renderer>().sharedMaterial = coreMaterial;
+                mrCore.sharedMaterial = coreMaterial;
             }
             else
             {
@@ -351,13 +736,23 @@ public class IridiumVaultController : MonoBehaviour
                 {
                     Material coreMat = new Material(plasmaShader);
                     coreMat.name = "Mat_IridiumCore_Runtime";
-                    coreObj.GetComponent<Renderer>().material = coreMat;
+                    mrCore.sharedMaterial = coreMat;
+                }
+                else
+                {
+                    // Non lasciare mai il Default-Material Built-in (rosa su URP/Android)
+                    mrCore.enabled = false;
+                    Debug.LogError("[IridiumVaultController] Shader 'Aetheris/IridiumCorePlasma' non trovato nel build.");
                 }
             }
 
             coreTransform = coreObj.transform;
             coreRenderer = coreObj.GetComponent<Renderer>();
         }
+
+        // Inizializza la scala del nucleo in base alla percentuale di riempimento attuale
+        _currentCoreScaleRatio = GetTargetCoreScaleRatio();
+        ApplyCoreScale(_currentCoreScaleRatio, force: true);
 
         // Assicura che il renderer usi sempre il materiale aggiornato del nucleo viola
         if (coreRenderer != null && coreMaterial != null && coreRenderer.sharedMaterial != coreMaterial)
@@ -367,13 +762,120 @@ public class IridiumVaultController : MonoBehaviour
     }
 
     /// <summary>
-    /// Configura i canali di apertura e rimuove eventuali trattini/fasci legacy.
+    /// Crea o collega la parete interna opaca a Cull Front che blocca qualsiasi luce/stella proveniente da dietro la sfera.
+    /// </summary>
+    private void EnsureOcclusionShell()
+    {
+        if (!enableInnerOcclusionShell)
+        {
+            if (_occlusionTransform != null) _occlusionTransform.gameObject.SetActive(false);
+            return;
+        }
+
+        if (_occlusionTransform == null)
+        {
+            Transform existing = transform.Find("Iridium_OcclusionShell");
+            if (existing != null)
+            {
+                _occlusionTransform = existing;
+            }
+        }
+
+        if (_occlusionTransform == null)
+        {
+            GameObject shellObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            shellObj.name = "Iridium_OcclusionShell";
+            shellObj.transform.SetParent(transform, false);
+            shellObj.transform.localPosition = _cachedSphereCenterOS;
+
+            Collider col = shellObj.GetComponent<Collider>();
+            if (col != null) DestroyObjectSafe(col);
+
+            MeshRenderer mr = shellObj.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+
+                #if UNITY_EDITOR
+                if (occlusionMaterial == null)
+                {
+                    occlusionMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials_Shader/Space_Structures_Materials_Shaders/Mat_IridiumInnerOcclusion.mat");
+                }
+                #endif
+
+                if (occlusionMaterial != null)
+                {
+                    mr.sharedMaterial = occlusionMaterial;
+                }
+                else
+                {
+                    Shader occShader = Shader.Find("Aetheris/IridiumInnerOcclusion");
+                    if (occShader != null)
+                    {
+                        _runtimeOcclusionMaterial = new Material(occShader);
+                        _runtimeOcclusionMaterial.name = "Mat_IridiumInnerOcclusion_Runtime";
+                        mr.sharedMaterial = _runtimeOcclusionMaterial;
+                    }
+                    else
+                    {
+                        // Non lasciare mai il Default-Material Built-in (rosa su URP/Android)
+                        mr.enabled = false;
+                        Debug.LogError("[IridiumVaultController] Shader 'Aetheris/IridiumInnerOcclusion' non trovato nel build.");
+                    }
+                }
+            }
+
+            _occlusionTransform = shellObj.transform;
+        }
+
+        if (_occlusionTransform != null)
+        {
+            float localSphereRadius = _cachedSphereRadius / Mathf.Max(0.001f, transform.lossyScale.x);
+            float shellDiameter = localSphereRadius * 2f * occlusionShellRadiusRatio;
+            _occlusionTransform.localPosition = _cachedSphereCenterOS;
+            _occlusionTransform.localScale = Vector3.one * shellDiameter;
+        }
+    }
+
+    private float GetTargetCoreScaleRatio()
+    {
+        if (!scaleCoreByStorageFill) return coreScaleRatio;
+        float minR = Mathf.Min(coreMinScaleRatio, coreMaxScaleRatio);
+        float maxR = Mathf.Max(coreMinScaleRatio, coreMaxScaleRatio);
+        return Mathf.Lerp(minR, maxR, FillRatio);
+    }
+
+    private void ApplyCoreScale(float ratio, bool force = false)
+    {
+        if (coreTransform == null) return;
+        if (!force && Mathf.Abs(ratio - _appliedCoreScaleRatio) < 0.0005f) return;
+
+        float localSphereRadius = _cachedSphereRadius / Mathf.Max(0.001f, transform.lossyScale.x);
+        float coreDiameter = localSphereRadius * 2f * ratio;
+        coreTransform.localPosition = _cachedSphereCenterOS;
+        coreTransform.localScale = Vector3.one * coreDiameter;
+        _appliedCoreScaleRatio = ratio;
+    }
+
+    private void UpdateCoreScaleByFill()
+    {
+        if (coreTransform == null) return;
+        float target = GetTargetCoreScaleRatio();
+        _currentCoreScaleRatio = Mathf.Lerp(_currentCoreScaleRatio, target, 1f - Mathf.Exp(-Time.deltaTime * 6f));
+        ApplyCoreScale(_currentCoreScaleRatio);
+    }
+
+    /// <summary>
+    /// Configura i 4 canali di apertura e rimuove eventuali oggetti legacy.
     /// </summary>
     private void EnsureApertureChannels()
     {
         RemoveLegacyBeams();
 
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < MaxApertures; i++)
         {
             if (_apertures[i] == null)
             {
@@ -386,6 +888,7 @@ public class IridiumVaultController : MonoBehaviour
                     targetRadius = 0f,
                     velocity = 0f,
                     graceTimer = 0f,
+                    flashIntensity = 0f,
                     isActive = false
                 };
             }
@@ -393,14 +896,14 @@ public class IridiumVaultController : MonoBehaviour
     }
 
     /// <summary>
-    /// Rimuove qualsiasi oggetto beam/trattino per garantire che l'apertura circolare sia pura e pulita.
+    /// Rimuove qualsiasi oggetto beam/halo legacy per mantenere puliti i varchi sulle tessere.
     /// </summary>
     private void RemoveLegacyBeams()
     {
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
             Transform child = transform.GetChild(i);
-            if (child != null && child.name.StartsWith("ApertureBeam"))
+            if (child != null && (child.name.StartsWith("ApertureBeam") || child.name.StartsWith("ApertureMouthHalo")))
             {
                 #if UNITY_EDITOR
                 if (!Application.isPlaying) DestroyImmediate(child.gameObject);
@@ -412,31 +915,83 @@ public class IridiumVaultController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Restituisce true se l'unico varco del deposito è attualmente aperto o in fase di apertura.
-    /// </summary>
-    public bool HasActiveAperture => _apertures[0] != null && (_apertures[0].isActive || _apertures[0].currentRadius > 0.005f);
+    private static bool IsChannelOpenOrOpening(ApertureChannel ch)
+    {
+        return ch != null && (ch.isActive || ch.currentRadius > 0.005f);
+    }
 
     /// <summary>
-    /// Restituisce la posizione esatta 3D sulla superficie della sfera del varco attualmente aperto.
+    /// Restituisce true se almeno uno dei 4 varchi del deposito è attualmente aperto o in fase di apertura.
+    /// </summary>
+    public bool HasActiveAperture
+    {
+        get
+        {
+            for (int i = 0; i < MaxApertures; i++)
+            {
+                if (IsChannelOpenOrOpening(_apertures[i])) return true;
+            }
+            return false;
+        }
+    }
+
+    private int GetFirstActiveChannelIndex()
+    {
+        for (int i = 0; i < MaxApertures; i++)
+        {
+            if (IsChannelOpenOrOpening(_apertures[i])) return i;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// Restituisce la posizione esatta 3D sulla superficie della sfera del primo varco aperto (compatibilità legacy).
     /// </summary>
     public Vector3 GetApertureSurfacePosition()
     {
-        if (_apertures[0] != null && HasActiveAperture)
+        return GetApertureSurfacePosition(GetFirstActiveChannelIndex());
+    }
+
+    /// <summary>
+    /// Restituisce la posizione esatta 3D sulla superficie della sfera per uno specifico canale di apertura.
+    /// </summary>
+    public Vector3 GetApertureSurfacePosition(int channelIndex)
+    {
+        if (channelIndex >= 0 && channelIndex < MaxApertures && IsChannelOpenOrOpening(_apertures[channelIndex]))
         {
-            return CorePosition + (_apertures[0].worldDirection * GetSphereWorldRadius());
+            return CorePosition + (_apertures[channelIndex].worldDirection * GetSphereWorldRadius());
+        }
+
+        int fallbackIdx = GetFirstActiveChannelIndex();
+        if (fallbackIdx >= 0)
+        {
+            return CorePosition + (_apertures[fallbackIdx].worldDirection * GetSphereWorldRadius());
         }
         return CorePosition;
     }
 
     /// <summary>
-    /// Restituisce la direzione normale uscente nello spazio del varco attualmente aperto.
+    /// Restituisce la direzione normale uscente nello spazio del primo varco aperto.
     /// </summary>
     public Vector3 GetApertureWorldDirection()
     {
-        if (_apertures[0] != null && HasActiveAperture)
+        return GetApertureWorldDirection(GetFirstActiveChannelIndex());
+    }
+
+    /// <summary>
+    /// Restituisce la direzione normale uscente nello spazio per uno specifico canale di apertura.
+    /// </summary>
+    public Vector3 GetApertureWorldDirection(int channelIndex)
+    {
+        if (channelIndex >= 0 && channelIndex < MaxApertures && IsChannelOpenOrOpening(_apertures[channelIndex]))
         {
-            return _apertures[0].worldDirection;
+            return _apertures[channelIndex].worldDirection;
+        }
+
+        int fallbackIdx = GetFirstActiveChannelIndex();
+        if (fallbackIdx >= 0)
+        {
+            return _apertures[fallbackIdx].worldDirection;
         }
 
         Vector3 corePos = CorePosition;
@@ -451,16 +1006,53 @@ public class IridiumVaultController : MonoBehaviour
 
     private void Update()
     {
+        if (_isGrowing)
+        {
+            _growthElapsed += Time.deltaTime;
+            float t = _growthDuration > 0.001f ? Mathf.Clamp01(_growthElapsed / _growthDuration) : 1f;
+            _currentWorldRadius = Mathf.SmoothStep(_startWorldRadius, _targetWorldRadius, t);
+            if (t >= 1f)
+            {
+                _currentWorldRadius = _targetWorldRadius;
+                _isGrowing = false;
+            }
+            ApplyWorldRadiusToTransform(_currentWorldRadius);
+        }
+
+        if (_pointerDownOnVault && (Input.touchCount > 1 || Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f))
+        {
+            _pointerDownOnVault = false;
+        }
+
+        // Rotazione lenta della sfera in idle, con pausa dolce mentre un varco è aperto
+        // per evitare qualsiasi disallineamento durante l'ingresso dei frammenti.
+        bool anyApertureOpen = HasActiveAperture;
+        float targetSpin = (enableIdleRotation && !(pauseRotationWhileOpen && anyApertureOpen))
+            ? idleSpinSpeed
+            : 0f;
+        _currentIdleSpinSpeed = Mathf.MoveTowards(_currentIdleSpinSpeed, targetSpin, Time.deltaTime * 25f);
+
+        if (alignPolesVertically)
+        {
+            _idleSpinAngleDeg = Mathf.Repeat(_idleSpinAngleDeg + _currentIdleSpinSpeed * Time.deltaTime, 360f);
+            transform.rotation = Quaternion.AngleAxis(_idleSpinAngleDeg, Vector3.up);
+        }
+        else if (Mathf.Abs(_currentIdleSpinSpeed) > 0.001f)
+        {
+            Vector3 spinAxis = idleSpinAxis.sqrMagnitude > 0.0001f ? idleSpinAxis.normalized : Vector3.up;
+            transform.Rotate(spinAxis, _currentIdleSpinSpeed * Time.deltaTime, Space.Self);
+        }
+
         float maxRad = maxApertureAngleDeg * Mathf.Deg2Rad;
-        float worldRadius = GetSphereWorldRadius();
 
         // -------------------------------------------------------------
-        // Gestione Unico Varco (Apertura Singola Fissa)
+        // Gestione fino a 4 Varchi Indipendenti
         // -------------------------------------------------------------
-        ApertureChannel ch = _apertures[0];
-        if (ch != null)
+        for (int i = 0; i < MaxApertures; i++)
         {
-            // Grace timer: se scade (nessun altro frammento in arrivo o entrato), avvia la chiusura
+            ApertureChannel ch = _apertures[i];
+            if (ch == null) continue;
+
             if (ch.graceTimer > 0f)
             {
                 ch.graceTimer -= Time.deltaTime;
@@ -470,11 +1062,9 @@ public class IridiumVaultController : MonoBehaviour
                 }
             }
 
-            // Animazione fluida SmoothDamp del raggio del foro
             float smoothTime = ch.targetRadius > ch.currentRadius ? openDuration : closeDuration;
             ch.currentRadius = Mathf.SmoothDamp(ch.currentRadius, ch.targetRadius, ref ch.velocity, Mathf.Max(0.05f, smoothTime));
 
-            // Sigilla completamente e azzera la velocità quando il cerchio si chiude sotto la soglia minima
             if (ch.targetRadius <= 0.0001f && ch.currentRadius < 0.002f)
             {
                 ch.currentRadius = 0f;
@@ -482,35 +1072,21 @@ public class IridiumVaultController : MonoBehaviour
                 ch.isActive = false;
             }
 
-            // Mantiene la direzione orientata solidalmente con la sfera (non si sposta sulla superficie della sfera)
+            if (ch.flashIntensity > 0.001f)
+            {
+                ch.flashIntensity = Mathf.MoveTowards(ch.flashIntensity, 0f, Time.deltaTime * 6f);
+            }
+            else
+            {
+                ch.flashIntensity = 0f;
+            }
+
+            // Mantiene la direzione orientata solidalmente con la sfera
             ch.worldDirection = transform.TransformDirection(ch.localDirection).normalized;
         }
 
-        // Il secondo canale viene tenuto rigorosamente disattivato per garantire un singolo varco
-        if (_apertures[1] != null)
-        {
-            _apertures[1].currentRadius = 0f;
-            _apertures[1].targetRadius = 0f;
-            _apertures[1].isActive = false;
-        }
-
-        // Applica i parametri del varco allo shader della sfera esterna
-        if (vaultRenderer != null && _vaultMpb != null)
-        {
-            vaultRenderer.GetPropertyBlock(_vaultMpb);
-            _vaultMpb.SetVector(SphereCenterOSProp, _cachedSphereCenterOS);
-
-            if (ch != null)
-            {
-                Vector4 ap1Vec = new Vector4(ch.localDirection.x, ch.localDirection.y, ch.localDirection.z, ch.currentRadius);
-                _vaultMpb.SetVector(Aperture1Prop, ap1Vec);
-            }
-
-            // Secondo varco a zero
-            _vaultMpb.SetVector(Aperture2Prop, Vector4.zero);
-
-            vaultRenderer.SetPropertyBlock(_vaultMpb);
-        }
+        // Aggiorna la dimensione della sfera centrale viola in funzione del riempimento del magazzino
+        UpdateCoreScaleByFill();
 
         // Dissolvenza del micro-flash sul nucleo dopo l'assorbimento di un frammento
         if (_coreFlashIntensity > 0.001f)
@@ -523,67 +1099,208 @@ public class IridiumVaultController : MonoBehaviour
                 coreRenderer.SetPropertyBlock(_coreMpb);
             }
         }
+
+        // Applica i 4 varchi e i rispettivi flash mirati allo shader della sfera esterna
+        if (vaultRenderer != null && _vaultMpb != null)
+        {
+            vaultRenderer.GetPropertyBlock(_vaultMpb);
+            _vaultMpb.SetVector(SphereCenterOSProp, _cachedSphereCenterOS);
+
+            for (int i = 0; i < MaxApertures; i++)
+            {
+                ApertureChannel ch = _apertures[i];
+                Vector4 apVec = ch != null
+                    ? new Vector4(ch.localDirection.x, ch.localDirection.y, ch.localDirection.z, ch.currentRadius)
+                    : Vector4.zero;
+                _vaultMpb.SetVector(ApertureProps[i], apVec);
+            }
+
+            Vector4 flashWeights = new Vector4(
+                _apertures[0] != null ? _apertures[0].flashIntensity : 0f,
+                _apertures[1] != null ? _apertures[1].flashIntensity : 0f,
+                _apertures[2] != null ? _apertures[2].flashIntensity : 0f,
+                _apertures[3] != null ? _apertures[3].flashIntensity : 0f
+            );
+            _vaultMpb.SetVector(ApertureFlashWeightsProp, flashWeights);
+            ApplyVaultTileCompensation(_vaultMpb);
+
+            vaultRenderer.SetPropertyBlock(_vaultMpb);
+        }
+    }
+
+    private void LateUpdate()
+    {
+        // Garantisce che, anche dopo l'eventuale rotazione orbitale del genitore (OrbitalStructure.Update),
+        // i poli della sfera restino verticali e direzioni/aloni delle iridi siano perfettamente allineati.
+        if (!alignPolesVertically) return;
+
+        transform.rotation = Quaternion.AngleAxis(_idleSpinAngleDeg, Vector3.up);
+
+        for (int i = 0; i < MaxApertures; i++)
+        {
+            ApertureChannel ch = _apertures[i];
+            if (ch == null) continue;
+            ch.worldDirection = transform.TransformDirection(ch.localDirection).normalized;
+        }
     }
 
     /// <summary>
-    /// Chiamato da un frammento in volo quando si trova in avvicinamento:
-    /// - Se il varco è chiuso: si apre UN SOLO varco orientato verso il primo frammento in arrivo.
-    ///   La direzione del varco viene fissata stabilmente e NON si sposta più.
-    /// - Se il varco è già aperto: NON si apre un secondo varco; viene rinnovato il grace timer e
-    ///   viene restituita la posizione del varco già esistente affinché tutti i frammenti successivi convergano lì.
+    /// Assegna un varco già aperto (se entro minAngularSeparationDeg o se tutti e 4 sono occupati)
+    /// oppure apre una nuova iride verso la direzione di provenienza. Restituisce l'indice del canale [0..3].
     /// </summary>
-    public Vector3 NotifyShardApproaching(IridiumShard shard, Vector3 shardPos)
+    public int AssignOrReuseApertureChannel(Vector3 incomingWorldPos)
     {
         Vector3 corePos = CorePosition;
         float maxRad = maxApertureAngleDeg * Mathf.Deg2Rad;
-        ApertureChannel ch = _apertures[0];
+        float minCos = Mathf.Cos(minAngularSeparationDeg * Mathf.Deg2Rad);
 
-        if (ch == null)
+        Vector3 toIncoming = incomingWorldPos - corePos;
+        Vector3 approachDir = toIncoming.sqrMagnitude > 0.0001f ? toIncoming.normalized : transform.forward;
+
+        int closestActiveIndex = -1;
+        float bestActiveDot = -2f;
+        int firstFreeIndex = -1;
+
+        for (int i = 0; i < MaxApertures; i++)
         {
-            return corePos;
+            ApertureChannel ch = _apertures[i];
+            if (ch == null) continue;
+
+            if (IsChannelOpenOrOpening(ch))
+            {
+                float d = Vector3.Dot(approachDir, ch.worldDirection);
+                if (d > bestActiveDot)
+                {
+                    bestActiveDot = d;
+                    closestActiveIndex = i;
+                }
+            }
+            else if (firstFreeIndex < 0)
+            {
+                firstFreeIndex = i;
+            }
         }
 
-        if (HasActiveAperture)
+        // 1. Se esiste già un varco entro la separazione minima (~70°), lo riutilizza
+        if (closestActiveIndex >= 0 && bestActiveDot >= minCos)
         {
-            // Il varco è già aperto: rimane fisso dov'è stato creato.
-            // Rinnova il grace timer per consentire l'ingresso di tutti i frammenti successivi.
-            ch.graceTimer = gracePeriod;
-            ch.targetRadius = maxRad;
-            return corePos + (ch.worldDirection * GetSphereWorldRadius());
+            KeepApertureAlive(closestActiveIndex);
+            return closestActiveIndex;
         }
 
-        // Il varco era chiuso: questo è il primo frammento.
-        // Fissiamo in modo permanente per questa apertura la direzione solidale alla sfera.
-        Vector3 toShard = shardPos - corePos;
-        Vector3 approachDir = toShard.sqrMagnitude > 0.0001f ? toShard.normalized : transform.forward;
+        // 2. Altrimenti, se c'è uno slot libero (< 4 varchi), apre una nuova iride in questa direzione
+        if (firstFreeIndex >= 0)
+        {
+            ApertureChannel freeCh = _apertures[firstFreeIndex];
+            freeCh.localDirection = transform.InverseTransformDirection(approachDir).normalized;
+            freeCh.worldDirection = transform.TransformDirection(freeCh.localDirection).normalized;
+            freeCh.targetRadius = maxRad;
+            freeCh.graceTimer = gracePeriod;
+            freeCh.isActive = true;
+            return firstFreeIndex;
+        }
 
-        ch.localDirection = transform.InverseTransformDirection(approachDir).normalized;
-        ch.worldDirection = transform.TransformDirection(ch.localDirection).normalized;
-        ch.targetRadius = maxRad;
-        ch.graceTimer = gracePeriod;
-        ch.isActive = true;
+        // 3. Se tutti e 4 i varchi sono già occupati, instrada verso il varco attivo angolarmente più vicino
+        if (closestActiveIndex >= 0)
+        {
+            KeepApertureAlive(closestActiveIndex);
+            return closestActiveIndex;
+        }
 
-        return corePos + (ch.worldDirection * GetSphereWorldRadius());
+        return -1;
     }
 
     /// <summary>
-    /// Notifica che un frammento ha varcato il foro esterno ed è entrato nel nucleo.
-    /// Rinnova il grace timer per mantenere aperta la porta per i compagni successivi.
+    /// Mantiene aperto e rinnova il grace timer per uno specifico canale [0..3].
+    /// </summary>
+    public void KeepApertureAlive(int channelIndex)
+    {
+        if (channelIndex < 0 || channelIndex >= MaxApertures) return;
+        ApertureChannel ch = _apertures[channelIndex];
+        if (ch == null) return;
+
+        ch.graceTimer = gracePeriod;
+        ch.targetRadius = maxApertureAngleDeg * Mathf.Deg2Rad;
+        ch.isActive = true;
+    }
+
+    /// <summary>
+    /// Calcola posizione e direzione di approccio per un frammento che non ha ancora raggiunto il raggio di apertura:
+    /// se esiste un varco aperto entro minAngularSeparationDeg lungo la direzione di arrivo, punta lì;
+    /// altrimenti punta al lato della sfera rivolto verso il frammento per un ingresso naturale senza curve a S.
+    /// </summary>
+    public void GetApproachIntakePose(Vector3 approachReferencePos, out Vector3 intakePos, out Vector3 intakeForward)
+    {
+        Vector3 corePos = CorePosition;
+        float worldRadius = GetSphereWorldRadius();
+        float minCos = Mathf.Cos(minAngularSeparationDeg * Mathf.Deg2Rad);
+
+        Vector3 toApproach = approachReferencePos - corePos;
+        Vector3 approachDir = toApproach.sqrMagnitude > 0.0001f ? toApproach.normalized : GetIntakeForward();
+
+        int bestIdx = -1;
+        float bestDot = -2f;
+        for (int i = 0; i < MaxApertures; i++)
+        {
+            ApertureChannel ch = _apertures[i];
+            if (!IsChannelOpenOrOpening(ch)) continue;
+
+            float d = Vector3.Dot(approachDir, ch.worldDirection);
+            if (d > bestDot)
+            {
+                bestDot = d;
+                bestIdx = i;
+            }
+        }
+
+        if (bestIdx >= 0 && bestDot >= minCos)
+        {
+            intakeForward = _apertures[bestIdx].worldDirection;
+            intakePos = corePos + (intakeForward * worldRadius);
+            return;
+        }
+
+        intakeForward = approachDir;
+        intakePos = corePos + (approachDir * worldRadius);
+    }
+
+    /// <summary>
+    /// Compatibilità legacy: assegna/riusa un canale per la posizione indicata e restituisce il punto sulla superficie.
+    /// </summary>
+    public Vector3 NotifyShardApproaching(IridiumShard shard, Vector3 shardPos)
+    {
+        int channelIndex = AssignOrReuseApertureChannel(shardPos);
+        return GetApertureSurfacePosition(channelIndex);
+    }
+
+    /// <summary>
+    /// Notifica che un frammento ha varcato uno specifico foro ed è entrato nel nucleo.
+    /// </summary>
+    public void NotifyShardEntered(int channelIndex)
+    {
+        if (channelIndex >= 0 && channelIndex < MaxApertures)
+        {
+            KeepApertureAlive(channelIndex);
+        }
+        else
+        {
+            int fallbackIdx = GetFirstActiveChannelIndex();
+            if (fallbackIdx >= 0) KeepApertureAlive(fallbackIdx);
+        }
+    }
+
+    /// <summary>
+    /// Compatibilità legacy: rinnova il grace timer sul primo varco attivo.
     /// </summary>
     public void NotifyShardEntered(IridiumShard shard, Vector3 entryPoint)
     {
-        ApertureChannel ch = _apertures[0];
-        if (ch != null && (ch.isActive || ch.currentRadius > 0.005f))
-        {
-            ch.graceTimer = gracePeriod;
-            ch.targetRadius = maxApertureAngleDeg * Mathf.Deg2Rad;
-        }
+        NotifyShardEntered(-1);
     }
 
     /// <summary>
-    /// Attiva un micro-lampo ad alta intensità nel nucleo centrale viola quando il frammento si dissolve.
+    /// Attiva un micro-lampo sul nucleo centrale viola e, in modo mirato, sulla sola iride d'ingresso.
     /// </summary>
-    public void TriggerCoreAbsorptionFlash()
+    public void TriggerCoreAbsorptionFlash(int channelIndex = -1)
     {
         _coreFlashIntensity = 1.0f;
         if (coreRenderer != null && _coreMpb != null)
@@ -591,6 +1308,16 @@ public class IridiumVaultController : MonoBehaviour
             coreRenderer.GetPropertyBlock(_coreMpb);
             _coreMpb.SetFloat(AbsorptionFlashProp, _coreFlashIntensity);
             coreRenderer.SetPropertyBlock(_coreMpb);
+        }
+
+        int targetIdx = channelIndex;
+        if (targetIdx < 0 || targetIdx >= MaxApertures)
+        {
+            targetIdx = GetFirstActiveChannelIndex();
+        }
+        if (targetIdx >= 0 && _apertures[targetIdx] != null)
+        {
+            _apertures[targetIdx].flashIntensity = 1.0f;
         }
     }
 
@@ -682,7 +1409,11 @@ public class IridiumVaultController : MonoBehaviour
     {
         if (capacityText != null)
         {
-            capacityText.text = $"{currentStoredIridium} / {maxCapacity}";
+            int effCap = GetEffectiveMaxCapacity();
+            int displayStored = useGlobalPureIridiumForFill && GameManager.Instance != null
+                ? Mathf.Min(effCap, (int)System.Math.Min(effCap, GameManager.Instance.PureIridium.ToDouble()))
+                : currentStoredIridium;
+            capacityText.text = $"{displayStored} / {effCap}";
         }
 
         if (vaultRenderer != null && !string.IsNullOrEmpty(shaderFillProperty))
@@ -692,6 +1423,81 @@ public class IridiumVaultController : MonoBehaviour
                 vaultRenderer.material.SetFloat(shaderFillProperty, FillRatio);
             }
         }
+    }
+
+    private void EnsureClickCollider()
+    {
+        MeshFilter mf = GetComponent<MeshFilter>();
+        MeshCollider mc = GetComponent<MeshCollider>();
+
+        if (mc != null)
+        {
+            Mesh meshToAssign = _generatedTiledMesh != null ? _generatedTiledMesh : (mf != null ? mf.sharedMesh : null);
+            if (meshToAssign != null && mc.sharedMesh != meshToAssign)
+            {
+                mc.sharedMesh = meshToAssign;
+            }
+
+            if (mc.sharedMesh != null)
+            {
+                mc.enabled = true;
+                return;
+            }
+        }
+
+        Collider existingCol = GetComponent<Collider>();
+        if (existingCol != null && !(existingCol is MeshCollider))
+        {
+            existingCol.enabled = true;
+            return;
+        }
+
+        SphereCollider sc = GetComponent<SphereCollider>();
+        if (sc == null)
+        {
+            sc = gameObject.AddComponent<SphereCollider>();
+        }
+        sc.center = _cachedSphereCenterOS;
+        sc.radius = _capturedBaseLocalRadius > 0.001f ? _capturedBaseLocalRadius : 0.5f;
+        sc.enabled = true;
+    }
+
+    private void OnMouseDown()
+    {
+        _pointerDownOnVault = false;
+        if (!_isVaultVisible || !_isVaultBuilt) return;
+        if (Input.touchCount > 1 || IsPointerOverUI()) return;
+
+        _pointerDownOnVault = true;
+        _pointerDownPos = GetCurrentPointerPosition();
+    }
+
+    private void OnMouseUpAsButton()
+    {
+        if (!_pointerDownOnVault) return;
+        _pointerDownOnVault = false;
+
+        if (!_isVaultVisible || !_isVaultBuilt) return;
+        if (Input.touchCount > 1 || IsPointerOverUI()) return;
+
+        if (Vector2.Distance(_pointerDownPos, GetCurrentPointerPosition()) > clickMaxDragPixels) return;
+
+        IridiumStatePanelUI.OpenIridiumPanel();
+    }
+
+    private static Vector2 GetCurrentPointerPosition()
+    {
+        return Input.touchCount > 0 ? Input.GetTouch(0).position : (Vector2)Input.mousePosition;
+    }
+
+    private static bool IsPointerOverUI()
+    {
+        if (EventSystem.current == null) return false;
+        if (Input.touchCount > 0)
+        {
+            return EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId);
+        }
+        return EventSystem.current.IsPointerOverGameObject();
     }
 
     private void OnDrawGizmosSelected()
@@ -706,11 +1512,12 @@ public class IridiumVaultController : MonoBehaviour
 
         if (Application.isPlaying)
         {
-            for (int i = 0; i < 2; i++)
+            Color[] gizmoCols = { Color.cyan, Color.magenta, Color.yellow, Color.green };
+            for (int i = 0; i < MaxApertures; i++)
             {
                 if (_apertures[i] != null && _apertures[i].currentRadius > 0.001f)
                 {
-                    Gizmos.color = i == 0 ? Color.cyan : Color.magenta;
+                    Gizmos.color = gizmoCols[i % gizmoCols.Length];
                     Vector3 apCenter = core + (_apertures[i].worldDirection * r);
                     Gizmos.DrawSphere(apCenter, r * 0.25f);
                     Gizmos.DrawRay(apCenter, _apertures[i].worldDirection * (r * 2f));

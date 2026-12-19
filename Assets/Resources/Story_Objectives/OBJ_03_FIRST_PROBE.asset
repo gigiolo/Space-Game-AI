@@ -16,7 +16,7 @@ MonoBehaviour:
   orderIndex: 3
   storyPhase: 1
   title: Lancia la Prima Sonda
-  description: Apri la Mappa 3D e invia una sonda verso una destinazione del Tier
+  description: Apri la Mappa 3D e invia una sonda verso una destinazione della Fascia
     1.
   objectiveType: 7
   targetIntValue: 1

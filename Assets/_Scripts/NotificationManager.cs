@@ -36,6 +36,7 @@ public class NotificationManager : MonoBehaviour
     public static NotificationManager Instance;
 
     public static readonly Color DEFAULT_PURPLE = new Color(0.7372549f, 0.07450981f, 0.99607843f, 1f);
+    public static readonly Color DEFAULT_IRIDIUM_CYAN = new Color(0f, 0.8980392f, 1f, 1f); // #00E5FF
 
     public const string LOGISTICS_NOTIFICATION_ID = "LOGISTICS_BOTTLENECK";
     public const string THEORY_NOTIFICATION_PREFIX = "THEORY_READY_";
@@ -52,10 +53,10 @@ public class NotificationManager : MonoBehaviour
     [Header("Icone Standard (Legacy Fallback)")]
     public Sprite giftIcon;
     public Sprite moneyIcon;
-    public Sprite adsIcon;
     public Sprite probeIcon;
     public Sprite logisticsAlertIcon;
     public Sprite theoryIcon;
+    public Sprite iridiumBonusIcon;
 
     private List<NotificationButtonUI> _activeButtons = new List<NotificationButtonUI>();
 
@@ -88,21 +89,21 @@ public class NotificationManager : MonoBehaviour
         if (logisticsAlertIcon == null)
             logisticsAlertIcon = Resources.Load<Sprite>("Icons/Research_Icons/electric-factory") ?? Resources.Load<Sprite>("Icons/prompt");
 
-        if (adsIcon == null)
-            adsIcon = Resources.Load<Sprite>("Icons/radio") ?? Resources.Load<Sprite>("radio");
-
         if (giftIcon == null)
             giftIcon = Resources.Load<Sprite>("Icons/gift") ?? Resources.Load<Sprite>("gift");
 
-        EnsureCategoryStyle(NotificationCategory.ProbeArrival, "Arrivo Sonda", ref probeIcon, "Icons/satellite");
-        EnsureCategoryStyle(NotificationCategory.EnergyBonus, "Bonus Energia", ref moneyIcon, "Icons/flash");
-        EnsureCategoryStyle(NotificationCategory.PhysicalTheory, "Teoria Fisica", ref theoryIcon, "Icons/atomic");
-        EnsureCategoryStyle(NotificationCategory.LogisticsAlert, "Limite Logistico", ref logisticsAlertIcon, "Icons/Research_Icons/electric-factory", "Icons/prompt");
-        EnsureCategoryStyle(NotificationCategory.RadioTransmission, "Trasmissione Radio", ref adsIcon, "Icons/radio");
-        EnsureCategoryStyle(NotificationCategory.GenericReward, "Ricompensa Generica", ref giftIcon, "Icons/gift");
+        if (iridiumBonusIcon == null)
+            iridiumBonusIcon = Resources.Load<Sprite>("Icons/iridium") ?? Resources.Load<Sprite>("iridium");
+
+        EnsureCategoryStyle(NotificationCategory.ProbeArrival, "Arrivo Sonda", ref probeIcon, null, null, "Icons/satellite");
+        EnsureCategoryStyle(NotificationCategory.EnergyBonus, "Bonus Energia", ref moneyIcon, null, null, "Icons/flash");
+        EnsureCategoryStyle(NotificationCategory.PhysicalTheory, "Teoria Fisica", ref theoryIcon, null, null, "Icons/atomic");
+        EnsureCategoryStyle(NotificationCategory.LogisticsAlert, "Limite Logistico", ref logisticsAlertIcon, null, null, "Icons/Research_Icons/electric-factory", "Icons/prompt");
+        EnsureCategoryStyle(NotificationCategory.GenericReward, "Ricompensa Generica", ref giftIcon, null, null, "Icons/gift");
+        EnsureCategoryStyle(NotificationCategory.IridiumBonus, "Convoglio Iridio Bonus", ref iridiumBonusIcon, DEFAULT_IRIDIUM_CYAN, DEFAULT_IRIDIUM_CYAN, "Icons/iridium");
     }
 
-    private void EnsureCategoryStyle(NotificationCategory category, string name, ref Sprite fallbackField, params string[] resourcePaths)
+    private void EnsureCategoryStyle(NotificationCategory category, string name, ref Sprite fallbackField, Color? defaultRingCol = null, Color? defaultIconCol = null, params string[] resourcePaths)
     {
         NotificationCategoryStyle existing = categoryStyles.Find(s => s.category == category);
         if (existing == null)
@@ -117,7 +118,12 @@ public class NotificationManager : MonoBehaviour
                 }
             }
 
-            existing = new NotificationCategoryStyle(category, name, resolvedIcon, DEFAULT_PURPLE, DEFAULT_PURPLE);
+            existing = new NotificationCategoryStyle(
+                category,
+                name,
+                resolvedIcon,
+                defaultRingCol ?? DEFAULT_PURPLE,
+                defaultIconCol ?? DEFAULT_PURPLE);
             categoryStyles.Add(existing);
         }
         else
@@ -185,14 +191,6 @@ public class NotificationManager : MonoBehaviour
     private void Start()
     {
         if (popupWindow) popupWindow.Close();
-    }
-
-    private void Update()
-    {
-        if (Input.GetKeyDown(KeyCode.A))
-        {
-            SpawnRadioSignalAd();
-        }
     }
 
     public NotificationButtonUI SpawnNotification(NotificationData data)
@@ -367,12 +365,12 @@ public class NotificationManager : MonoBehaviour
     public void TestSpawnGift()
     {
         SpawnNotification(new NotificationData(
-            "Free Energy", 
-            "A gift from the stars!", 
+            "Energia Gratuita", 
+            "Un dono dalle stelle!", 
             GetCategoryIcon(NotificationCategory.EnergyBonus) ?? moneyIcon, 
             () => { GameManager.Instance.AddInstantEmitters(5); }, 
             false,
-            "Claim",
+            "Riscuoti",
             "",
             NotificationCategory.EnergyBonus
         ));
@@ -381,59 +379,14 @@ public class NotificationManager : MonoBehaviour
     public void SpawnRandomReward()
     {
         SpawnNotification(new NotificationData(
-            "Mystery Box", 
-            "Contains 100 Energy", 
+            "Capsula Misteriosa", 
+            "Contiene 100 Energia", 
             GetCategoryIcon(NotificationCategory.GenericReward) ?? giftIcon, 
             () => { GameManager.Instance.AddEnergy(100); }, 
             false,
-            "Claim",
+            "Riscuoti",
             "",
             NotificationCategory.GenericReward
-        ));
-    }
-
-    public void SpawnRadioSignalAd()
-    {
-        // --- NUOVO: CONTROLLO IMPOSTAZIONI ---
-        // Se le pubblicità sono spente, impediamo la generazione del segnale radio
-        if (PlayerPrefs.GetInt("Setting_Ads", 1) == 0)
-        {
-            return;
-        }
-        // ------------------------------------
-
-        int iridiumRewardAmount = 2;
-        Sprite icon = GetCategoryIcon(NotificationCategory.RadioTransmission) ?? adsIcon;
-
-        SpawnNotification(new NotificationData(
-            "Trasmissione Sconosciuta", 
-            "Segnale radio di origine terrestre intercettato.\nDecodificare la trasmissione visiva?\n\n<color=#FF00FF>Ricompensa: +" + iridiumRewardAmount + " Iridio Puro</color>", 
-            icon, 
-            () => {
-                if (AdsManager.Instance != null)
-                {
-                    AdsManager.Instance.ShowRewardedAd(() => 
-                    {
-                        if (GameManager.Instance != null)
-                        {
-                            GameManager.Instance.AddPureIridium(iridiumRewardAmount);
-                        }
-                        
-                        if (ShipTerminalController.Instance != null)
-                        {
-                            ShipTerminalController.Instance.ShowSystemMessage("DECODIFICA COMPLETATA. DATI COMMERCIALI TERRESTRI CONVERTITI IN IRIDIO.");
-                        }
-                    });
-                }
-                else
-                {
-                    Debug.LogError("[NotificationManager] AdsManager non trovato! Assicurati di aver messo il prefab nella scena.");
-                }
-            }, 
-            true,
-            "Guarda",
-            "",
-            NotificationCategory.RadioTransmission
         ));
     }
 }

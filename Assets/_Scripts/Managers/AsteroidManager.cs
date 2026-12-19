@@ -57,8 +57,28 @@ public class AsteroidManager : MonoBehaviour
         HandleInput();
     }
 
+    public bool HasActiveAsteroids
+    {
+        get
+        {
+            _spawnedAsteroids.RemoveAll(a => a == null);
+            return _spawnedAsteroids.Count > 0;
+        }
+    }
+
+    public bool ForceSpawnTutorialAsteroid()
+    {
+        if (!CanSpawnAsteroids() || HasActiveAsteroids) return false;
+        SpawnAsteroid();
+        ResetTimer();
+        return HasActiveAsteroids;
+    }
+
     private bool CanSpawnAsteroids()
     {
+        if (!OrbitalStationManager.IsIridiumVaultReady())
+            return false;
+
         if (TutorialManager.Instance != null)
         {
             if (TutorialManager.Instance.disableTutorial || !TutorialManager.Instance.enabled)

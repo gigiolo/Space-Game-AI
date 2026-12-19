@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 36_res_t10_prod
   title: Generatore di Entropia
-  description: Moltiplica ESPONENZIALMENTE la produzione (x3 per livello).
+  description: Moltiplica ESPONENZIALMENTE la produzione (x1.44 per livello).
   icon: {fileID: 21300000, guid: 62a540490f6b6f7830d40be3cfa897e1, type: 3}
   costType: 0
   tier: 10
   type: 1
   target: 0
-  bonusValue: 3
+  bonusValue: 1.44
   isExponentialBonus: 1
   costCurve: 1
   baseCost:
     mantissa: 3.5
     exponent: 23
   costFactor: 2.4
-  maxLevel: 6
+  maxLevel: 5
   manualCosts: []

@@ -362,62 +362,41 @@ public class UniversalSectorsTestSuite
     }
 
     [Test]
-    public void Test08_HeliocentricLaunchWindow_IsBackShiftedFromStarAureliaAxis()
+    public void Test08_AllTiers_AreStationaryDeepSpace_WithNoOrbitOrLaunchWindow()
     {
+        SectorTargetSO[] universal = Resources.LoadAll<SectorTargetSO>("Sectors/Universal");
+        Assert.IsNotNull(universal);
+        Assert.AreEqual(15, universal.Length);
+
+        foreach (var sec in universal)
+        {
+            Assert.AreEqual(SectorTargetSO.OrbitKinematicType.StationarySpaceObject, sec.kinematicType,
+                $"{sec.id} deve usare cinematica StationarySpaceObject.");
+            Assert.IsFalse(sec.hasEllipticalOrbit, $"{sec.id} non deve avere orbite attorno al centro.");
+            Assert.IsTrue(sec.enableSelfRotation, $"{sec.id} deve avere rotazione assiale attiva.");
+            Assert.GreaterOrEqual(sec.distanceLightYears, 0.5f, $"{sec.id} deve trovarsi fuori dal sistema stellare (>= 0.5 AL).");
+        }
+
         GameObject go = new GameObject("TestOrbitRenderer");
-        SectorTargetSO sector = ScriptableObject.CreateInstance<SectorTargetSO>();
+        SectorTargetSO mock = ScriptableObject.CreateInstance<SectorTargetSO>();
         try
         {
             var orbit = go.AddComponent<HolographicOrbitRenderer>();
-            orbit.starDirection = new Vector3(-0.35f, 0f, 0.936f);
-            orbit.launchWindowHalfSpanDegrees = 30f;
-            orbit.launchWindowMaxBackShiftDegrees = 15f;
+            for (int t = 1; t <= 5; t++)
+            {
+                mock.id = $"Test_T{t}";
+                mock.tierDistanceLevel = t;
+                mock.kinematicType = SectorTargetSO.OrbitKinematicType.Auto;
+                orbit.Setup(mock, null, t, 0, 3, null);
 
-            Vector3 dir = orbit.starDirection.normalized;
-            float playerAngleDeg = Mathf.Repeat(Mathf.Atan2(-dir.z, -dir.x) * Mathf.Rad2Deg, 360f);
-
-            // Caso 1: Volo lungo (si arresta al massimo arretramento configurato, sia per orbite interne che esterne)
-            sector.id = "Test_T2_Long";
-            sector.tierDistanceLevel = 2;
-            sector.durationSeconds = 120;
-            sector.heliocentricOrbitRelation = SectorTargetSO.HeliocentricOrbitRelation.External;
-            orbit.Setup(sector, null, 2, 0, 3, null);
-
-            float idealExternal = orbit.GetIdealLaunchWindowAngleDeg();
-            float deltaExternal = Mathf.DeltaAngle(playerAngleDeg, idealExternal);
-            Assert.AreEqual(-15f, deltaExternal, 0.05f);
-
-            sector.heliocentricOrbitRelation = SectorTargetSO.HeliocentricOrbitRelation.Internal;
-            orbit.Setup(sector, null, 2, 0, 3, null);
-            float idealInternal = orbit.GetIdealLaunchWindowAngleDeg();
-            float deltaInternal = Mathf.DeltaAngle(playerAngleDeg, idealInternal);
-            Assert.AreEqual(-15f, deltaInternal, 0.05f);
-
-            // Verifica coerenza IsLaunchWindowOpen: appena entrato, dentro e appena fuori
-            float omega = 360f / orbit.orbitalPeriodSeconds;
-            float currentBase = orbit.GetCurrentOrbitalAngleDeg();
-
-            orbit.currentAnomalyDegrees = Mathf.Repeat(orbit.currentAnomalyDegrees + Mathf.DeltaAngle(currentBase, idealInternal), 360f);
-            Assert.IsTrue(orbit.IsLaunchWindowOpen(out float waitOpen, out float winDur));
-            Assert.AreEqual(0f, waitOpen, 0.001f);
-            Assert.AreEqual(60f / omega, winDur, 0.05f);
-
-            // Appena prima dell'ingresso nella finestra (10 gradi prima di idealInternal - halfSpan)
-            float beforeEntrance = Mathf.Repeat(idealInternal - orbit.launchWindowHalfSpanDegrees - 10f, 360f);
-            orbit.currentAnomalyDegrees = Mathf.Repeat(orbit.currentAnomalyDegrees + Mathf.DeltaAngle(orbit.GetCurrentOrbitalAngleDeg(), beforeEntrance), 360f);
-            Assert.IsFalse(orbit.IsLaunchWindowOpen(out float waitBefore, out _));
-            Assert.AreEqual(10f / omega, waitBefore, 0.1f);
-
-            // Caso 2: Volo molto rapido (arretramento proporzionale a omega * durata / 2 < maxBackShift)
-            sector.durationSeconds = 4;
-            orbit.Setup(sector, null, 2, 0, 3, null);
-            float expectedFastShift = (360f / orbit.orbitalPeriodSeconds) * 2f;
-            float idealFast = orbit.GetIdealLaunchWindowAngleDeg();
-            Assert.AreEqual(-expectedFastShift, Mathf.DeltaAngle(playerAngleDeg, idealFast), 0.1f);
+                Assert.IsTrue(orbit.isStationarySpaceObject, $"Tier {t} deve essere stazionario.");
+                Assert.IsFalse(orbit.isHeliocentricArc, $"Tier {t} non deve avere arco eliocentrico.");
+                Assert.IsFalse(orbit.hasEllipticalOrbit, $"Tier {t} non deve avere orbita ellittica.");
+            }
         }
         finally
         {
-            UnityEngine.Object.DestroyImmediate(sector);
+            UnityEngine.Object.DestroyImmediate(mock);
             UnityEngine.Object.DestroyImmediate(go);
         }
     }

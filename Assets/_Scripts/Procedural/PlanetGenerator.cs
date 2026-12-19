@@ -20,8 +20,12 @@ public class PlanetGenerator : MonoBehaviour
     private GameObject _cloudsObj;
     private MeshRenderer _cloudsRenderer;
     private GameObject _backgroundHeroObj;
+    private GameObject _bgSurfaceObj;
     private MeshRenderer _bgSurfaceRenderer;
+    private GameObject _bgAtmosphereObj;
     private MeshRenderer _bgAtmosphereRenderer;
+    private GameObject _bgCloudsObj;
+    private MeshRenderer _bgCloudsRenderer;
     private Transform _cachedSunLight;
     private float _lightSearchTimer = 1.0f;
     
@@ -48,6 +52,106 @@ public class PlanetGenerator : MonoBehaviour
     private MaterialPropertyBlock _cloudsMpb;
     private MaterialPropertyBlock _bgSurfaceMpb;
     private MaterialPropertyBlock _bgAtmosphereMpb;
+    private MaterialPropertyBlock _bgCloudsMpb;
+
+    private struct BodyVisualParams
+    {
+        public int resolution;
+        public float radius;
+        public Texture2D albedoMap;
+        public Texture2D normalMap;
+        public Texture2D emissionMap;
+        public Color tintColor;
+        public bool isGasGiantShader;
+        public bool hasSpecularGlint;
+        public Texture2D specularMask;
+        public float specularIntensity;
+        public float specularSmoothness;
+        public Color specularColor;
+        public bool hasAtmosphere;
+        public Color atmosphereColor;
+        public Color sunsetColor;
+        public float atmosphereHeight;
+        public float fresnelPower;
+        public float surfaceHazeIntensity;
+        public float surfaceHazePower;
+        public bool hasClouds;
+        public Texture2D cloudTexture;
+        public Color cloudColor;
+        public float cloudDensity;
+        public float cloudHeight;
+        public float cloudRotationSpeed;
+        public float cloudShadowIntensity;
+        public float cloudShadowOffset;
+
+        public static BodyVisualParams FromVisualData(PlanetVisualData d, float radiusScale = 1f, bool isGasGiant = false)
+        {
+            return new BodyVisualParams
+            {
+                resolution = d.resolution,
+                radius = Mathf.Max(0.05f, d.radius * radiusScale),
+                albedoMap = d.albedoMap,
+                normalMap = d.normalMap,
+                emissionMap = d.emissionMap,
+                tintColor = d.tintColor,
+                isGasGiantShader = isGasGiant,
+                hasSpecularGlint = d.hasSpecularGlint,
+                specularMask = d.specularMask,
+                specularIntensity = d.specularIntensity,
+                specularSmoothness = d.specularSmoothness,
+                specularColor = d.specularColor,
+                hasAtmosphere = d.hasAtmosphere,
+                atmosphereColor = d.atmosphereColor,
+                sunsetColor = d.sunsetColor,
+                atmosphereHeight = d.atmosphereHeight,
+                fresnelPower = d.fresnelPower,
+                surfaceHazeIntensity = d.surfaceHazeIntensity,
+                surfaceHazePower = d.surfaceHazePower,
+                hasClouds = d.hasClouds,
+                cloudTexture = d.cloudTexture,
+                cloudColor = d.cloudColor,
+                cloudDensity = d.cloudDensity,
+                cloudHeight = d.cloudHeight,
+                cloudRotationSpeed = d.cloudRotationSpeed,
+                cloudShadowIntensity = d.cloudShadowIntensity,
+                cloudShadowOffset = d.cloudShadowOffset
+            };
+        }
+
+        public static BodyVisualParams FromBackgroundConfig(BackgroundCelestialConfig bg)
+        {
+            return new BodyVisualParams
+            {
+                resolution = bg.resolution,
+                radius = Mathf.Max(0.5f, bg.radius),
+                albedoMap = bg.albedoMap,
+                normalMap = bg.normalMap,
+                emissionMap = bg.emissionMap,
+                tintColor = bg.tintColor,
+                isGasGiantShader = bg.isGasGiantShader,
+                hasSpecularGlint = bg.hasSpecularGlint,
+                specularMask = bg.specularMask,
+                specularIntensity = bg.specularIntensity,
+                specularSmoothness = bg.specularSmoothness,
+                specularColor = bg.specularColor,
+                hasAtmosphere = bg.hasAtmosphere,
+                atmosphereColor = bg.atmosphereColor,
+                sunsetColor = bg.sunsetColor,
+                atmosphereHeight = bg.atmosphereHeight,
+                fresnelPower = bg.fresnelPower,
+                surfaceHazeIntensity = bg.surfaceHazeIntensity,
+                surfaceHazePower = bg.surfaceHazePower,
+                hasClouds = bg.hasClouds,
+                cloudTexture = bg.cloudTexture,
+                cloudColor = bg.cloudColor,
+                cloudDensity = bg.cloudDensity,
+                cloudHeight = bg.cloudHeight,
+                cloudRotationSpeed = bg.cloudRotationSpeed,
+                cloudShadowIntensity = bg.cloudShadowIntensity,
+                cloudShadowOffset = bg.cloudShadowOffset
+            };
+        }
+    }
 
     private static readonly int SunDirID = Shader.PropertyToID("_SunDirection");
     private static readonly int PlanetPosID = Shader.PropertyToID("_PlanetPosition");
@@ -82,59 +186,73 @@ public class PlanetGenerator : MonoBehaviour
     {
         // Aggiorna l'illuminazione solare su superficie, nuvole e atmosfera in tempo reale a ZERO allocazioni GC
         bool hasForeground = _surfaceRenderer != null || _cloudsRenderer != null || _atmosphereRenderer != null;
-        bool hasBackground = _bgSurfaceRenderer != null || _bgAtmosphereRenderer != null;
+        bool hasBackground = _bgSurfaceRenderer != null || _bgCloudsRenderer != null || _bgAtmosphereRenderer != null;
         if (hasForeground || hasBackground)
         {
             Transform sunLight = ResolveSunLight(allowPeriodicSearch: true);
             if (sunLight != null)
             {
                 Vector3 sunDir = -sunLight.forward;
-                Vector3 planetPos = transform.position;
-
-                if (_surfaceRenderer != null && _surfaceMpb != null)
+                if (hasForeground)
                 {
-                    _surfaceMpb.SetVector(SunDirID, sunDir);
-                    _surfaceMpb.SetVector(PlanetPosID, planetPos);
-                    if (_cloudsObj != null)
-                    {
-                        float cloudUOffset = _cloudsObj.transform.localEulerAngles.y * (1f / 360f);
-                        _surfaceMpb.SetFloat(CloudRotOffsetID, cloudUOffset);
-                    }
-                    _surfaceRenderer.SetPropertyBlock(_surfaceMpb);
+                    UpdateBodyLighting(
+                        transform.position,
+                        _surfaceRenderer, _surfaceMpb, _surfaceObj != null ? _surfaceObj.transform : null,
+                        _cloudsRenderer, _cloudsMpb, _cloudsObj != null ? _cloudsObj.transform : null,
+                        _atmosphereRenderer, _atmosphereMpb,
+                        sunDir);
                 }
 
-                if (_cloudsRenderer != null && _cloudsMpb != null)
+                if (_backgroundHeroObj != null && hasBackground)
                 {
-                    _cloudsMpb.SetVector(SunDirID, sunDir);
-                    _cloudsMpb.SetVector(PlanetPosID, planetPos);
-                    _cloudsRenderer.SetPropertyBlock(_cloudsMpb);
-                }
-
-                if (_atmosphereRenderer != null && _atmosphereMpb != null)
-                {
-                    _atmosphereMpb.SetVector(SunDirID, sunDir);
-                    _atmosphereMpb.SetVector(PlanetPosID, planetPos);
-                    _atmosphereRenderer.SetPropertyBlock(_atmosphereMpb);
-                }
-
-                if (_backgroundHeroObj != null)
-                {
-                    Vector3 bgPos = _backgroundHeroObj.transform.position;
-                    if (_bgSurfaceRenderer != null && _bgSurfaceMpb != null)
-                    {
-                        _bgSurfaceMpb.SetVector(SunDirID, sunDir);
-                        _bgSurfaceMpb.SetVector(PlanetPosID, bgPos);
-                        _bgSurfaceRenderer.SetPropertyBlock(_bgSurfaceMpb);
-                    }
-
-                    if (_bgAtmosphereRenderer != null && _bgAtmosphereMpb != null)
-                    {
-                        _bgAtmosphereMpb.SetVector(SunDirID, sunDir);
-                        _bgAtmosphereMpb.SetVector(PlanetPosID, bgPos);
-                        _bgAtmosphereRenderer.SetPropertyBlock(_bgAtmosphereMpb);
-                    }
+                    UpdateBodyLighting(
+                        _backgroundHeroObj.transform.position,
+                        _bgSurfaceRenderer, _bgSurfaceMpb, _bgSurfaceObj != null ? _bgSurfaceObj.transform : null,
+                        _bgCloudsRenderer, _bgCloudsMpb, _bgCloudsObj != null ? _bgCloudsObj.transform : null,
+                        _bgAtmosphereRenderer, _bgAtmosphereMpb,
+                        sunDir);
                 }
             }
+        }
+    }
+
+    private void UpdateBodyLighting(
+        Vector3 bodyPos,
+        MeshRenderer surfaceRenderer,
+        MaterialPropertyBlock surfaceMpb,
+        Transform surfaceTransform,
+        MeshRenderer cloudsRenderer,
+        MaterialPropertyBlock cloudsMpb,
+        Transform cloudsTransform,
+        MeshRenderer atmosphereRenderer,
+        MaterialPropertyBlock atmosphereMpb,
+        Vector3 sunDir)
+    {
+        if (surfaceRenderer != null && surfaceMpb != null)
+        {
+            surfaceMpb.SetVector(SunDirID, sunDir);
+            surfaceMpb.SetVector(PlanetPosID, bodyPos);
+            if (cloudsTransform != null)
+            {
+                float surfaceYaw = surfaceTransform != null ? surfaceTransform.localEulerAngles.y : 0f;
+                float cloudUOffset = (cloudsTransform.localEulerAngles.y - surfaceYaw) * (1f / 360f);
+                surfaceMpb.SetFloat(CloudRotOffsetID, cloudUOffset);
+            }
+            surfaceRenderer.SetPropertyBlock(surfaceMpb);
+        }
+
+        if (cloudsRenderer != null && cloudsMpb != null)
+        {
+            cloudsMpb.SetVector(SunDirID, sunDir);
+            cloudsMpb.SetVector(PlanetPosID, bodyPos);
+            cloudsRenderer.SetPropertyBlock(cloudsMpb);
+        }
+
+        if (atmosphereRenderer != null && atmosphereMpb != null)
+        {
+            atmosphereMpb.SetVector(SunDirID, sunDir);
+            atmosphereMpb.SetVector(PlanetPosID, bodyPos);
+            atmosphereRenderer.SetPropertyBlock(atmosphereMpb);
         }
     }
 
@@ -177,16 +295,38 @@ public class PlanetGenerator : MonoBehaviour
             else DestroyImmediate(child);
         }
 
-        // 2. CREAZIONE MESH (Singola mesh condivisa per Surface e Atmo; aumenta la tassellazione per i pianeti giganti)
-        int effectiveResolution = data.resolution;
-        if (data.radius >= 5.0f) effectiveResolution = Mathf.Max(effectiveResolution, 6);
-        else if (data.radius >= 2.5f) effectiveResolution = Mathf.Max(effectiveResolution, 5);
-        Mesh planetMesh = IcosphereCreator.Create(effectiveResolution);
+        // 2. CREAZIONE MESH E LAYER DEL CORPO PRINCIPALE (LUNA / PIANETA)
+        if (_surfaceMpb == null) _surfaceMpb = new MaterialPropertyBlock();
+        if (_atmosphereMpb == null) _atmosphereMpb = new MaterialPropertyBlock();
+        if (_cloudsMpb == null) _cloudsMpb = new MaterialPropertyBlock();
 
-        // 3. LAYER SUPERFICIE
-        _surfaceObj = CreateLayer("Proc_Surface", data.radius, planetMesh, baseSurfaceMaterial);
-        _surfaceRenderer = _surfaceObj.GetComponent<MeshRenderer>();
-        ApplySurfaceProps(_surfaceRenderer, data);
+        BodyVisualParams fgParams = BodyVisualParams.FromVisualData(data, radiusScale: 1f, isGasGiant: false);
+        int effectiveResolution = fgParams.resolution;
+        if (fgParams.radius >= 5.0f) effectiveResolution = Mathf.Max(effectiveResolution, 6);
+        else if (fgParams.radius >= 2.5f) effectiveResolution = Mathf.Max(effectiveResolution, 5);
+        fgParams.resolution = effectiveResolution;
+
+        BuildBodyLayers(
+            transform,
+            fgParams,
+            "Proc_Surface",
+            "Proc_Atmosphere",
+            "Proc_Clouds",
+            20,
+            12,
+            0f,
+            _surfaceMpb,
+            _atmosphereMpb,
+            _cloudsMpb,
+            out _surfaceObj,
+            out _surfaceRenderer,
+            out _atmosphereObj,
+            out _atmosphereRenderer,
+            out _cloudsObj,
+            out _cloudsRenderer);
+
+        if (_atmosphereRenderer != null) _atmosphereRenderer.sortingOrder = 20;
+        if (_cloudsRenderer != null) _cloudsRenderer.sortingOrder = 12;
 
         // Sincronizza l'eventuale SphereCollider sul nodo del pianeta in modo che corrisponda al raggio reale
         SphereCollider planetCollider = GetComponent<SphereCollider>();
@@ -197,52 +337,6 @@ public class PlanetGenerator : MonoBehaviour
         if (planetCollider != null && data.radius > 0.05f)
         {
             planetCollider.radius = data.radius;
-        }
-
-        // 4. LAYER ATMOSFERA
-        if (data.hasAtmosphere)
-        {
-            float atmoHeight = Mathf.Max(data.atmosphereHeight, 1.01f);
-            float atmoRadius = data.radius * atmoHeight;
-            _atmosphereObj = CreateLayer("Proc_Atmosphere", atmoRadius, planetMesh, baseAtmosphereMaterial);
-            _atmosphereRenderer = _atmosphereObj.GetComponent<MeshRenderer>();
-            ApplyAtmosphereProps(_atmosphereRenderer, data);
-
-            if (_atmosphereRenderer != null)
-            {
-                _atmosphereRenderer.sortingOrder = 20; // Atmosfera sopra a tutto
-            }
-        }
-        else
-        {
-            _atmosphereObj = null;
-            _atmosphereRenderer = null;
-        }
-
-        // 5. LAYER NUVOLE
-        if (data.hasClouds && data.cloudTexture != null && baseCloudMaterial != null)
-        {
-            // Le nuvole usano la stessa sfera, leggermente sopra la superficie ma sotto l'atmosfera
-            float cloudHeight = Mathf.Max(data.cloudHeight, 1.004f);
-            float cloudRadius = data.radius * cloudHeight;
-            _cloudsObj = CreateLayer("Proc_Clouds", cloudRadius, planetMesh, baseCloudMaterial);
-            _cloudsRenderer = _cloudsObj.GetComponent<MeshRenderer>();
-            ApplyCloudProps(_cloudsRenderer, data);
-
-            // IMPORTANTE: sortingOrder = 12 posiziona le nuvole SOPRA la rete di emitter (10), linee (5) e città (2)
-            if (_cloudsRenderer != null)
-            {
-                _cloudsRenderer.sortingOrder = 12;
-            }
-
-            // Aggiungiamo il componente Rotator per farle girare indipendentemente
-            var cloudRotator = _cloudsObj.AddComponent<Rotator>();
-            cloudRotator.rotationSpeed = new Vector3(0, data.cloudRotationSpeed, 0); 
-        }
-        else
-        {
-            _cloudsObj = null;
-            _cloudsRenderer = null;
         }
 
         // 6. CORPO CELESTE GIGANTE SULLO SFONDO (Luna -> Gigante Gassoso / End-Game -> Stella o Buco Nero)
@@ -293,8 +387,12 @@ public class PlanetGenerator : MonoBehaviour
     private void GenerateBackgroundHero(PlanetVisualData data)
     {
         _backgroundHeroObj = null;
+        _bgSurfaceObj = null;
         _bgSurfaceRenderer = null;
+        _bgAtmosphereObj = null;
         _bgAtmosphereRenderer = null;
+        _bgCloudsObj = null;
+        _bgCloudsRenderer = null;
 
         if (data == null || data.backgroundHero == null || data.backgroundHero.mode == BackgroundCelestialMode.None)
         {
@@ -323,67 +421,119 @@ public class PlanetGenerator : MonoBehaviour
             return;
         }
 
-        float bgRadius = Mathf.Max(0.5f, bg.radius);
-        Mesh bgMesh = IcosphereCreator.Create(Mathf.Clamp(bg.resolution, 2, 6));
-
-        GameObject bgSurface = CreateLayerOnParent(_backgroundHeroObj.transform, "Proc_BgSurface", bgRadius, bgMesh, baseSurfaceMaterial);
-        _bgSurfaceRenderer = bgSurface.GetComponent<MeshRenderer>();
-        if (Mathf.Abs(bg.spinSpeed) > 0.001f)
+        BodyVisualParams bgParams;
+        if (bg.mode == BackgroundCelestialMode.VisualDataAsset)
         {
-            var rot = bgSurface.AddComponent<Rotator>();
-            rot.rotationSpeed = new Vector3(0f, bg.spinSpeed, 0f);
+            if (bg.backgroundVisualAsset == null)
+            {
+                Debug.LogWarning("[PlanetGenerator] BackgroundCelestialMode.VisualDataAsset attivo ma backgroundVisualAsset non assegnato.");
+                return;
+            }
+            bgParams = BodyVisualParams.FromVisualData(
+                bg.backgroundVisualAsset,
+                Mathf.Max(0.1f, bg.visualAssetScaleMultiplier),
+                bg.isGasGiantShader);
+        }
+        else
+        {
+            bgParams = BodyVisualParams.FromBackgroundConfig(bg);
         }
 
         if (_bgSurfaceMpb == null) _bgSurfaceMpb = new MaterialPropertyBlock();
-        ConfigureSurfaceMpb(
-            _bgSurfaceMpb,
-            _bgSurfaceRenderer,
-            bg.albedoMap,
-            null,
-            null,
-            bg.tintColor,
-            bgRadius,
-            bg.isGasGiantShader,
-            bg.hasAtmosphere,
-            bg.atmosphereColor,
-            bg.sunsetColor,
-            bg.surfaceHazeIntensity,
-            bg.surfaceHazePower,
-            false,
-            null,
-            0f,
-            0f,
-            0f,
-            false,
-            0f,
-            0.5f,
-            Color.white,
-            null,
-            _backgroundHeroObj.transform.position);
+        if (_bgAtmosphereMpb == null) _bgAtmosphereMpb = new MaterialPropertyBlock();
+        if (_bgCloudsMpb == null) _bgCloudsMpb = new MaterialPropertyBlock();
 
-        if (bg.hasAtmosphere && baseAtmosphereMaterial != null)
-        {
-            float atmoHeight = Mathf.Max(bg.atmosphereHeight, 1.01f);
-            GameObject bgAtmo = CreateLayerOnParent(_backgroundHeroObj.transform, "Proc_BgAtmosphere", bgRadius * atmoHeight, bgMesh, baseAtmosphereMaterial);
-            _bgAtmosphereRenderer = bgAtmo.GetComponent<MeshRenderer>();
-            if (_bgAtmosphereRenderer != null)
-            {
-                _bgAtmosphereRenderer.sortingOrder = -2;
-            }
-            if (_bgAtmosphereMpb == null) _bgAtmosphereMpb = new MaterialPropertyBlock();
-            ConfigureAtmosphereMpb(
-                _bgAtmosphereMpb,
-                _bgAtmosphereRenderer,
-                bg.atmosphereColor,
-                bg.sunsetColor,
-                bg.fresnelPower,
-                atmoHeight,
-                _backgroundHeroObj.transform.position);
-        }
+        BuildBodyLayers(
+            _backgroundHeroObj.transform,
+            bgParams,
+            "Proc_BgSurface",
+            "Proc_BgAtmosphere",
+            "Proc_BgClouds",
+            -2,
+            -3,
+            bg.spinSpeed,
+            _bgSurfaceMpb,
+            _bgAtmosphereMpb,
+            _bgCloudsMpb,
+            out _bgSurfaceObj,
+            out _bgSurfaceRenderer,
+            out _bgAtmosphereObj,
+            out _bgAtmosphereRenderer,
+            out _bgCloudsObj,
+            out _bgCloudsRenderer);
 
         if (bg.enableRing)
         {
-            CreateBackgroundRing(_backgroundHeroObj.transform, bgRadius, bg);
+            CreateBackgroundRing(_backgroundHeroObj.transform, bgParams.radius, bg);
+        }
+    }
+
+    private void BuildBodyLayers(
+        Transform parent,
+        BodyVisualParams p,
+        string surfaceName,
+        string atmosphereName,
+        string cloudsName,
+        int atmosphereSortingOrder,
+        int cloudsSortingOrder,
+        float surfaceSpinSpeed,
+        MaterialPropertyBlock surfaceMpb,
+        MaterialPropertyBlock atmosphereMpb,
+        MaterialPropertyBlock cloudsMpb,
+        out GameObject surfaceObj,
+        out MeshRenderer surfaceRenderer,
+        out GameObject atmosphereObj,
+        out MeshRenderer atmosphereRenderer,
+        out GameObject cloudsObj,
+        out MeshRenderer cloudsRenderer)
+    {
+        Mesh bodyMesh = IcosphereCreator.Create(Mathf.Clamp(p.resolution, 2, 6));
+        Vector3 bodyPos = parent.position;
+
+        surfaceObj = CreateLayerOnParent(parent, surfaceName, p.radius, bodyMesh, baseSurfaceMaterial);
+        surfaceRenderer = surfaceObj.GetComponent<MeshRenderer>();
+        if (Mathf.Abs(surfaceSpinSpeed) > 0.001f)
+        {
+            var rot = surfaceObj.AddComponent<Rotator>();
+            rot.rotationSpeed = new Vector3(0f, surfaceSpinSpeed, 0f);
+        }
+        ConfigureSurfaceMpb(surfaceMpb, surfaceRenderer, p, bodyPos);
+
+        if (p.hasAtmosphere && baseAtmosphereMaterial != null)
+        {
+            float atmoHeight = Mathf.Max(p.atmosphereHeight, 1.01f);
+            atmosphereObj = CreateLayerOnParent(parent, atmosphereName, p.radius * atmoHeight, bodyMesh, baseAtmosphereMaterial);
+            atmosphereRenderer = atmosphereObj.GetComponent<MeshRenderer>();
+            ConfigureAtmosphereMpb(atmosphereMpb, atmosphereRenderer, p, atmoHeight, bodyPos);
+            if (atmosphereRenderer != null)
+            {
+                atmosphereRenderer.sortingOrder = atmosphereSortingOrder;
+            }
+        }
+        else
+        {
+            atmosphereObj = null;
+            atmosphereRenderer = null;
+        }
+
+        if (p.hasClouds && p.cloudTexture != null && baseCloudMaterial != null)
+        {
+            float cloudHeight = Mathf.Max(p.cloudHeight, 1.004f);
+            cloudsObj = CreateLayerOnParent(parent, cloudsName, p.radius * cloudHeight, bodyMesh, baseCloudMaterial);
+            cloudsRenderer = cloudsObj.GetComponent<MeshRenderer>();
+            ConfigureCloudMpb(cloudsMpb, cloudsRenderer, p, bodyPos);
+            if (cloudsRenderer != null)
+            {
+                cloudsRenderer.sortingOrder = cloudsSortingOrder;
+            }
+
+            var cloudRotator = cloudsObj.AddComponent<Rotator>();
+            cloudRotator.rotationSpeed = new Vector3(0f, p.cloudRotationSpeed, 0f);
+        }
+        else
+        {
+            cloudsObj = null;
+            cloudsRenderer = null;
         }
     }
 
@@ -483,120 +633,70 @@ public class PlanetGenerator : MonoBehaviour
 
     // --- APPLICAZIONE PROPRIETÀ MATERIALI (MaterialPropertyBlock) ---
 
-    private void ApplySurfaceProps(MeshRenderer r, PlanetVisualData d)
-    {
-        if (_surfaceMpb == null) _surfaceMpb = new MaterialPropertyBlock();
-        ConfigureSurfaceMpb(
-            _surfaceMpb,
-            r,
-            d.albedoMap,
-            d.normalMap,
-            d.emissionMap,
-            d.tintColor,
-            d.radius,
-            false,
-            d.hasAtmosphere,
-            d.atmosphereColor,
-            d.sunsetColor,
-            d.surfaceHazeIntensity,
-            d.surfaceHazePower,
-            d.hasClouds,
-            d.cloudTexture,
-            d.cloudShadowIntensity,
-            d.cloudShadowOffset,
-            d.cloudDensity,
-            d.hasSpecularGlint,
-            d.specularIntensity,
-            d.specularSmoothness,
-            d.specularColor,
-            d.specularMask,
-            transform.position);
-    }
-
     private void ConfigureSurfaceMpb(
         MaterialPropertyBlock mpb,
         MeshRenderer r,
-        Texture2D albedoMap,
-        Texture2D normalMap,
-        Texture2D emissionMap,
-        Color tintColor,
-        float planetRadius,
-        bool isGasGiantShader,
-        bool hasAtmosphere,
-        Color atmosphereColor,
-        Color sunsetColor,
-        float surfaceHazeIntensity,
-        float surfaceHazePower,
-        bool hasClouds,
-        Texture2D cloudTexture,
-        float cloudShadowIntensity,
-        float cloudShadowOffset,
-        float cloudDensity,
-        bool hasSpecularGlint,
-        float specularIntensity,
-        float specularSmoothness,
-        Color specularColor,
-        Texture2D specularMask,
+        BodyVisualParams p,
         Vector3 planetPosition)
     {
         if (r == null) return;
         mpb.Clear();
 
-        if (albedoMap)
+        if (p.albedoMap)
         {
-            albedoMap.wrapMode = TextureWrapMode.Repeat;
-            mpb.SetTexture("_BaseMap", albedoMap);
+            p.albedoMap.wrapMode = TextureWrapMode.Repeat;
+            mpb.SetTexture("_BaseMap", p.albedoMap);
         }
-        if (normalMap)
+        if (p.normalMap)
         {
-            normalMap.wrapMode = TextureWrapMode.Repeat;
-            mpb.SetTexture("_BumpMap", normalMap);
+            p.normalMap.wrapMode = TextureWrapMode.Repeat;
+            mpb.SetTexture("_BumpMap", p.normalMap);
             mpb.SetFloat("_BumpScale", 1f);
         }
         else
         {
             mpb.SetFloat("_BumpScale", 0f);
         }
-        if (emissionMap)
+        if (p.emissionMap)
         {
-            emissionMap.wrapMode = TextureWrapMode.Repeat;
-            mpb.SetTexture("_EmissionMap", emissionMap);
+            p.emissionMap.wrapMode = TextureWrapMode.Repeat;
+            mpb.SetTexture("_EmissionMap", p.emissionMap);
             mpb.SetColor("_EmissionColor", Color.white);
         }
-        mpb.SetColor("_BaseColor", tintColor);
-        mpb.SetFloat("_PlanetRadius", Mathf.Max(0.1f, planetRadius));
-        mpb.SetFloat("_IsGasGiant", isGasGiantShader ? 1f : 0f);
+        mpb.SetColor("_BaseColor", p.tintColor);
+        mpb.SetFloat("_PlanetRadius", Mathf.Max(0.1f, p.radius));
+        mpb.SetFloat("_IsGasGiant", p.isGasGiantShader ? 1f : 0f);
 
-        float effectiveHaze = hasAtmosphere ? surfaceHazeIntensity : 0f;
-        mpb.SetColor("_HazeColor", atmosphereColor);
-        mpb.SetColor("_HazeSunsetColor", sunsetColor);
+        float effectiveHaze = p.hasAtmosphere ? p.surfaceHazeIntensity : 0f;
+        mpb.SetColor("_HazeColor", p.atmosphereColor);
+        mpb.SetColor("_HazeSunsetColor", p.sunsetColor);
         mpb.SetFloat("_HazeIntensity", effectiveHaze);
-        mpb.SetFloat("_HazePower", surfaceHazePower);
+        mpb.SetFloat("_HazePower", p.surfaceHazePower);
 
-        if (hasClouds && cloudTexture != null)
+        if (p.hasClouds && p.cloudTexture != null)
         {
-            cloudTexture.wrapMode = TextureWrapMode.Repeat;
-            mpb.SetTexture("_CloudMap", cloudTexture);
-            mpb.SetFloat("_CloudShadowIntensity", cloudShadowIntensity);
-            mpb.SetFloat("_CloudShadowOffset", cloudShadowOffset);
-            mpb.SetFloat("_CloudShadowCoverage", cloudDensity);
+            p.cloudTexture.wrapMode = TextureWrapMode.Repeat;
+            mpb.SetTexture("_CloudMap", p.cloudTexture);
+            mpb.SetFloat("_CloudShadowIntensity", p.cloudShadowIntensity);
+            mpb.SetFloat("_CloudShadowOffset", p.cloudShadowOffset);
+            mpb.SetFloat("_CloudShadowCoverage", p.cloudDensity);
         }
         else
         {
             mpb.SetFloat("_CloudShadowIntensity", 0f);
         }
 
-        if (hasSpecularGlint && specularIntensity > 0.001f)
+        if (p.hasSpecularGlint && p.specularIntensity > 0.001f)
         {
             mpb.SetFloat("_HasSpecular", 1f);
-            mpb.SetFloat("_SpecularIntensity", specularIntensity);
-            mpb.SetFloat("_SpecularSmoothness", specularSmoothness);
-            mpb.SetColor("_SpecularColor", specularColor);
+            mpb.SetFloat("_SpecularIntensity", p.specularIntensity);
+            mpb.SetFloat("_SpecularSmoothness", p.specularSmoothness);
+            mpb.SetColor("_SpecularColor", p.specularColor);
 
-            if (specularMask != null)
+            if (p.specularMask != null)
             {
-                specularMask.wrapMode = TextureWrapMode.Repeat;
-                mpb.SetTexture("_SpecularMask", specularMask);
+                p.specularMask.wrapMode = TextureWrapMode.Repeat;
+                mpb.SetTexture("_SpecularMask", p.specularMask);
                 mpb.SetFloat("_SpecularMaskMode", 0f);
             }
             else
@@ -620,35 +720,19 @@ public class PlanetGenerator : MonoBehaviour
         r.SetPropertyBlock(mpb);
     }
 
-    private void ApplyAtmosphereProps(MeshRenderer r, PlanetVisualData d)
-    {
-        if (_atmosphereMpb == null) _atmosphereMpb = new MaterialPropertyBlock();
-        float atmoHeight = Mathf.Max(d.atmosphereHeight, 1.01f);
-        ConfigureAtmosphereMpb(
-            _atmosphereMpb,
-            r,
-            d.atmosphereColor,
-            d.sunsetColor,
-            d.fresnelPower,
-            atmoHeight,
-            transform.position);
-    }
-
     private void ConfigureAtmosphereMpb(
         MaterialPropertyBlock mpb,
         MeshRenderer r,
-        Color atmosphereColor,
-        Color sunsetColor,
-        float fresnelPower,
+        BodyVisualParams p,
         float atmoHeight,
         Vector3 planetPosition)
     {
         if (r == null) return;
         mpb.Clear();
 
-        mpb.SetColor("_BaseColor", atmosphereColor);
-        mpb.SetColor("_SunsetColor", sunsetColor);
-        mpb.SetFloat("_FresnelPower", fresnelPower);
+        mpb.SetColor("_BaseColor", p.atmosphereColor);
+        mpb.SetColor("_SunsetColor", p.sunsetColor);
+        mpb.SetFloat("_FresnelPower", p.fresnelPower);
         mpb.SetFloat("_AtmosphereHeight", atmoHeight);
 
         Transform sunLight = ResolveSunLight(allowPeriodicSearch: false);
@@ -661,28 +745,32 @@ public class PlanetGenerator : MonoBehaviour
         r.SetPropertyBlock(mpb);
     }
 
-    private void ApplyCloudProps(MeshRenderer r, PlanetVisualData d)
+    private void ConfigureCloudMpb(
+        MaterialPropertyBlock mpb,
+        MeshRenderer r,
+        BodyVisualParams p,
+        Vector3 planetPosition)
     {
-        if (_cloudsMpb == null) _cloudsMpb = new MaterialPropertyBlock();
-        _cloudsMpb.Clear();
+        if (r == null) return;
+        mpb.Clear();
 
-        if (d.cloudTexture) 
+        if (p.cloudTexture)
         {
-            d.cloudTexture.wrapMode = TextureWrapMode.Repeat;
-            _cloudsMpb.SetTexture("_BaseMap", d.cloudTexture);
-            _cloudsMpb.SetTexture("_MainTex", d.cloudTexture);
+            p.cloudTexture.wrapMode = TextureWrapMode.Repeat;
+            mpb.SetTexture("_BaseMap", p.cloudTexture);
+            mpb.SetTexture("_MainTex", p.cloudTexture);
         }
-        _cloudsMpb.SetColor("_BaseColor", d.cloudColor);
-        _cloudsMpb.SetColor("_CloudColor", d.cloudColor);
-        _cloudsMpb.SetFloat("_CloudCoverage", d.cloudDensity);
+        mpb.SetColor("_BaseColor", p.cloudColor);
+        mpb.SetColor("_CloudColor", p.cloudColor);
+        mpb.SetFloat("_CloudCoverage", p.cloudDensity);
 
         Transform sunLight = ResolveSunLight(allowPeriodicSearch: false);
         if (sunLight != null)
         {
-            _cloudsMpb.SetVector(SunDirID, -sunLight.forward);
-            _cloudsMpb.SetVector(PlanetPosID, transform.position);
+            mpb.SetVector(SunDirID, -sunLight.forward);
+            mpb.SetVector(PlanetPosID, planetPosition);
         }
 
-        r.SetPropertyBlock(_cloudsMpb);
+        r.SetPropertyBlock(mpb);
     }
 }

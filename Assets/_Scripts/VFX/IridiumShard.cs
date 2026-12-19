@@ -107,6 +107,7 @@ public class IridiumShard : MonoBehaviour
     private float _rollAngle;
     private static Camera _cachedMainCamera;
     private float _customFlightDuration = -1f;
+    private int _assignedVaultChannel = -1;
 
     private void Awake()
     {
@@ -462,6 +463,7 @@ public class IridiumShard : MonoBehaviour
         }
 
         float elapsed = 0f;
+        _assignedVaultChannel = -1;
 
         // -----------------------------------------------------------------
         // 4. Volo continuo senza soste né decelerazione a zero (Nessun attrito)
@@ -483,14 +485,26 @@ public class IridiumShard : MonoBehaviour
 
             var vault = IridiumVaultController.Instance;
 
-            // Posizione e orientamento dinamico della bocca del deposito (in caso di movimento orbitale)
-            Vector3 p3 = vault != null
-                ? vault.GetIntakePosition()
-                : targetPos;
-
-            Vector3 intakeForward = vault != null
-                ? vault.GetIntakeForward()
-                : Vector3.forward;
+            // Posizione e orientamento dinamico della bocca assegnata (o lato di approccio naturale)
+            Vector3 p3;
+            Vector3 intakeForward;
+            if (vault != null)
+            {
+                if (_assignedVaultChannel >= 0)
+                {
+                    p3 = vault.GetApertureSurfacePosition(_assignedVaultChannel);
+                    intakeForward = vault.GetApertureWorldDirection(_assignedVaultChannel);
+                }
+                else
+                {
+                    vault.GetApproachIntakePose(transform.position, out p3, out intakeForward);
+                }
+            }
+            else
+            {
+                p3 = targetPos;
+                intakeForward = Vector3.forward;
+            }
 
             // Calcolo punto di controllo P2 con Fionda Gravitazionale (Idea 1) + Approccio Stazione
             Vector3 p2 = CalculateSlingshotControlPoint(p1, p3, intakeForward, planetPos);
@@ -546,6 +560,7 @@ public class IridiumShard : MonoBehaviour
         Vector3 p0 = spawnPos + radialJitter * 0.35f;
         float elapsed = 0f;
         float lastAppliedGlint = -1f;
+        _assignedVaultChannel = -1;
 
         while (elapsed < actualDuration)
         {
@@ -556,7 +571,22 @@ public class IridiumShard : MonoBehaviour
             float t = Mathf.Lerp(tau, tau * tau, 0.2f);
 
             var vault = IridiumVaultController.Instance;
-            Vector3 p3 = vault != null ? vault.GetIntakePosition() : targetPos;
+            Vector3 p3;
+            if (vault != null)
+            {
+                if (_assignedVaultChannel >= 0)
+                {
+                    p3 = vault.GetApertureSurfacePosition(_assignedVaultChannel);
+                }
+                else
+                {
+                    vault.GetApproachIntakePose(p0, out p3, out _);
+                }
+            }
+            else
+            {
+                p3 = targetPos;
+            }
 
             float currentDist = Vector3.Distance(p0, p3);
             Vector3 directDir = (p3 - p0).sqrMagnitude > 0.0001f ? (p3 - p0).normalized : emitDir;
@@ -634,31 +664,44 @@ public class IridiumShard : MonoBehaviour
             lastAppliedGlint = effectiveGlint <= 0.001f ? 0f : effectiveGlint;
         }
 
-        // Se in prossimità del deposito, allerta il vault per aprire/mantenere aperto l'unico varco
+        // Se in prossimità del deposito, assegna o riusa il canale iride corrispondente alla direzione di arrivo
         if (vault != null)
         {
             float distToVault = Vector3.Distance(currentPos, vault.CorePosition);
             if (distToVault < 2.5f)
             {
-                vault.NotifyShardApproaching(this, currentPos);
+                if (_assignedVaultChannel < 0)
+                {
+                    _assignedVaultChannel = vault.AssignOrReuseApertureChannel(currentPos);
+                }
+                else
+                {
+                    vault.KeepApertureAlive(_assignedVaultChannel);
+                }
             }
         }
     }
 
     private IEnumerator AbsorbIntoVaultRoutine(Vector3 fallbackTargetPos, Action onReachedTarget)
     {
-        // Posizionamento sulla superficie della sfera in corrispondenza dell'unico varco aperto
-        Vector3 surfaceEntrance = IridiumVaultController.Instance != null
-            ? IridiumVaultController.Instance.GetApertureSurfacePosition()
+        var vault = IridiumVaultController.Instance;
+        if (vault != null && _assignedVaultChannel < 0)
+        {
+            _assignedVaultChannel = vault.AssignOrReuseApertureChannel(transform.position);
+        }
+
+        // Posizionamento sulla superficie della sfera in corrispondenza dell'iride assegnata
+        Vector3 surfaceEntrance = vault != null
+            ? vault.GetApertureSurfacePosition(_assignedVaultChannel)
             : fallbackTargetPos;
         transform.position = surfaceEntrance;
 
         // Attraversamento del foro e risucchio accelerato nel nucleo centrale
-        if (IridiumVaultController.Instance != null)
+        if (vault != null)
         {
-            IridiumVaultController.Instance.NotifyShardEntered(this, surfaceEntrance);
+            vault.NotifyShardEntered(_assignedVaultChannel);
 
-            Vector3 coreTarget = IridiumVaultController.Instance.CorePosition;
+            Vector3 coreTarget = vault.CorePosition;
             float transitDuration = 0.22f;
             float transitElapsed = 0f;
             Vector3 startTransitPos = transform.position;
@@ -669,7 +712,7 @@ public class IridiumShard : MonoBehaviour
                 float progress = Mathf.Clamp01(transitElapsed / transitDuration);
                 float easeIn = progress * progress * progress;
 
-                coreTarget = IridiumVaultController.Instance.CorePosition;
+                coreTarget = vault.CorePosition;
                 transform.position = Vector3.Lerp(startTransitPos, coreTarget, easeIn);
                 transform.localScale = baseLocalScale * Mathf.Lerp(1.0f, 0.2f, easeIn);
 
@@ -677,7 +720,7 @@ public class IridiumShard : MonoBehaviour
             }
 
             transform.position = coreTarget;
-            IridiumVaultController.Instance.TriggerCoreAbsorptionFlash();
+            vault.TriggerCoreAbsorptionFlash(_assignedVaultChannel);
         }
 
         if (trail != null)
@@ -699,6 +742,7 @@ public class IridiumShard : MonoBehaviour
     private void OnDisable()
     {
         _customFlightDuration = -1f;
+        _assignedVaultChannel = -1;
 
         if (_flyCoroutine != null)
         {

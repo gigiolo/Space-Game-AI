@@ -14,47 +14,53 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T2_01
   targetName: Campi di Polvere Ionizzata
-  description: Vasta distesa di plasma rarefatto generata dal vento stellare. La densità dei flussi richiede scansioni reiterate.
+  description: Vasta distesa di plasma rarefatto tra i sistemi stellari vicini. La densità dei flussi richiede scansioni reiterate.
   icon: {fileID: 21300000, guid: 11bbb3666a613bd47a490bb65d60e7b2, type: 3}
   celestialType: 0
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 15
   associatedPlanetIndex: -1
   tierDistanceLevel: 2
-  distanceLightYears: 0.16
+  distanceLightYears: 2
   orbitAngleDegrees: 30
-  hasEllipticalOrbit: 1
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
   customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
-  fixedEnergyCost: 25000
+  fixedEnergyCost: 2.5e4
   durationSeconds: 90
   requiredScans: 3
-  minDataDrops: 1
-  maxDataDrops: 2
+  minDataDrops: 2
+  maxDataDrops: 4
   theoryPool:
-  - theory: {fileID: 11400000, guid: dfd664dd6fe8c694b9fcd37bd27f36a8, type: 2}
-    dropWeight: 60
+  - theory: {fileID: 11400000, guid: 5ba8963e994bd7a409c456278f30c527, type: 2}
+    dropWeight: 25
   - theory: {fileID: 11400000, guid: cf37e785e2ee46f45af7ad39bfa6b35c, type: 2}
-    dropWeight: 40
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: 15146de9f454255d6eaadb2692a7ff4d, type: 2}
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: 2f6989908b0425bbfcc8b5f2096b911e, type: 2}
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: ba929d089b12d0286cc8a249708b1609, type: 2}
+    dropWeight: 15
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 8
-  maxIridiumPerScan: 14
-  passiveIridiumPerHour: 18
+  minIridiumPerScan: 18
+  maxIridiumPerScan: 28
+  passiveIridiumPerHour: 120
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 0}
   requiredColonizationProbes: 2
-  colonizationEnergyCost: 60000
-  colonizationIridiumCost: 10
+  colonizationEnergyCost: 6e4
+  colonizationIridiumCost: 15
   localEnergyPerSec: 300
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 7
+  colonyShipmentIridiumAmount: 20
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

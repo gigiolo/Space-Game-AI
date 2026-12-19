@@ -10,14 +10,14 @@ Shader "SpaceGame/WormholeGeodesicPortal"
         [Header(Camera and Metric State)]
         _CamLU ("Normalized Camera Axial L (LUT U)", Range(0.0, 1.0)) = 0.25
         _CritPsiNorm ("Critical Psi Normalized (psi_crit / PI)", Range(0.005, 0.5)) = 0.14
-        _EdgePsiFactor ("Sphere Limb Psi Multiplier", Range(1.0, 1.35)) = 1.09
+        _EdgePsiFactor ("Sphere Limb Psi Multiplier", Range(0.95, 1.35)) = 1.0
 
         [Header(Relativistic Optics)]
-        _ChromaticAberration ("Chromatic Dispersion", Range(0.0, 0.08)) = 0.015
-        _PhotonRingGlow ("Photon Sphere Caustic Glow", Range(0.0, 2.5)) = 0.85
+        _ChromaticAberration ("Chromatic Dispersion", Range(0.0, 0.08)) = 0.009
+        _PhotonRingGlow ("Photon Sphere Caustic Glow", Range(0.0, 2.5)) = 0.22
         _Exposure ("Master Exposure", Range(0.1, 4.0)) = 1.0
         _RimPower ("Outer Rim Power", Range(1.0, 20.0)) = 10.0
-        _RimIntensity ("Outer Rim Glow", Range(0.0, 4.0)) = 1.1
+        _RimIntensity ("Outer Rim Glow", Range(0.0, 4.0)) = 0.0
     }
 
     SubShader
@@ -147,7 +147,7 @@ Shader "SpaceGame/WormholeGeodesicPortal"
                 float caustic = saturate(lut.b);
                 float redshift = max(0.25, lut.a);
 
-                float mipLod = saturate(caustic * 1.35) * 1.25;
+                float mipLod = 0.0;
 
                 half3 colA = half3(0.0, 0.0, 0.0);
                 half3 colB = half3(0.0, 0.0, 0.0);

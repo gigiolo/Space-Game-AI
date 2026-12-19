@@ -70,7 +70,7 @@ public class IndicatorsManager : MonoBehaviour
         _launchSiteDummy.transform.position = visualScript.GetCurrentWorldPosition();
 
         // Attiva
-        launchSiteIndicator.Show(_launchSiteDummy.transform, "LAUNCH SITE");
+        launchSiteIndicator.Show(_launchSiteDummy.transform, "SITO DI LANCIO");
     }
 
     private void HandleSpaceship()
@@ -88,7 +88,7 @@ public class IndicatorsManager : MonoBehaviour
             var landingShip = FindFirstObjectByType<SpaceshipLanding>();
             if (landingShip != null)
             {
-                StartTrackingShip(landingShip.transform, "COLONY SHIP");
+                StartTrackingShip(landingShip.transform, "NAVE COLONIA");
                 return;
             }
 
@@ -96,7 +96,7 @@ public class IndicatorsManager : MonoBehaviour
             var flightShip = FindFirstObjectByType<SpaceshipFlight>();
             if (flightShip != null)
             {
-                StartTrackingShip(flightShip.transform, "FLEET DEPARTURE");
+                StartTrackingShip(flightShip.transform, "PARTENZA FLOTTA");
                 return;
             }
         }

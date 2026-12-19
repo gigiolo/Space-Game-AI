@@ -168,6 +168,10 @@ public class UniversalIndicator : MonoBehaviour
             Vector3 screenCenter = new Vector3(Screen.width / 2f, Screen.height / 2f, 0f);
             
             _spawnedRect.position = screenCenter + scaledOffset;
+            if (_canvas == null || _canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+            {
+                SafeAreaHandler.ClampRectToSafeArea(_spawnedRect, 8f * scaleFactor);
+            }
 
             Vector3[] corners = new Vector3[4];
             _spawnedRect.GetWorldCorners(corners);

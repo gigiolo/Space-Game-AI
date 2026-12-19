@@ -35,8 +35,10 @@ public static class SaveSystemTools
                 SaveData data = JsonUtility.FromJson<SaveData>(text);
                 if (data != null)
                 {
+                    string integrityStatus = SaveManager.CheckFileIntegrityStatus(main);
                     System.Text.StringBuilder sb = new System.Text.StringBuilder();
                     sb.AppendLine("<b>--- STATO DATI SALVATI (savegame.json) ---</b>");
+                    sb.AppendLine($"• Versione Schema: <b>v{data.saveVersion}</b> (corrente: v{SaveData.CURRENT_SAVE_VERSION}) | Integrità SHA-256: <b>{integrityStatus}</b>");
                     sb.AppendLine($"• Prima Sessione: {data.isFirstSession} | Intro: {data.isIntroCompleted} | Tutorial: {data.isTutorialCompleted}");
                     sb.AppendLine($"• Emettitori salvati: <b>{data.emitterCount}</b>");
                     sb.AppendLine($"• Energia attuale: {data.currentEnergy} | Rendita storica: {data.lifetimeEarnings}");

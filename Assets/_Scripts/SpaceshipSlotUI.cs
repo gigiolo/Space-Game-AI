@@ -69,7 +69,7 @@ public class SpaceshipSlotUI : MonoBehaviour
         if (speedText)
         {
             BigDouble currentSpd = _data.GetCurrentSpeed();
-            speedText.text = $"Speed: {FormatNumber(currentSpd)} Km/s";
+            speedText.text = $"Velocità: {FormatNumber(currentSpd)} km/s";
         }
 
         if (progressBar)
@@ -80,22 +80,11 @@ public class SpaceshipSlotUI : MonoBehaviour
                 progressBar.value = 0;
         }
 
-        if (levelText) levelText.text = $"Lvl {_data.currentLevel}";
+        if (levelText) levelText.text = $"Liv. {_data.currentLevel}";
     }
 
-    // --- METODO CORRETTO ---
     private string FormatNumber(BigDouble number)
     {
-        if (number < 10) return number.ToString("F2");
-        if (number < 1000) return number.ToString("F0");
-        long exponent = (long)BigDouble.Log10(number);
-        
-        if (exponent < 6) return (number / 1000).ToString("F2") + "k";
-        if (exponent < 9) return (number / 1e6).ToString("F2") + "M";
-        if (exponent < 12) return (number / 1e9).ToString("F2") + "B";
-        if (exponent < 15) return (number / 1e12).ToString("F2") + "T";
-        
-        // CORREZIONE QUI
-        return $"{number.Mantissa:F2}e{number.Exponent}";
+        return NumberFormatter.Format(number);
     }
 }

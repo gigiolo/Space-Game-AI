@@ -10,14 +10,6 @@ public class IntroSequenceController : MonoBehaviour
     public TextMeshProUGUI titleText;
     public TextMeshProUGUI introText;
 
-    [Header("Terminal Prompt")]
-    [Tooltip("Il testo che apparirà nel terminale alla fine dell'intro (se TutorialManager non è presente).")]
-    [TextArea(2,4)]
-    public string promptTerminalMessage = "INIZIALIZZAZIONE SISTEMA COMPLETATA. TOCCARE [ENERGY] PER AVVIARE I NANOBOT."; 
-    
-    [Tooltip("Imposta su TUTORIAL affinchè rimanga fisso sullo schermo senza mai sparire.")]
-    public LogCategory promptCategory = LogCategory.Tutorial;
-
     [Header("Reparenting Logic")]
     public RectTransform energyButtonRect; 
     
@@ -155,12 +147,6 @@ public class IntroSequenceController : MonoBehaviour
         {
             TutorialManager.Instance.StartTutorialSequence();
         }
-        else if (ShipTerminalController.Instance != null)
-        {
-            // Fallback: Se non c'è il TutorialManager, facciamo il comportamento di prima
-            ShipTerminalController.Instance.SetOverrideVisibility(true);
-            ShipTerminalController.Instance.ShowLog(promptTerminalMessage, promptCategory, true);
-        }
 
         if (GameManager.Instance != null)
             GameManager.Instance.OnFirstInput += OnFirstInteraction;
@@ -264,13 +250,6 @@ public class IntroSequenceController : MonoBehaviour
         }
 
         ReparentButtonNow();
-
-        // --- MODIFICA: Ora è il TutorialManager che decide quando mostrare l'HUD e chiudere il log ---
-        // if (UIManager.Instance != null) UIManager.Instance.SetHUDVisibility(true, 1.0f);
-        // if (ShipTerminalController.Instance != null) {
-        //     ShipTerminalController.Instance.CloseTerminal();
-        //     ShipTerminalController.Instance.SetOverrideVisibility(false); 
-        // }
 
         StartCoroutine(FocusCameraOnFirstEmitter());
         Destroy(gameObject, 2.0f);

@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_NeutronStar_Surface
+  m_Shader: {fileID: 4800000, guid: c8b5d26d8e06f6c4dad01d3a382d88b1, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _AuroraIntensity: 1.6
+    - _BoilingSpeed: 1.1
+    - _CrustRelief: 0.75
+    - _DriftSpeed: 0.18
+    - _EmissionMultiplier: 1.65
+    - _FissureSharpness: 3.8
+    - _GranulationScale: 20
+    - _LimbBrighteningIntensity: 2.2
+    - _LimbBrighteningPower: 2.8
+    - _MicroScale: 78
+    - _PolarSpotIntensity: 3.2
+    - _PolarSpotSize: 22
+    - _ProximityExposureDamping: 0.45
+    - _StarRadius: 0.5
+    - _StarquakeFlicker: 0.12
+    m_Colors:
+    - _AuroraColor: {r: 2.2, g: 1, b: 4.8, a: 1}
+    - _CoreColor: {r: 4.2, g: 4.8, b: 5.8, a: 1}
+    - _CrustDarkColor: {r: 0.08, g: 0.14, b: 0.42, a: 1}
+    - _FissureColor: {r: 1.9, g: 3.1, b: 5.8, a: 1}
+    - _LimbColor: {r: 1.6, g: 2.9, b: 6.2, a: 1}
+    - _MagneticAxisOS: {r: -0.46947157, g: 0.88294756, b: 0, a: 0}
+    - _PhotosphereColor: {r: 1.3, g: 2.5, b: 4.8, a: 1}
+    - _PolarHotspotColor: {r: 5.5, g: 6.2, b: 7.5, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

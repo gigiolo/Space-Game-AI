@@ -115,7 +115,7 @@ public class LaunchSequenceController : MonoBehaviour
         }
 
         if (launchSFX != null && AudioManager.Instance != null)
-            AudioManager.Instance.PlaySFX(launchSFX, 1.0f, 0.1f);
+            AudioManager.Instance.PlaySFX(launchSFX, AudioManager.SFXCategory.LaunchAndSystem, 1.0f, 0.1f);
 
         if (launchVFX != null)
         {

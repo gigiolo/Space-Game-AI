@@ -16,7 +16,7 @@ MonoBehaviour:
   orderIndex: 1
   storyPhase: 1
   title: Espandi la Rete Nanobot
-  description: Porta i generatori attivi ad almeno 15 Emitter per stabilizzare il
+  description: Porta i generatori attivi ad almeno 15 Emettitori per stabilizzare il
     segnale.
   objectiveType: 0
   targetIntValue: 15

@@ -16,7 +16,7 @@ MonoBehaviour:
   orderIndex: 2
   storyPhase: 1
   title: Costruisci il Magazzino Iridio
-  description: Avvia la costruzione del Magazzino Iridio Orbitale (Lv. 1) dal menu
+  description: Avvia la costruzione del Magazzino Iridio Orbitale (Liv. 1) dal menu
     Stazione.
   objectiveType: 3
   targetIntValue: 1

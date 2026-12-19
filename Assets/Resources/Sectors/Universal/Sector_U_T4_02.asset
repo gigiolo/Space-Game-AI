@@ -14,19 +14,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T4_02
   targetName: Orizzonte Interstellare Zero
-  description: Spazio aperto oltre i confini del sistema natale. Nodo strategico per la navigazione galattica profonda.
+  description: Crocevia galattico nello spazio profondo oltre il Braccio Locale. Nodo strategico per la navigazione remota.
   icon: {fileID: 21300000, guid: 3e0fccc476658a14f8cfecdbbcf05dac, type: 3}
   celestialType: 0
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 22
   associatedPlanetIndex: -1
   tierDistanceLevel: 4
-  distanceLightYears: 3.70
+  distanceLightYears: 10
   orbitAngleDegrees: 215
-  hasEllipticalOrbit: 1
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
@@ -34,27 +34,31 @@ MonoBehaviour:
   fixedEnergyCost: 5e18
   durationSeconds: 840
   requiredScans: 4
-  minDataDrops: 2
-  maxDataDrops: 3
+  minDataDrops: 3
+  maxDataDrops: 5
   theoryPool:
-  - theory: {fileID: 11400000, guid: 5e9e0e21c2e72214c9e7f07d99d83ebb, type: 2}
-    dropWeight: 50
   - theory: {fileID: 11400000, guid: ed23b4e20bf77ee498fa0461af298cba, type: 2}
-    dropWeight: 50
+    dropWeight: 30
+  - theory: {fileID: 11400000, guid: c06bbdf8e398bf1468baad65ea3c9264, type: 2}
+    dropWeight: 25
+  - theory: {fileID: 11400000, guid: f5f786e08131c5feedf37873c879a56a, type: 2}
+    dropWeight: 25
+  - theory: {fileID: 11400000, guid: 306fc36e6149d619e37e9404493c967b, type: 2}
+    dropWeight: 20
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 160
-  maxIridiumPerScan: 300
-  passiveIridiumPerHour: 180
+  minIridiumPerScan: 550
+  maxIridiumPerScan: 900
+  passiveIridiumPerHour: 2880
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 11400000, guid: 4ea7bfdf94664404996051ba9181e170, type: 2}
   requiredColonizationProbes: 4
   colonizationEnergyCost: 1.5e19
-  colonizationIridiumCost: 55
+  colonizationIridiumCost: 160
   localEnergyPerSec: 5e16
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 50
+  colonyShipmentIridiumAmount: 480
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

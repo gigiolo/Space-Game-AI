@@ -13,6 +13,7 @@ Shader "Aetheris/EnergySpiralFlow"
         _CoreIntensity ("Core Brightness", Range(0.0, 6.0)) = 2.4
         _HaloFalloff ("Halo Falloff Sharpness", Range(0.5, 5.0)) = 1.9
         _EdgeSoftness ("Outer Edge Softness", Range(0.01, 0.6)) = 0.28
+        _CometStretch ("Comet Tail Stretch", Range(1.0, 8.0)) = 1.0
 
         [Header(Spiral Vortex Trajectory)]
         _PlanetCenter ("Planet Center (World)", Vector) = (0, 0, 0, 0)
@@ -79,6 +80,7 @@ Shader "Aetheris/EnergySpiralFlow"
                 float2 uv         : TEXCOORD0;
                 float  agePercent : TEXCOORD1;
                 float  rejectFade : TEXCOORD2;
+                float2 cometParams : TEXCOORD3;
             };
 
             CBUFFER_START(UnityPerMaterial)
@@ -89,6 +91,7 @@ Shader "Aetheris/EnergySpiralFlow"
                 float  _CoreIntensity;
                 float  _HaloFalloff;
                 float  _EdgeSoftness;
+                float  _CometStretch;
                 float4 _PlanetCenter;
                 float4 _TargetPos;
                 float  _PlanetSafeRadius;
@@ -227,12 +230,59 @@ Shader "Aetheris/EnergySpiralFlow"
                 float arrivalScale = lerp(1.0, 0.25, smoothstep(0.82, 1.0, t));
                 float rejectScale = lerp(1.0, 0.0, pow(max(1e-4, rejectFade), 0.85));
                 float finalScale = birthScale * (isDrifting ? rejectScale : arrivalScale);
+
                 float3 worldPos = finalPos + quadOffset * finalScale;
+                float2 cometParams = float2(0.5, 1.0);
+
+                if (!isDrifting && _CometStretch > 1.02)
+                {
+                    float quadRadius = length(quadOffset) * 0.70710678 * finalScale;
+                    if (quadRadius > 1e-6)
+                    {
+                        float3 pPrev = ComputeSpiralPosition(input.center, max(0.0, t - 0.015), seed);
+                        float3 pNext = ComputeSpiralPosition(input.center, min(1.0, t + 0.015), seed);
+                        float3 velRaw = pNext - pPrev;
+                        float velLenSq = dot(velRaw, velRaw);
+
+                        float3 viewRaw = _WorldSpaceCameraPos - finalPos;
+                        float viewLenSq = dot(viewRaw, viewRaw);
+
+                        if (velLenSq > 1e-7 && viewLenSq > 1e-7)
+                        {
+                            float3 velDir = velRaw * rsqrt(velLenSq);
+                            float3 viewDir = viewRaw * rsqrt(viewLenSq);
+                            float3 sideRaw = cross(velDir, viewDir);
+                            float sideLenSq = dot(sideRaw, sideRaw);
+
+                            if (sideLenSq > 1e-4)
+                            {
+                                float sinAngle = sqrt(saturate(sideLenSq));
+                                float flightMask = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.86, 1.0, t));
+                                float effStretch = 1.0 + (_CometStretch - 1.0) * sinAngle * flightMask;
+
+                                if (effStretch > 1.02)
+                                {
+                                    float3 sideDir = sideRaw * rsqrt(sideLenSq);
+                                    float3 longDir = normalize(cross(viewDir, sideDir));
+
+                                    float headLen = 1.0;
+                                    float tailLen = effStretch;
+                                    float alongOffset = lerp(-tailLen, headLen, input.uvAgeSeed.y) * quadRadius;
+                                    float sideOffset = (input.uvAgeSeed.x - 0.5) * 2.0 * quadRadius;
+
+                                    worldPos = finalPos + sideDir * sideOffset + longDir * alongOffset;
+                                    cometParams = float2(tailLen / (tailLen + headLen), effStretch);
+                                }
+                            }
+                        }
+                    }
+                }
 
                 output.positionCS = TransformWorldToHClip(worldPos);
                 output.uv = input.uvAgeSeed.xy;
                 output.agePercent = t;
                 output.rejectFade = rejectFade;
+                output.cometParams = cometParams;
                 output.color = input.color;
 
                 return output;
@@ -240,15 +290,52 @@ Shader "Aetheris/EnergySpiralFlow"
 
             half4 frag(Varyings input) : SV_Target
             {
-                float2 centered = (input.uv - 0.5) * 2.0;
-                float dist = length(centered);
-                if (dist > 1.0) discard;
+                float dx = (input.uv.x - 0.5) * 2.0;
+                float uvHeadY = clamp(input.cometParams.x, 0.5, 0.96);
+                float effStretch = max(1.0, input.cometParams.y);
+                float cometMix = saturate((effStretch - 1.0) * 1.25);
 
-                float edgeMask = smoothstep(1.0, 1.0 - _EdgeSoftness, dist);
-                float halo = pow(saturate(1.0 - dist), _HaloFalloff) * edgeMask;
+                float halo = 0.0;
+                float core = 0.0;
 
-                float coreDist = dist / max(_CoreSize, 0.001);
-                float core = pow(saturate(1.0 - coreDist), 2.4);
+                if (input.uv.y >= uvHeadY)
+                {
+                    float dy = (input.uv.y - uvHeadY) / max(1.0 - uvHeadY, 0.001);
+                    float dist = length(float2(dx, dy));
+                    if (dist > 1.0) discard;
+
+                    float edgeMask = smoothstep(1.0, 1.0 - _EdgeSoftness, dist);
+                    halo = pow(saturate(1.0 - dist), _HaloFalloff) * edgeMask;
+
+                    float coreDist = dist / max(_CoreSize, 0.001);
+                    core = pow(saturate(1.0 - coreDist), 2.4);
+                }
+                else
+                {
+                    float tailT = saturate((uvHeadY - input.uv.y) / max(uvHeadY, 0.001));
+                    float roundDist = length(float2(dx, tailT * effStretch));
+
+                    float edgeMaskRound = smoothstep(1.0, 1.0 - _EdgeSoftness, roundDist);
+                    float roundHalo = pow(saturate(1.0 - roundDist), _HaloFalloff) * edgeMaskRound;
+
+                    // Scia affusolata della cometa: si stringe e sfuma verso la coda
+                    float tailWidth = lerp(1.0, 0.16, pow(tailT, 0.75));
+                    float crossTail = abs(dx) / max(tailWidth, 0.001);
+                    float wakeEdge = smoothstep(1.0, 1.0 - _EdgeSoftness, crossTail);
+                    float wakeProfile = pow(saturate(1.0 - crossTail), _HaloFalloff * 0.95) * wakeEdge;
+                    float wakeLongFade = pow(saturate(1.0 - tailT), 1.45);
+                    float cometWake = wakeProfile * wakeLongFade * 0.90;
+
+                    halo = max(roundHalo, cometWake * cometMix);
+
+                    // Nucleo leggermente a goccia sulla cometa ad alta velocità, circolare quando effStretch == 1
+                    float coreTailScale = effStretch / lerp(1.0, 1.85, cometMix);
+                    float coreRadialDist = length(float2(dx, tailT * coreTailScale));
+                    float coreDist = coreRadialDist / max(_CoreSize, 0.001);
+                    core = pow(saturate(1.0 - coreDist), 2.4);
+
+                    if (halo <= 0.0001 && core <= 0.0001) discard;
+                }
 
                 // Visibile fin dalla partenza sull'emitter (0.75 -> 1.0) e dissolvenza dolce all'arrivo
                 float t = input.agePercent;

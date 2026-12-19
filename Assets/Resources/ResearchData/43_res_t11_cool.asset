@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 43_res_t11_cool
   title: Pozzi Termici Quantistici
-  description: Dissipazione termodinamica avanzata nel vuoto (+0.0050/s per livello).
+  description: Dissipazione termodinamica avanzata nel vuoto (+0.0025/s per livello).
   icon: {fileID: 21300000, guid: f8bf9e218f432374badcf31771eb0dfa, type: 3}
   costType: 0
   tier: 11
   type: 0
   target: 7
-  bonusValue: 0.005
+  bonusValue: 0.0025
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Spaceship_1
   m_EditorClassIdentifier: Assembly-CSharp::SpaceshipDefinition
   id: Spaceship_1
-  title: Spaceship_1
-  description: Entry level spaceship
+  title: Nave Classe I
+  description: Astronave di livello base
   icon: {fileID: 21300000, guid: 97eddd4f4dee7484b9cdba6c2dd5660b, type: 3}
   baseSpeed: 10
   upgradeType: 0

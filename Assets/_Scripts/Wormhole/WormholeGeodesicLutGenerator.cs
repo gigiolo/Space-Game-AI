@@ -19,8 +19,8 @@ using UnityEngine;
 public static class WormholeGeodesicLutGenerator
 {
     public const float DefaultThroatRadiusRatio = 1.0f;
-    public const float DefaultNeckHalfLengthRatio = 1.8f;
-    public const float DefaultTransitionWidthRatio = 0.45f;
+    public const float DefaultNeckHalfLengthRatio = 0.0f;
+    public const float DefaultTransitionWidthRatio = 0.65f;
     public const float DefaultMaxCameraL = 24.0f;
     public const float DefaultLinearRegionL = 6.0f;
 
@@ -546,6 +546,22 @@ public static class WormholeGeodesicLutGenerator
             if (corner.r > 0.5f)
             {
                 return false;
+            }
+
+            // Verifica coerenza con la metrica di default corrente (es. porta sferica a=0 vs vecchio collo a=1.8)
+            if (lut.width >= 64 && lut.height >= 64)
+            {
+                int midX = (lut.width - 1) / 2;
+                int qY = (lut.height - 1) / 4;
+                float u = (float)midX / (lut.width - 1);
+                double lCam = LutUToCameraL(u);
+                double psi = (double)qY * Math.PI / (lut.height - 1);
+                double expectedDelta = EvaluateGeodesic(lCam, psi).DeltaPhi;
+                Color sample = lut.GetPixel(midX, qY);
+                if (Math.Abs(sample.r - expectedDelta) > 0.35)
+                {
+                    return false;
+                }
             }
         }
 

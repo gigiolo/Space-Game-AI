@@ -43,11 +43,13 @@ public class WormholeTunnelVerificationTest
         string[] shaderPaths =
         {
             "Assets/Materials_Shader/Shader_WormholeGeodesicPortal.shader",
+            "Assets/Materials_Shader/Shader_WormholeGeodesicOuterLens.shader",
             "Assets/Materials_Shader/Shader_WormholeGeodesicSky.shader"
         };
         string[] shaderNames =
         {
             "SpaceGame/WormholeGeodesicPortal",
+            "SpaceGame/WormholeGeodesicOuterLens",
             "SpaceGame/WormholeGeodesicSky"
         };
 
@@ -96,12 +98,13 @@ public class WormholeTunnelVerificationTest
         Assert.Greater(reflected.ImpactParameterB, rho);
         Assert.AreEqual(0.0, reflected.UniverseMask, 1e-6, "Per |b| > rho il raggio deve riflettersi in Universo A (mask=0).");
 
-        // 3. Deflessione multi-giro vicino alla sfera di fotoni |b| -> rho quando a > 0 (senza plateau a 8*PI)
-        var grazingB = WormholeGeodesicLutGenerator.EvaluateGeodesic(lNeg, psiCrit * 0.995, rho, a, w);
-        Assert.Greater(grazingB.DeltaPhi, Mathf.PI * 2.0, "Vicino a |b| = rho con a > 0 devono comparire avvolgimenti multipli > 2*PI.");
+        // 3. Deflessione geodetica sulla porta sferica (a = 0) e verifica opzionale multi-giro per collo a > 0
+        Assert.AreEqual(0.0, a, 1e-6, "Il default deve essere la porta sferica pura senza parte cilindrica (a = 0).");
+        var grazingB = WormholeGeodesicLutGenerator.EvaluateGeodesic(lNeg, psiCrit * 0.999, rho, a, w);
+        Assert.Greater(grazingB.DeltaPhi, Mathf.PI, "Vicino a |b| = rho la lente sferica deve produrre forte deflessione oltre PI.");
 
-        var deepNeckRing = WormholeGeodesicLutGenerator.EvaluateGeodesic(0.0, 87.5 * System.Math.PI / 180.0, rho, a, w);
-        Assert.Greater(deepNeckRing.DeltaPhi, 35.0, "Nel collo a 87.5° la deflessione deve superare 8*PI preservando gli anelli annidati.");
+        var deepNeckRing = WormholeGeodesicLutGenerator.EvaluateGeodesic(0.0, 87.5 * System.Math.PI / 180.0, rho, 1.8, 0.45);
+        Assert.Greater(deepNeckRing.DeltaPhi, 35.0, "Con collo a > 0 a 87.5° la deflessione deve superare 8*PI preservando gli anelli annidati.");
 
         // 4. Inversione simmetrica l_cam <-> -l_cam, psi <-> PI - psi
         double testPsi = 0.72;
@@ -144,9 +147,14 @@ public class WormholeTunnelVerificationTest
                 Assert.GreaterOrEqual(pixels[i].a, 0.5f);
             }
 
-            // Verifica che a psi = PI (riga 63) R=deltaPhi valga ~0 e che al centro del collo (colonna 31/32, riga 31) la caustica sia forte
+            // Verifica che a psi = PI (riga 63) R=deltaPhi valga ~0 e che vicino alla sfera di fotoni (colonna 31) la caustica sia forte
             Assert.Less(pixels[63 * 64 + 0].r, 0.05f, "A psi=PI deltaPhi deve essere ~0 senza salto discontinuo.");
-            Assert.Greater(pixels[31 * 64 + 31].b, 0.5f, "Nella fascia equatoriale del collo la caustica deve restare attiva.");
+            float maxEquatorialCaustic = 0f;
+            for (int iy = 26; iy <= 37; iy++)
+            {
+                maxEquatorialCaustic = Mathf.Max(maxEquatorialCaustic, pixels[iy * 64 + 31].b);
+            }
+            Assert.Greater(maxEquatorialCaustic, 0.5f, "Nella fascia della sfera di fotoni la caustica deve restare attiva.");
         }
         finally
         {
@@ -167,8 +175,10 @@ public class WormholeTunnelVerificationTest
 
         WormholeGeodesicLutAssetTool.EnsureGeodesicMaterials(saveAssets: true);
         Material portalMat = Resources.Load<Material>(WormholeGeodesicController.DEFAULT_PORTAL_MAT_RESOURCES_PATH);
+        Material outerLensMat = Resources.Load<Material>(WormholeGeodesicController.DEFAULT_OUTER_LENS_MAT_RESOURCES_PATH);
         Material skyMat = Resources.Load<Material>(WormholeGeodesicController.DEFAULT_SKY_MAT_RESOURCES_PATH);
         Assert.IsNotNull(portalMat, "Mat_WormholeGeodesicPortal deve essere caricabile da Resources.");
+        Assert.IsNotNull(outerLensMat, "Mat_WormholeGeodesicOuterLens deve essere caricabile da Resources.");
         Assert.IsNotNull(skyMat, "Mat_WormholeGeodesicSky deve essere caricabile da Resources.");
     }
 
@@ -185,6 +195,7 @@ public class WormholeTunnelVerificationTest
             ctrl.Initialize(dummyA, dummyB);
 
             Assert.IsNotNull(ctrl.PortalMaterialInstance);
+            Assert.IsNotNull(ctrl.OuterLensMaterialInstance);
             Assert.IsNotNull(ctrl.SkyMaterialInstance);
             Assert.IsFalse(ctrl.IsGeodesicSkyActive);
 
@@ -475,7 +486,7 @@ public class WormholeTunnelVerificationTest
         try
         {
             var gen = planetRoot.AddComponent<PlanetGenerator>();
-            Material surfMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials_Shader/Shader Graphs_Shader_Planet.mat");
+            Material surfMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials_Shader/Mat_Surface_Base.mat");
             if (surfMat == null) surfMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             gen.baseSurfaceMaterial = surfMat;
 
@@ -585,28 +596,53 @@ public class WormholeTunnelVerificationTest
         GameObject planetRoot = new GameObject("TestBackgroundHeroPlanet");
         PlanetVisualData planet4 = Resources.Load<PlanetVisualData>("Visuals/Planet_4");
         PlanetVisualData planet2 = Resources.Load<PlanetVisualData>("Visuals/Planet_2");
+        PlanetVisualData planet1 = Resources.Load<PlanetVisualData>("Visuals/Planet_1");
         GameObject customPrefab = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         PlanetVisualData customVisual = ScriptableObject.CreateInstance<PlanetVisualData>();
 
         try
         {
             var gen = planetRoot.AddComponent<PlanetGenerator>();
-            Material surfMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials_Shader/Shader Graphs_Shader_Planet.mat");
+            Material surfMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials_Shader/Mat_Surface_Base.mat");
             if (surfMat == null) surfMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             gen.baseSurfaceMaterial = surfMat;
             gen.baseAtmosphereMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials_Shader/Mat_Atmosphere_Base.mat");
+            gen.baseCloudMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials_Shader/Mat_Clouds_Base.mat");
 
             if (planet4 != null)
             {
                 Assert.AreEqual(1f, planet4.radius, 0.01f, "Planet_4 deve avere raggio normalizzato 1.0 come luna.");
                 Assert.AreEqual(BackgroundCelestialMode.ProceduralPlanet, planet4.backgroundHero.mode,
                     "Planet_4 deve avere il gigante gassoso sullo sfondo.");
+                Assert.IsFalse(planet4.hasClouds, "La luna di Planet_4 non deve avere nuvole proprie.");
+                Assert.IsTrue(planet4.backgroundHero.hasClouds, "Il gigante gassoso sullo sfondo di Planet_4 deve avere nuvole indipendenti.");
 
                 gen.Generate(planet4);
+                Assert.IsNull(planetRoot.transform.Find("Proc_Clouds"), "La luna senza nuvole non deve generare Proc_Clouds.");
                 Transform bgHero = planetRoot.transform.Find("Proc_BackgroundHero");
                 Assert.IsNotNull(bgHero, "Generate(Planet_4) deve creare Proc_BackgroundHero.");
                 Assert.IsNotNull(bgHero.Find("Proc_BgSurface"), "Il gigante sullo sfondo deve avere Proc_BgSurface.");
+                Assert.IsNotNull(bgHero.Find("Proc_BgAtmosphere"), "Il gigante sullo sfondo deve avere atmosfera separata Proc_BgAtmosphere.");
+                Assert.IsNotNull(bgHero.Find("Proc_BgClouds"), "Il gigante sullo sfondo deve avere nuvole separate Proc_BgClouds.");
                 Assert.IsNotNull(bgHero.Find("Proc_BgRing"), "Planet_4 deve generare l'anello sul gigante di sfondo.");
+            }
+
+            if (planet1 != null)
+            {
+                customVisual.radius = 1.0f;
+                customVisual.backgroundHero.mode = BackgroundCelestialMode.VisualDataAsset;
+                customVisual.backgroundHero.backgroundVisualAsset = planet1;
+                customVisual.backgroundHero.visualAssetScaleMultiplier = 10f;
+                gen.Generate(customVisual);
+                Transform assetHero = planetRoot.transform.Find("Proc_BackgroundHero");
+                Assert.IsNotNull(assetHero, "VisualDataAsset deve generare Proc_BackgroundHero.");
+                Transform assetSurf = assetHero.Find("Proc_BgSurface");
+                Assert.IsNotNull(assetSurf, "VisualDataAsset deve generare Proc_BgSurface.");
+                Assert.AreEqual(planet1.radius * 10f, assetSurf.localScale.x, 0.01f);
+                if (planet1.hasClouds && planet1.cloudTexture != null && gen.baseCloudMaterial != null)
+                {
+                    Assert.IsNotNull(assetHero.Find("Proc_BgClouds"), "VisualDataAsset con nuvole deve generare Proc_BgClouds.");
+                }
             }
 
             customVisual.radius = 1.0f;
@@ -687,6 +723,133 @@ public class WormholeTunnelVerificationTest
             }
             Object.DestroyImmediate(mgrGo);
             if (stationGo != null) Object.DestroyImmediate(stationGo);
+        }
+    }
+
+    [Test]
+    public void Test16_FreeOrbitCamera_IdentityAnd360OrbitAndZoomBounds()
+    {
+        Vector3 target = Vector3.zero;
+        Vector3 baseCam = new Vector3(0f, 0f, -6f);
+        Vector3 up = Vector3.up;
+
+        // Identità esatta quando l'utente non tocca la camera
+        Vector3 identityPos = InterplanetaryTransitManager.ComputeFreeOrbitCameraPosition(
+            baseCam, target, up, 0f, 0f, 1f, 2.4f, 2.2f, Vector3.right, out Vector3 identityUp);
+        Assert.AreEqual(0f, Vector3.Distance(baseCam, identityPos), 0.0001f);
+        Assert.Greater(Vector3.Dot(identityUp, Vector3.up), 0.9999f);
+
+        // Rotazione di 180° (guardare indietro verso Universo A)
+        Vector3 backPos = InterplanetaryTransitManager.ComputeFreeOrbitCameraPosition(
+            baseCam, target, up, 180f, 0f, 1f, 2.4f, 2.2f, Vector3.right, out _);
+        Assert.AreEqual(0f, Vector3.Distance(new Vector3(0f, 0f, 6f), backPos), 0.001f);
+
+        // Clamp zoom minimo e massimo
+        Vector3 zoomedIn = InterplanetaryTransitManager.ComputeFreeOrbitCameraPosition(
+            baseCam, target, up, 0f, 0f, 0.1f, 2.4f, 2.2f, Vector3.right, out _);
+        Assert.AreEqual(2.4f, Vector3.Distance(target, zoomedIn), 0.001f);
+
+        Vector3 zoomedOut = InterplanetaryTransitManager.ComputeFreeOrbitCameraPosition(
+            baseCam, target, up, 0f, 0f, 5.0f, 2.4f, 2.2f, Vector3.right, out _);
+        Assert.AreEqual(6f * 2.2f, Vector3.Distance(target, zoomedOut), 0.001f);
+
+        // Pitch positivo solleva la camera verso il polo nord
+        Vector3 pitchedUp = InterplanetaryTransitManager.ComputeFreeOrbitCameraPosition(
+            baseCam, target, up, 0f, 45f, 1f, 2.4f, 2.2f, Vector3.right, out _);
+        Assert.Greater(pitchedUp.y, 4.0f);
+    }
+
+    [Test]
+    public void Test17_ResolvePlanetCollision_PreventsPenetrationAndTunnelingDuringStationDeparture()
+    {
+        Vector3 planetPos = Vector3.zero;
+        float minClearance = 2.6f;
+        Vector3 lateralAxis = Vector3.right;
+
+        // 1. Fase 1: zoom diretto verso il pianeta si ferma esattamente su minClearance
+        Vector3 prevPhase1 = new Vector3(0f, 0f, -4.0f);
+        Vector3 desiredInside = new Vector3(0f, 0f, -1.0f);
+        Vector3 clampedPhase1 = InterplanetaryTransitManager.ResolvePlanetCollision(
+            desiredInside, prevPhase1, planetPos, minClearance, lateralAxis, planetPos);
+        Assert.GreaterOrEqual(Vector3.Distance(clampedPhase1, planetPos), minClearance - 0.001f);
+        Assert.IsFalse(InterplanetaryTransitManager.SegmentIntersectsSphere(prevPhase1, clampedPhase1, planetPos, minClearance - 0.01f));
+
+        // 2. Fase 2: stazione in partenza, camera che tenta di attraversare il pianeta frontalmente (antipodale)
+        Vector3 prevRear = new Vector3(0f, 0f, -3.2f);
+        Vector3 stationMoving = new Vector3(0f, 0f, 8.0f);
+        Vector3 desiredOpposite = new Vector3(0f, 0f, 3.2f);
+
+        Vector3 curr = prevRear;
+        for (int i = 0; i < 60; i++)
+        {
+            Vector3 next = InterplanetaryTransitManager.ResolvePlanetCollision(
+                desiredOpposite, curr, planetPos, minClearance, lateralAxis, stationMoving);
+
+            Assert.GreaterOrEqual(Vector3.Distance(next, planetPos), minClearance - 0.001f,
+                $"Step {i}: la camera non deve mai penetrare la sfera del vecchio pianeta.");
+            Assert.IsFalse(InterplanetaryTransitManager.SegmentIntersectsSphere(curr, next, planetPos, minClearance - 0.01f),
+                $"Step {i}: la traiettoria tra due frame non deve attraversare il vecchio pianeta.");
+
+            curr = next;
+        }
+        Assert.Less(Vector3.Distance(curr, desiredOpposite), 0.1f,
+            "La camera deve aggirare fluidamente il vecchio pianeta fino a raggiungere il lato opposto.");
+
+        // 3. Stress test: rotazione libera 360° mentre la stazione si allontana dal pianeta
+        curr = new Vector3(0f, 0f, -5.8f);
+        for (int step = 0; step <= 80; step++)
+        {
+            float u = step / 80f;
+            Vector3 stationPos = Vector3.Lerp(Vector3.zero, new Vector3(0f, 0f, 12.5f), u);
+            Vector3 baseCam = InterplanetaryTransitManager.ComputePhase2CameraPosition(
+                u, new Vector3(0f, 0f, -5.8f), stationPos - new Vector3(0f, 0f, 3.9f) + new Vector3(1.9f, 1.0f, 0f),
+                planetPos, Vector3.forward, lateralAxis, Vector3.up, 3.6f, 8.8f, minClearance);
+
+            float userYaw = u * 360f * 2f; // Due giri completi durante la partenza
+            float userPitch = Mathf.Sin(u * Mathf.PI * 4f) * 65f;
+            Vector3 desiredCam = InterplanetaryTransitManager.ComputeFreeOrbitCameraPosition(
+                baseCam, stationPos, Vector3.up, userYaw, userPitch, 0.6f, 2.4f, 2.2f, lateralAxis, out _);
+
+            Vector3 resolved = InterplanetaryTransitManager.ResolvePlanetCollision(
+                desiredCam, curr, planetPos, minClearance, lateralAxis, stationPos);
+
+            Assert.GreaterOrEqual(Vector3.Distance(resolved, planetPos), minClearance - 0.001f,
+                $"Stress step {step} (u={u:F2}): violata distanza minima dal vecchio pianeta.");
+            Assert.IsFalse(InterplanetaryTransitManager.SegmentIntersectsSphere(curr, resolved, planetPos, minClearance - 0.01f),
+                $"Stress step {step} (u={u:F2}): tunneling attraverso il vecchio pianeta rilevato.");
+
+            curr = resolved;
+        }
+    }
+
+    [Test]
+    public void Test18_PlanetOrbitCamera_EndExternalCinematicPreservesCurrentPitchForSmoothClamp()
+    {
+        GameObject camGo = new GameObject("TestOrbitSmoothHandoff");
+        GameObject targetGo = new GameObject("TestPlanetHandoff");
+        try
+        {
+            var orbitCam = camGo.AddComponent<PlanetOrbitCamera>();
+            orbitCam.planetTarget = targetGo.transform;
+            orbitCam.maxVerticalAngleNorth = 30f;
+            orbitCam.maxVerticalAngleSouth = 30f;
+            orbitCam.minDistance = 3.5f;
+            orbitCam.maxDistance = 8.0f;
+
+            orbitCam.BeginExternalCinematic();
+            // Simula uscita dalla cinematica guardando dall'alto a ~55°
+            Quaternion steep = Quaternion.Euler(55f, 20f, 0f);
+            camGo.transform.position = targetGo.transform.position + steep * new Vector3(0f, 0f, -6f);
+            camGo.transform.LookAt(targetGo.transform.position);
+
+            orbitCam.EndExternalCinematic(syncFromCurrentTransform: true);
+            Assert.Greater(orbitCam.CurrentAngleV, 50f,
+                "EndExternalCinematic deve preservare il pitch corrente per un rientro fluido senza scatti.");
+        }
+        finally
+        {
+            Object.DestroyImmediate(camGo);
+            Object.DestroyImmediate(targetGo);
         }
     }
 }

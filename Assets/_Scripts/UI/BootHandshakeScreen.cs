@@ -79,7 +79,7 @@ public class BootHandshakeScreen : MonoBehaviour
     [SerializeField] private bool showTelemetryText = false;
 
     [TextArea(2, 5)]
-    [SerializeField] private string telemetryMessage = "[UPLINK // RE-ESTABLISHED]\nCALIBRATING ORBITAL TELEMETRY...";
+    [SerializeField] private string telemetryMessage = "[COLLEGAMENTO // RISTABILITO]\nCALIBRAZIONE TELEMETRIA ORBITALE...";
 
     [Header("--- OPZIONI SVILUPPO / DEBUG ---")]
     [Tooltip("Forza l'esecuzione dell'handshake nell'Editor anche se è la primissima sessione")]

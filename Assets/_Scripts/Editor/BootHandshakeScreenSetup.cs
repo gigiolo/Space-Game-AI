@@ -116,7 +116,7 @@ public static class BootHandshakeScreenSetup
         tmpText.characterSpacing = 15f;
         tmpText.lineSpacing = 25f;
         tmpText.text = "[UPLINK // RE-ESTABLISHED]\nCALIBRATING ORBITAL TELEMETRY...";
-        tmpText.enableWordWrapping = true;
+        tmpText.textWrappingMode = TextWrappingModes.Normal;
         tmpText.raycastTarget = false;
         textObj.SetActive(false); // Disattivato di default come da richiesta
 

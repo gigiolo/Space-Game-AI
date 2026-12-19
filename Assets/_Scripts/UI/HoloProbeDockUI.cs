@@ -297,7 +297,7 @@ public class HoloProbeDockUI : MonoBehaviour
             return;
         }
 
-        int totalSlots = Mathf.Max(1, DroneManager.Instance.unlockedSlots);
+        int totalSlots = Mathf.Max(0, DroneManager.Instance.unlockedSlots);
         var activeDrones = DroneManager.Instance.activeDrones;
 
         if (forceRebuild || totalSlots != _lastSlotCount || _cards.Count != totalSlots)
@@ -322,7 +322,7 @@ public class HoloProbeDockUI : MonoBehaviour
             if (drone != null)
             {
                 busyCount++;
-                isArrived = drone.isCompleted || (!drone.isPreLaunch && (drone.returnTime - now).TotalSeconds <= 0.0);
+                isArrived = drone.isCompleted || (drone.returnTime - now).TotalSeconds <= 0.0;
                 if (isArrived) readyCount++;
             }
 
@@ -797,11 +797,6 @@ public class HoloProbeDockUI : MonoBehaviour
         DroneManager.ActiveDrone droneData = DroneManager.Instance.activeDrones.Find(d => d != null && d.slotIndex == slotIndex);
         if (droneData == null) return;
 
-        if (ShipTerminalController.Instance != null)
-        {
-            ShipTerminalController.Instance.CloseTerminal();
-        }
-
         DroneResultPopup popup = FindFirstObjectByType<DroneResultPopup>(FindObjectsInactive.Include);
         if (popup != null)
         {
@@ -821,12 +816,6 @@ public class HoloProbeDockUI : MonoBehaviour
         {
             DroneManager.Instance.ClaimDrone(droneData, (result) =>
             {
-                if (ShipTerminalController.Instance != null)
-                {
-                    string sectorName = droneData.targetData != null ? droneData.targetData.targetName : "Settore";
-                    ShipTerminalController.Instance.ShowLog($"SONDA RIENTRATA DA {sectorName.ToUpper()}.", LogCategory.Logistics, true);
-                }
-
                 RefreshData(forceRebuild: false);
                 if (_mapController != null) _mapController.RefreshFlightsImmediate();
             });
@@ -1168,7 +1157,7 @@ public class HoloProbeDockUI : MonoBehaviour
     {
         if (_uiFont != null) return;
 
-        if (_mapController != null && _mapController.customTierBarUI != null)
+        if (_mapController != null && _mapController.showTierNavigationBar && _mapController.customTierBarUI != null)
         {
             TextMeshProUGUI existingTmp = _mapController.customTierBarUI.GetComponentInChildren<TextMeshProUGUI>(true);
             if (existingTmp != null && existingTmp.font != null)

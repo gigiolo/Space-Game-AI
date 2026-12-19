@@ -53,11 +53,11 @@ public class OptionsMenu : MonoBehaviour
                 PlanetOrbitCamera.IsInputBlocked = true;
 
                 _isWipeConfirmationActive = false;
-                if(statusText) statusText.text = "OPTIONS";
+                if(statusText) statusText.text = "OPZIONI";
                 if (wipeSaveButton)
                 {
                     var txt = wipeSaveButton.GetComponentInChildren<TextMeshProUGUI>();
-                    if(txt) txt.text = "DELETE SAVE";
+                    if(txt) txt.text = "ELIMINA SALVATAGGIO";
                 }
             }
         }
@@ -76,7 +76,7 @@ public class OptionsMenu : MonoBehaviour
         if (GameManager.Instance != null)
         {
             GameManager.Instance.SaveGame();
-            if(statusText) statusText.text = "<color=green>GAME SAVED!</color>";
+            if(statusText) statusText.text = "<color=green>PARTITA SALVATA!</color>";
             
             CancelInvoke("ResetStatusText");
             Invoke("ResetStatusText", 1.5f);
@@ -88,10 +88,10 @@ public class OptionsMenu : MonoBehaviour
         if (!_isWipeConfirmationActive)
         {
             _isWipeConfirmationActive = true;
-            if(statusText) statusText.text = "<color=red>ARE YOU SURE?</color>";
+            if(statusText) statusText.text = "<color=red>SEI SICURO?</color>";
             
             var btnText = wipeSaveButton.GetComponentInChildren<TextMeshProUGUI>();
-            if (btnText) btnText.text = "CONFIRM DELETE";
+            if (btnText) btnText.text = "CONFERMA ELIMINAZIONE";
         }
         else
         {
@@ -103,6 +103,6 @@ public class OptionsMenu : MonoBehaviour
 
     private void ResetStatusText()
     {
-        if(statusText) statusText.text = "OPTIONS";
+        if(statusText) statusText.text = "OPZIONI";
     }
 }

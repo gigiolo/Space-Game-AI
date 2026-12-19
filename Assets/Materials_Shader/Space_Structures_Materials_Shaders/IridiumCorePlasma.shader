@@ -3,14 +3,14 @@ Shader "Aetheris/IridiumCorePlasma"
     Properties
     {
         [Header(Plasma Core Colors (HDR))]
-        [HDR] _CoreColor ("Core Body Color", Color) = (2.5, 0.45, 3.2, 1.0)
-        [HDR] _RimGlowColor ("Rim Corona Color", Color) = (3.2, 0.55, 4.2, 1.0)
+        [HDR] _CoreColor ("Core Body Color", Color) = (3.6, 0.75, 4.8, 1.0)
+        [HDR] _RimGlowColor ("Rim Corona Color", Color) = (4.8, 1.0, 6.4, 1.0)
         _RimPower ("Rim Fresnel Power", Range(0.5, 6.0)) = 2.0
-        _EmissionBoost ("Base Emission Boost", Range(1.0, 5.0)) = 1.6
+        _EmissionBoost ("Base Emission Boost", Range(1.0, 10.0)) = 3.4
 
         [Header(Absorption Flash)]
         _AbsorptionFlash ("Absorption Flash Intensity", Range(0.0, 5.0)) = 0.0
-        [HDR] _FlashColor ("Flash Glare Color", Color) = (4.0, 1.0, 5.5, 1.0)
+        [HDR] _FlashColor ("Flash Glare Color", Color) = (6.5, 2.2, 8.5, 1.0)
     }
 
     SubShader
@@ -32,6 +32,7 @@ Shader "Aetheris/IridiumCorePlasma"
             Tags { "LightMode" = "UniversalForward" }
 
             HLSLPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
 

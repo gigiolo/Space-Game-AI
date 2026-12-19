@@ -14,19 +14,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T4_03
   targetName: Stella Remota Helios Prime
-  description: 'Stella iper-energetica ai margini della Nube di Oort. La costruzione della Sfera di Dyson al 100% apre un Wormhole spaziotemporale.'
+  description: 'Stella iper-energetica isolata nello spazio profondo. La costruzione della Sfera di Dyson al 100% apre un Varco Spaziotemporale.'
   icon: {fileID: 21300000, guid: 14e88caca59bfeb4fbad9f4dfa4dfa34, type: 3}
   celestialType: 2
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 28
   associatedPlanetIndex: -1
   tierDistanceLevel: 4
-  distanceLightYears: 4.65
+  distanceLightYears: 11.2
   orbitAngleDegrees: 330
-  hasEllipticalOrbit: 1
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
@@ -34,29 +34,29 @@ MonoBehaviour:
   fixedEnergyCost: 5e19
   durationSeconds: 1080
   requiredScans: 4
-  minDataDrops: 2
-  maxDataDrops: 4
+  minDataDrops: 3
+  maxDataDrops: 5
   theoryPool:
-  - theory: {fileID: 11400000, guid: fadb9916a57c377488b035ba94fb50cd, type: 2}
-    dropWeight: 35
   - theory: {fileID: 11400000, guid: c17d66fd3d1dcbb469c11ce22e646695, type: 2}
     dropWeight: 35
-  - theory: {fileID: 11400000, guid: c06bbdf8e398bf1468baad65ea3c9264, type: 2}
+  - theory: {fileID: 11400000, guid: 47d918ba2099c7db75db30848f0e7905, type: 2}
+    dropWeight: 35
+  - theory: {fileID: 11400000, guid: 4b370d3ea36b73dc02a6ca44e2e9a67c, type: 2}
     dropWeight: 30
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 240
-  maxIridiumPerScan: 450
-  passiveIridiumPerHour: 260
+  minIridiumPerScan: 800
+  maxIridiumPerScan: 1300
+  passiveIridiumPerHour: 4200
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 11400000, guid: 05afb57a94c77b047ba04b38bf18526c, type: 2}
   requiredColonizationProbes: 5
   colonizationEnergyCost: 1.5e20
-  colonizationIridiumCost: 75
+  colonizationIridiumCost: 220
   localEnergyPerSec: 5e17
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 70
+  colonyShipmentIridiumAmount: 700
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 1

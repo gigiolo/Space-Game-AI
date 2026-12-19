@@ -16,8 +16,8 @@ public class DockStage
     [Tooltip("Valuta richiesta: Energia o Iridio Puro (selezionabile da tendina)")]
     public StationPieceCurrency currency = StationPieceCurrency.Energy;
 
-    [Tooltip("Costo per questo livello (es. '5e10', '50', '5e14')")]
-    public string cost = "5e10";
+    [Tooltip("Costo per questo livello (es. '500', '75', '350')")]
+    public string cost = "500";
 
     [Tooltip("Nome icona (es. 'probe_dock', 'spaceship', 'iridium')")]
     public string iconName = "probe_dock";
@@ -44,10 +44,10 @@ public class DockStage
 
         switch (fallbackIndex)
         {
-            case 0: return 5e10; // 50B
-            case 1: return 50;   // 50 Iridio
-            case 2: return 5e14; // 500T
-            default: return 5e10;
+            case 0: return 500;
+            case 1: return 75;
+            case 2: return 350;
+            default: return 500;
         }
     }
 
@@ -199,7 +199,7 @@ public class OrbitalDockManager : MonoBehaviour
         }
         else if (DroneManager.Instance != null)
         {
-            int slots = (_currentActiveLevel <= 1) ? 1 : (_currentActiveLevel == 2 ? 2 : 3);
+            int slots = (_currentActiveLevel <= 0) ? 0 : (_currentActiveLevel == 1 ? 1 : (_currentActiveLevel == 2 ? 2 : 3));
             DroneManager.Instance.unlockedSlots = slots;
             if (HangarUI.Instance != null)
             {
@@ -327,9 +327,9 @@ public class OrbitalDockManager : MonoBehaviour
     public void PopulateDefaultDockEconomics()
     {
         string[] defaultNames = { "Dock Sonde - Livello 1", "Dock Sonde - Livello 2", "Dock Sonde - Livello 3" };
-        string[] defaultCosts = { "5e10", "50", "5e14" };
-        StationPieceCurrency[] defaultCurrencies = { StationPieceCurrency.Energy, StationPieceCurrency.PureIridium, StationPieceCurrency.Energy };
-        string[] defaultIcons = { "probe_dock", "probe_dock", "probe_dock" };
+        string[] defaultCosts = { "500", "75", "350" };
+        StationPieceCurrency[] defaultCurrencies = { StationPieceCurrency.Energy, StationPieceCurrency.PureIridium, StationPieceCurrency.PureIridium };
+        string[] defaultIcons = { "probe_dock", "iridium", "iridium" };
 
         if (dockStages.Count < 3)
         {

@@ -14,47 +14,51 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T2_03
   targetName: Gigante Gassoso Kelvin
-  description: Colosso atmosferico ad altissima conduttività magnetica. Ricco di cluster metallici cristallizzati e giacimenti profondi.
+  description: Esopianeta errante ad altissima conduttività magnetica alla deriva tra le stelle vicine. Ricco di cluster metallici cristallizzati.
   icon: {fileID: 21300000, guid: d4f7a4f112b9e3744b67b6969d2979be, type: 3}
   celestialType: 1
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 24
   associatedPlanetIndex: -1
   tierDistanceLevel: 2
-  distanceLightYears: 0.44
+  distanceLightYears: 4
   orbitAngleDegrees: 270
-  hasEllipticalOrbit: 1
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
   customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
-  fixedEnergyCost: 800000
+  fixedEnergyCost: 8e5
   durationSeconds: 180
   requiredScans: 3
-  minDataDrops: 1
-  maxDataDrops: 2
+  minDataDrops: 2
+  maxDataDrops: 4
   theoryPool:
-  - theory: {fileID: 11400000, guid: 06a852b861930924f85f742d15fa7c86, type: 2}
-    dropWeight: 60
   - theory: {fileID: 11400000, guid: 5732494b11801ff44bc66473431842fa, type: 2}
-    dropWeight: 40
+    dropWeight: 25
+  - theory: {fileID: 11400000, guid: 07127b030544b5245be5b267abe87405, type: 2}
+    dropWeight: 25
+  - theory: {fileID: 11400000, guid: 2ff129bce09ce4d8e3c2fe687193b148, type: 2}
+    dropWeight: 25
+  - theory: {fileID: 11400000, guid: d512a4f4861d15a46f264e0e0f30f989, type: 2}
+    dropWeight: 25
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 16
-  maxIridiumPerScan: 28
-  passiveIridiumPerHour: 32
+  minIridiumPerScan: 40
+  maxIridiumPerScan: 60
+  passiveIridiumPerHour: 270
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 11400000, guid: 0258c5eddc9923742a8bf621b685e499, type: 2}
   requiredColonizationProbes: 3
-  colonizationEnergyCost: 2000000
-  colonizationIridiumCost: 15
+  colonizationEnergyCost: 2e6
+  colonizationIridiumCost: 25
   localEnergyPerSec: 8000
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 12
+  colonyShipmentIridiumAmount: 45
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

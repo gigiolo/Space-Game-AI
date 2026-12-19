@@ -13,6 +13,7 @@ public class TopRowAutoHeight : MonoBehaviour
     [SerializeField] private RectTransform textContainer;
     [SerializeField] private RectTransform rightColumn;
     [SerializeField] private RectTransform topBarWrapper;
+    [SerializeField] private float minHeight = 148f;
 
     private RectTransform _rect;
     private VerticalLayoutGroup _textLayout;
@@ -45,7 +46,7 @@ public class TopRowAutoHeight : MonoBehaviour
 
         float leftHeight = GetColumnHeight(textContainer, _textLayout);
         float rightHeight = GetColumnHeight(rightColumn, _rightLayout);
-        float targetHeight = Mathf.Max(leftHeight, rightHeight);
+        float targetHeight = Mathf.Max(minHeight, Mathf.Max(leftHeight, rightHeight));
 
         if (targetHeight <= 0f) return;
 

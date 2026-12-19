@@ -611,19 +611,19 @@ public class ResearchManager : MonoBehaviour
     {
         return new List<TierRequirement>
         {
-            new TierRequirement { tierLevel = 2, requiredTotalUpgrades = 24 },
-            new TierRequirement { tierLevel = 3, requiredTotalUpgrades = 58 },
-            new TierRequirement { tierLevel = 4, requiredTotalUpgrades = 98 },
-            new TierRequirement { tierLevel = 5, requiredTotalUpgrades = 138 },
-            new TierRequirement { tierLevel = 6, requiredTotalUpgrades = 164 },
-            new TierRequirement { tierLevel = 7, requiredTotalUpgrades = 210 },
-            new TierRequirement { tierLevel = 8, requiredTotalUpgrades = 255 },
-            new TierRequirement { tierLevel = 9, requiredTotalUpgrades = 295 },
-            new TierRequirement { tierLevel = 10, requiredTotalUpgrades = 345 },
-            new TierRequirement { tierLevel = 11, requiredTotalUpgrades = 370 },
-            new TierRequirement { tierLevel = 12, requiredTotalUpgrades = 415 },
-            new TierRequirement { tierLevel = 13, requiredTotalUpgrades = 460 },
-            new TierRequirement { tierLevel = 14, requiredTotalUpgrades = 500 },
+            new TierRequirement { tierLevel = 2, requiredTotalUpgrades = 52 },
+            new TierRequirement { tierLevel = 3, requiredTotalUpgrades = 98 },
+            new TierRequirement { tierLevel = 4, requiredTotalUpgrades = 170 },
+            new TierRequirement { tierLevel = 5, requiredTotalUpgrades = 240 },
+            new TierRequirement { tierLevel = 6, requiredTotalUpgrades = 290 },
+            new TierRequirement { tierLevel = 7, requiredTotalUpgrades = 355 },
+            new TierRequirement { tierLevel = 8, requiredTotalUpgrades = 465 },
+            new TierRequirement { tierLevel = 9, requiredTotalUpgrades = 520 },
+            new TierRequirement { tierLevel = 10, requiredTotalUpgrades = 610 },
+            new TierRequirement { tierLevel = 11, requiredTotalUpgrades = 645 },
+            new TierRequirement { tierLevel = 12, requiredTotalUpgrades = 700 },
+            new TierRequirement { tierLevel = 13, requiredTotalUpgrades = 775 },
+            new TierRequirement { tierLevel = 14, requiredTotalUpgrades = 815 },
         };
     }
 
@@ -639,18 +639,35 @@ public class ResearchManager : MonoBehaviour
         if (allResearches == null) allResearches = new List<ResearchItem>();
         allResearches.RemoveAll(x => x == null || x.info == null);
 
-        if (researchDatabase == null || researchDatabase.Count == 0) 
+        if (researchDatabase == null)
         {
-            var loaded = Resources.LoadAll<ResearchDefinition>("ResearchData");
-            if (loaded != null && loaded.Length > 0)
+            researchDatabase = new List<ResearchDefinition>();
+        }
+
+        // Assicura che eventuali nuove ricerche presenti in Resources/ResearchData (es. 03c_res_t1_log)
+        // vengano integrate anche se researchDatabase era già serializzato nel prefab.
+        var loaded = Resources.LoadAll<ResearchDefinition>("ResearchData");
+        if (loaded != null && loaded.Length > 0)
+        {
+            for (int i = 0; i < loaded.Length; i++)
             {
-                researchDatabase = new List<ResearchDefinition>(loaded);
+                var def = loaded[i];
+                if (def == null) continue;
+                if (!researchDatabase.Exists(d => d != null && d.id == def.id))
+                {
+                    researchDatabase.Add(def);
+                }
             }
-            else
-            {
-                Debug.LogError("<color=red>[ResearchManager] ERRORE: La lista 'Research Database' è vuota! Trascina le ricerche nell'Inspector!</color>");
-                return;
-            }
+            researchDatabase = researchDatabase
+                .Where(d => d != null)
+                .OrderBy(d => d.tier)
+                .ThenBy(d => d.name, System.StringComparer.Ordinal)
+                .ToList();
+        }
+        else if (researchDatabase.Count == 0)
+        {
+            Debug.LogError("<color=red>[ResearchManager] ERRORE: La lista 'Research Database' è vuota! Trascina le ricerche nell'Inspector!</color>");
+            return;
         }
 
         int added = 0;
@@ -760,9 +777,14 @@ public class ResearchManager : MonoBehaviour
 
         if (GameManager.Instance.TrySpend(item.GetCost()))
         {
+            BigDouble incomeBefore = GameManager.Instance.EffectiveIncomePerSec;
             item.currentLevel++;
             UpdateTierCache();
             RecalculateAllResearches(); 
+            if (UIManager.Instance != null)
+                UIManager.Instance.OnResearchIncomeChanged(incomeBefore, GameManager.Instance.EffectiveIncomePerSec);
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.PlayResearchTintinnio();
             OnResearchPurchased?.Invoke(item);
             if (GameManager.Instance != null) GameManager.Instance.SaveGame();
         }
@@ -825,6 +847,15 @@ public class ResearchManager : MonoBehaviour
             if (item.info.isExponentialBonus) multiplierFromThisResearch = BigDouble.Pow(item.bonusValue, item.currentLevel);
             else multiplierFromThisResearch = 1 + (item.bonusValue * item.currentLevel);
 
+            GameManager.Instance.LogisticsMultiplier *= multiplierFromThisResearch;
+        }
+        else if (item.target == ResearchTarget.ProductionAndLogistics && item.type == ResearchType.Multiplier)
+        {
+            BigDouble multiplierFromThisResearch;
+            if (item.info.isExponentialBonus) multiplierFromThisResearch = BigDouble.Pow(item.bonusValue, item.currentLevel);
+            else multiplierFromThisResearch = 1 + (item.bonusValue * item.currentLevel);
+
+            GameManager.Instance.ResearchMultiplier *= multiplierFromThisResearch;
             GameManager.Instance.LogisticsMultiplier *= multiplierFromThisResearch;
         }
         else if (item.type == ResearchType.Additive)

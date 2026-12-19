@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Offline_Production_03
   theoryName: Cronomeccanica rivoluzionaria
-  discoveryLog: Integra la cronomeccanica quantistica
+  discoveryLog: Compressione cronale dei cicli passivi ad alto rendimento offline.
   icon: {fileID: 21300000, guid: 13956ef6307983841a14da94f1885227, type: 3}
   rarity: 2
-  dropWeight: 10
+  dropWeight: 100
   baseDataRequired: 8
   baseIridiumCost: 40
   bonusType: 5
-  baseBonusValue: 1
-  bonusPerLevel: 0.25
+  baseBonusValue: 1.2
+  bonusPerLevel: 0.65000000000000002

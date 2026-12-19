@@ -16,6 +16,17 @@ MonoBehaviour:
   biomeMask: {fileID: 2800000, guid: 85373be4b8f8428089f2d5d44dd782ff, type: 3}
   landThreshold: 0.55
   oceanThreshold: 0.2
+  cityCoastlineSafetyMargin: 0.85
+  adaptCitySizeNearCoast: 1
+  overrideCityLocalTint: 1
+  cityBaseColor: {r: 0.48, g: 0.5, b: 0.54, a: 1}
+  cityPlanetColorBlend: 0.6
+  cityAlbedoMinBrightness: 0.5
+  cityDayTint: {r: 0.52, g: 0.55, b: 0.58, a: 0.72}
+  cityDayPlanetBlend: 0.72
+  cityNightTint: {r: 0.25, g: 0.8, b: 0.95, a: 0.9}
+  cityNightCoreTint: {r: 0.6, g: 0.96, b: 1, a: 1}
+  cityNightPlanetBlend: 0.15
   resolution: 4
   radius: 1
   albedoMap: {fileID: 2800000, guid: 99af780d75932e545939831fa9f1fcd3, type: 3}

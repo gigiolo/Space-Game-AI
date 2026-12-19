@@ -653,7 +653,7 @@ public static class HangarUIHierarchyBuilder
         descTmp.text = "Descrizione del settore spaziale...";
         descTmp.fontSize = 12f;
         descTmp.color = new Color(0.72f, 0.80f, 0.90f, 1f);
-        descTmp.enableWordWrapping = true;
+        descTmp.textWrappingMode = TextWrappingModes.Normal;
         if (font != null) descTmp.font = font;
 
         // Resa Iridio
@@ -732,7 +732,7 @@ public static class HangarUIHierarchyBuilder
         condDescTmp.text = "Condizioni di instabilità termica rilevate.";
         condDescTmp.fontSize = 12f;
         condDescTmp.color = new Color(0.85f, 0.85f, 0.85f, 1f);
-        condDescTmp.enableWordWrapping = true;
+        condDescTmp.textWrappingMode = TextWrappingModes.Normal;
         if (font != null) condDescTmp.font = font;
 
         condGroupGo.SetActive(false);

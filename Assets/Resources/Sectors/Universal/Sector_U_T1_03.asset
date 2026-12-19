@@ -14,19 +14,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T1_03
   targetName: Pozzo Gravitazionale Primario
-  description: Zona di equilibrio orbitale di Lagrange L1 dove si accumulano frammenti ad alto contenuto di Iridio primordiale.
+  description: "Singolarit\xE0 minore ai confini dello spazio interstellare prossimo
+    dove si accumulano frammenti ad alto contenuto di Iridio primordiale."
   icon: {fileID: 21300000, guid: 5539ac42be341a6449d04fd2e146b37a, type: 3}
+  detailPhoto: {fileID: 0}
+  mapVisualStyle: 3
+  model3DFallbackKind: 4
+  custom3DModelPrefab: {fileID: 100001, guid: e4b5a717ddc63e84687714311d656f10, type: 3}
+  model3DScale: 1.8
+  emissiveGlowIntensity: 1.6
   celestialType: 0
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 22
   associatedPlanetIndex: -1
   tierDistanceLevel: 1
-  distanceLightYears: 0.09
+  distanceLightYears: 1
+  mapDistanceMultiplier: 1
   orbitAngleDegrees: 285
-  hasEllipticalOrbit: 1
+  mapHeightOffset: -0.25
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
@@ -34,27 +43,33 @@ MonoBehaviour:
   fixedEnergyCost: 2500
   durationSeconds: 60
   requiredScans: 3
-  minDataDrops: 1
-  maxDataDrops: 2
+  minDataDrops: 2
+  maxDataDrops: 3
   theoryPool:
   - theory: {fileID: 11400000, guid: 547b133d819a932428de7c4f64e8d181, type: 2}
-    dropWeight: 60
+    dropWeight: 25
   - theory: {fileID: 11400000, guid: 614a976faa5c11e409c60acffad08ec8, type: 2}
-    dropWeight: 40
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: e4001189b1638977efcb297a77300c0b, type: 2}
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: 06a852b861930924f85f742d15fa7c86, type: 2}
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: 732918b8e0f230d21f7c209729777780, type: 2}
+    dropWeight: 15
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 4
-  maxIridiumPerScan: 8
-  passiveIridiumPerHour: 12
+  minIridiumPerScan: 10
+  maxIridiumPerScan: 14
+  passiveIridiumPerHour: 72
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 11400000, guid: 96b02b5bc4f4935419c9dff37dbe435c, type: 2}
   requiredColonizationProbes: 3
   colonizationEnergyCost: 6000
-  colonizationIridiumCost: 8
+  colonizationIridiumCost: 12
   localEnergyPerSec: 25
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 5
+  colonyShipmentIridiumAmount: 12
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

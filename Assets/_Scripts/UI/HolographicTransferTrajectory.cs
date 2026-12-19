@@ -16,19 +16,59 @@ public class HolographicTransferTrajectory : MonoBehaviour
     private class ActiveFlightVisual
     {
         public int slotIndex;
-        public LineRenderer trajectoryLine;
+        public LineRenderer outboundLine;
+        public LineRenderer orbitRingLine;
+        public LineRenderer returnLine;
         public GameObject shipInstance;
         public SpriteRenderer dotSpriteRenderer;
         public LineRenderer verticalStemLine;
         public Transform iconRootTransform;
+        public CanvasGroup iconCanvasGroup;
         public GameObject instantiatedCustomIcon;
         public SpriteRenderer iconSpriteRenderer;
+        public SpriteRenderer customIconSpriteRenderer;
         public LineRenderer shipTrail;
         public readonly List<Vector3> trailPoints = new List<Vector3>();
         public Vector3 lastShipPos;
         public bool hasShipPos;
         public int lastTier = -1;
         public Color targetColor;
+
+        // Geometria memorizzata per permettere la dissolvenza in uscita senza scatti
+        public bool hasOutboundSegment;
+        public Vector3 outboundStart;
+        public Vector3 outboundEnd;
+
+        public bool hasOrbitRing;
+        public Vector3 orbitCenter;
+        public float orbitRadius;
+
+        public bool hasReturnSegment;
+        public Vector3 returnStart;
+        public Vector3 returnEnd;
+
+        // Progresso dissolvenza normalizzato (0 = invisibile, 1 = opacita' target)
+        public float outboundFadeProgress;
+        public float orbitRingFadeProgress;
+        public float returnFadeProgress;
+        public float indicatorFadeProgress;
+
+        public float targetOutboundFade;
+        public float targetOrbitRingFade;
+        public float targetReturnFade;
+        public float targetIndicatorFade;
+
+        public int lastLineFadeFrame = -1;
+        public int lastIndicatorFadeFrame = -1;
+        public bool isFadingOutToDestroy;
+
+        public bool HasAnyVisibleAlpha()
+        {
+            return outboundFadeProgress > 0.001f
+                || orbitRingFadeProgress > 0.001f
+                || returnFadeProgress > 0.001f
+                || indicatorFadeProgress > 0.001f;
+        }
     }
 
     private enum FlightPhase
@@ -59,13 +99,17 @@ public class HolographicTransferTrajectory : MonoBehaviour
     [Tooltip("Frazione della durata totale che le sonde di Colonizzazione trascorrono sul pianeta prima di ripartire (0.15 = 15%).")]
     [Range(0f, 0.50f)] public float colonizationSurfaceStayFraction = 0.15f;
 
-    [Header("Colori Traiettoria")]
-    [Tooltip("Colore del segmento di traiettoria lato Aurelia (partenza/rientro).")]
-    public Color trajectoryStartColor = new Color(0.1f, 0.95f, 1f, 0.85f);
+    [Header("Colori e Stile Traiettoria")]
+    [Tooltip("Colore del segmento di traiettoria lato Aurelia (grigio al 50% di alfa).")]
+    public Color trajectoryStartColor = new Color(0.4f, 0.4f, 0.4f, 0.5f);
     [Tooltip("Se true, il lato destinazione della traiettoria e l'orbita locale usano il colore del corpo celeste bersaglio.")]
-    public bool useDestinationColorOnTrajectory = true;
-    [Tooltip("Colore lato destinazione usato se useDestinationColorOnTrajectory è false.")]
-    public Color trajectoryEndColor = new Color(0.25f, 0.95f, 1f, 0.85f);
+    public bool useDestinationColorOnTrajectory = false;
+    [Tooltip("Colore lato destinazione usato se useDestinationColorOnTrajectory è false (grigio al 50% di alfa).")]
+    public Color trajectoryEndColor = new Color(0.4f, 0.4f, 0.4f, 0.5f);
+    [Tooltip("Lunghezza di riferimento (in unità mondo a Tier 1) di un ciclo completo trattino+spazio.")]
+    [Range(0.02f, 0.5f)] public float dashCycleLength = 0.08f;
+    [Tooltip("Durata in secondi della dissolvenza di comparsa/scomparsa per segmenti, anello orbitale e indicatore sonda.")]
+    [Range(0.05f, 2.0f)] public float fadeDuration = 0.45f;
 
     [Header("Scia della Sonda (Ship Trail)")]
     [Tooltip("Se true, visualizza una sottile scia dietro la sonda durante il volo e le orbite.")]
@@ -105,7 +149,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
     [Tooltip("Colore statico del contorno circolare del segnalatore sonda (nessuna colorazione dinamica).")]
     public Color probeIndicatorRingColor = new Color(0f, 0.95f, 1f, 0.85f);
     [Tooltip("Altezza base dello stelo verticale che sale dalla traiettoria verso l'icona.")]
-    public float stemHeight = 0.45f;
+    public float stemHeight = 0.90f;
     [Tooltip("Spessore del segmento verticale.")]
     public float stemWidth = 0.012f;
     [Tooltip("Colore del segmento verticale (se alpha <= 0.05 eredita probeColor).")]
@@ -115,9 +159,14 @@ public class HolographicTransferTrajectory : MonoBehaviour
     [Tooltip("Moltiplicatore di scala per l'icona del segnalatore sonda.")]
     public float iconScaleMultiplier = 1.0f;
 
+    private const int STRAIGHT_SEGMENT_POINT_COUNT = 11; // 10 tratti uguali al 10%: estremità 0..10% e 90..100% sfumate da alpha 0, parte centrale 80% piena
+    private const float ENDPOINT_FADE_FRACTION = 0.10f;
+
     private Camera _holoCamera;
     private Sprite _cachedProceduralCircleSprite;
     private Sprite _cachedSpaceshipSprite;
+    private Texture2D _cachedDashTexture;
+    private Material _sharedDashedTrajectoryMaterial;
     private Material _sharedSpriteMaterial;
     private Material _sharedStemMaterial;
     private int _currentTier = 1;
@@ -127,7 +176,10 @@ public class HolographicTransferTrajectory : MonoBehaviour
     private readonly HashSet<HolographicCelestialDot> _tempActiveDots = new HashSet<HolographicCelestialDot>();
     private readonly List<int> _tempToRemoveSlots = new List<int>();
     private Vector3[] _orbitRingPoints;
-    private readonly Vector3[] _segmentPoints = new Vector3[2];
+    private readonly Vector3[] _segmentPoints = new Vector3[STRAIGHT_SEGMENT_POINT_COUNT];
+    private Gradient _segmentGradient;
+    private readonly GradientColorKey[] _segmentColorKeys = new GradientColorKey[2];
+    private readonly GradientAlphaKey[] _segmentAlphaKeys = new GradientAlphaKey[4];
 
     public void Setup(Camera cam, Material mat, Sprite customSprite = null, Color? customColor = null, float? customScale = null)
     {
@@ -175,16 +227,17 @@ public class HolographicTransferTrajectory : MonoBehaviour
         Sprite dotSprite = GetProbeDotSprite();
         foreach (var kvp in _activeFlights)
         {
-            if (kvp.Value == null) continue;
-            if (kvp.Value.dotSpriteRenderer != null)
+            var visual = kvp.Value;
+            if (visual == null) continue;
+            float indicatorAlpha = SmoothStep01(visual.indicatorFadeProgress);
+            if (visual.dotSpriteRenderer != null)
             {
-                if (dotSprite != null) kvp.Value.dotSpriteRenderer.sprite = dotSprite;
-                kvp.Value.dotSpriteRenderer.color = probeColor;
+                if (dotSprite != null) visual.dotSpriteRenderer.sprite = dotSprite;
+                visual.dotSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * indicatorAlpha);
             }
-            if (kvp.Value.shipTrail != null)
+            if (visual.shipTrail != null)
             {
-                kvp.Value.shipTrail.startColor = trailStartColor;
-                kvp.Value.shipTrail.endColor = trailEndColor;
+                ApplyTrailColors(visual.shipTrail, indicatorAlpha);
             }
         }
     }
@@ -192,25 +245,23 @@ public class HolographicTransferTrajectory : MonoBehaviour
     public void RefreshActiveProbeMarkers()
     {
         Sprite dotSprite = GetProbeDotSprite();
-        Color effectiveStemCol = GetEffectiveStemColor();
 
         foreach (var kvp in _activeFlights)
         {
             var visual = kvp.Value;
             if (visual == null) continue;
 
+            float indicatorAlpha = SmoothStep01(visual.indicatorFadeProgress);
+
             if (visual.dotSpriteRenderer != null)
             {
                 if (dotSprite != null) visual.dotSpriteRenderer.sprite = dotSprite;
-                visual.dotSpriteRenderer.color = probeColor;
+                visual.dotSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * indicatorAlpha);
             }
 
             if (visual.verticalStemLine != null)
             {
-                visual.verticalStemLine.startWidth = stemWidth;
-                visual.verticalStemLine.endWidth = stemWidth;
-                visual.verticalStemLine.startColor = effectiveStemCol;
-                visual.verticalStemLine.endColor = effectiveStemCol;
+                ApplyStemVisual(visual, indicatorAlpha);
             }
 
             SetupProbeIconVisuals(visual);
@@ -230,18 +281,24 @@ public class HolographicTransferTrajectory : MonoBehaviour
         float effectiveTrailWidth = trailWidth * tierMultiplier;
         foreach (var kvp in _activeFlights)
         {
-            if (kvp.Value == null) continue;
-            if (kvp.Value.trajectoryLine != null)
+            var visual = kvp.Value;
+            if (visual == null) continue;
+            SetTrajectoryLineWidth(visual.outboundLine, effectiveWidth);
+            SetTrajectoryLineWidth(visual.orbitRingLine, effectiveWidth);
+            SetTrajectoryLineWidth(visual.returnLine, effectiveWidth);
+            if (visual.shipTrail != null)
             {
-                kvp.Value.trajectoryLine.startWidth = effectiveWidth;
-                kvp.Value.trajectoryLine.endWidth = effectiveWidth;
-            }
-            if (kvp.Value.shipTrail != null)
-            {
-                kvp.Value.shipTrail.startWidth = effectiveTrailWidth * trailTailWidthRatio;
-                kvp.Value.shipTrail.endWidth = effectiveTrailWidth;
+                visual.shipTrail.startWidth = effectiveTrailWidth * trailTailWidthRatio;
+                visual.shipTrail.endWidth = effectiveTrailWidth;
             }
         }
+    }
+
+    private static void SetTrajectoryLineWidth(LineRenderer line, float width)
+    {
+        if (line == null) return;
+        line.startWidth = width;
+        line.endWidth = width;
     }
 
     public void UpdateFlights(int currentTier, int currentPlanetIdx, Func<string, HolographicCelestialDot> dotFinder)
@@ -269,27 +326,14 @@ public class HolographicTransferTrajectory : MonoBehaviour
             if (drone.targetData.tierDistanceLevel != currentTier)
                 continue;
 
-            // Se la missione è programmata in attesa di finestra, la sonda è ancora in rampa di lancio
-            if (now < drone.launchTime)
-            {
-                if (_activeFlights.TryGetValue(drone.slotIndex, out var preVisual))
-                {
-                    if (preVisual.trajectoryLine != null) preVisual.trajectoryLine.enabled = false;
-                    if (preVisual.shipInstance != null) preVisual.shipInstance.SetActive(false);
-                    if (preVisual.shipTrail != null) preVisual.shipTrail.enabled = false;
-                    preVisual.hasShipPos = false;
-                    preVisual.trailPoints.Clear();
-                }
-                continue;
-            }
-
             // Calcolo progresso temporale (0.0 -> 1.0)
             double totalDuration = (drone.returnTime - drone.launchTime).TotalSeconds;
             if (totalDuration <= 0.001) totalDuration = drone.targetData.durationSeconds;
             if (totalDuration <= 0.001) totalDuration = 1.0;
             double elapsed = (now - drone.launchTime).TotalSeconds;
+            double remainingSeconds = totalDuration - elapsed;
             float t = Mathf.Clamp01((float)(elapsed / totalDuration));
-            if (t >= 1f) continue;
+            if (t >= 1f || drone.isLanding) continue;
 
             _tempCurrentSlots.Add(drone.slotIndex);
 
@@ -307,15 +351,18 @@ public class HolographicTransferTrajectory : MonoBehaviour
                 _activeFlights[drone.slotIndex] = visual;
             }
             visual.targetColor = targetColor;
+            visual.isFadingOutToDestroy = false;
 
             if (visual.lastTier != currentTier)
             {
                 visual.trailPoints.Clear();
                 visual.lastTier = currentTier;
+                visual.outboundFadeProgress = 0f;
+                visual.orbitRingFadeProgress = 0f;
+                visual.returnFadeProgress = 0f;
+                visual.indicatorFadeProgress = 0f;
             }
 
-            if (visual.trajectoryLine != null && !visual.trajectoryLine.enabled)
-                visual.trajectoryLine.enabled = true;
             if (visual.shipInstance != null && !visual.shipInstance.activeSelf)
                 visual.shipInstance.SetActive(true);
 
@@ -325,19 +372,26 @@ public class HolographicTransferTrajectory : MonoBehaviour
 
             bool useOrbitalSlingshot = drone.missionType != DroneMissionType.Colonization;
             float localOrbitRadius = localOrbitBaseRadius * tierMultiplier;
+            float endFadeWindow = Mathf.Min(fadeDuration, Mathf.Max(0.05f, (float)totalDuration * 0.25f));
+            bool isEndingFade = remainingSeconds <= endFadeWindow;
+
             Vector3 shipPos;
             Vector3 segmentFocusPos;
 
             if (useOrbitalSlingshot)
             {
                 shipPos = EvaluateOrbitalSlingshotFlight(
-                    drone, dot, visual, originPos, totalDuration, now, t, tierMultiplier, localOrbitRadius, out segmentFocusPos);
+                    drone, dot, visual, originPos, totalDuration, now, t, tierMultiplier, localOrbitRadius, isEndingFade, out segmentFocusPos);
             }
             else
             {
                 shipPos = EvaluateDirectRoundTripFlight(
-                    drone, dot, visual, originPos, totalDuration, now, t, tierMultiplier, out segmentFocusPos);
+                    drone, dot, visual, originPos, totalDuration, now, t, tierMultiplier, isEndingFade, out segmentFocusPos);
             }
+
+            visual.targetIndicatorFade = isEndingFade ? 0f : 1f;
+            StepLineFades(visual);
+            ApplyAllPhaseTrajectoryLines(visual, tierMultiplier);
 
             // Evita che la sonda si sovrapponga al pianeta madre al lancio e all'atterraggio finale
             float minPlanetRadius = 0.20f * tierMultiplier;
@@ -367,11 +421,35 @@ public class HolographicTransferTrajectory : MonoBehaviour
             _trackedIncomingDots.Add(dot);
         }
 
-        // Rimuovi voli non più attivi in questo tier o completati
+        // Gestione voli conclusi o rimossi: esegue prima la dissolvenza a 0 prima di distruggere
         _tempToRemoveSlots.Clear();
         foreach (var kvp in _activeFlights)
         {
-            if (!_tempCurrentSlots.Contains(kvp.Key))
+            if (_tempCurrentSlots.Contains(kvp.Key))
+                continue;
+
+            var vis = kvp.Value;
+            if (vis != null && vis.lastTier == currentTier && vis.HasAnyVisibleAlpha())
+            {
+                vis.isFadingOutToDestroy = true;
+                vis.targetOutboundFade = 0f;
+                vis.targetOrbitRingFade = 0f;
+                vis.targetReturnFade = 0f;
+                vis.targetIndicatorFade = 0f;
+                StepLineFades(vis);
+                ApplyAllPhaseTrajectoryLines(vis, tierMultiplier);
+                if (vis.shipTrail != null && vis.shipTrail.enabled)
+                {
+                    float trailAlpha = SmoothStep01(vis.indicatorFadeProgress);
+                    if (trailAlpha <= 0.001f) vis.shipTrail.enabled = false;
+                    else ApplyTrailColors(vis.shipTrail, trailAlpha);
+                }
+                if (vis.hasShipPos)
+                {
+                    UpdateShipVisual(vis, vis.lastShipPos);
+                }
+            }
+            else
             {
                 _tempToRemoveSlots.Add(kvp.Key);
             }
@@ -397,6 +475,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
         DateTime now,
         float t,
         float tierMultiplier,
+        bool isEndingFade,
         out Vector3 segmentEndpoint)
     {
         float fStay = Mathf.Clamp(colonizationSurfaceStayFraction, 0f, 0.50f);
@@ -434,8 +513,12 @@ public class HolographicTransferTrajectory : MonoBehaviour
         {
             float u = Mathf.Clamp01(t / Mathf.Max(0.0001f, fOut));
             segmentEndpoint = arrivalPos;
-            if (visual.trajectoryLine != null) visual.trajectoryLine.enabled = true;
-            UpdateStraightSegment(visual.trajectoryLine, originPos, arrivalPos, isReturning: false, visual.targetColor, tierMultiplier);
+            visual.hasOutboundSegment = true;
+            visual.outboundStart = originPos;
+            visual.outboundEnd = arrivalPos;
+            visual.targetOutboundFade = isEndingFade ? 0f : 1f;
+            visual.targetOrbitRingFade = 0f;
+            visual.targetReturnFade = 0f;
             return Vector3.Lerp(originPos, arrivalPos, u);
         }
 
@@ -444,15 +527,21 @@ public class HolographicTransferTrajectory : MonoBehaviour
             // Sosta sulla superficie del pianeta: segue il moto di rivoluzione del bersaglio
             Vector3 currentCenter = dot != null ? dot.transform.position : arrivalPos;
             segmentEndpoint = currentCenter;
-            if (visual.trajectoryLine != null) visual.trajectoryLine.enabled = false;
+            visual.targetOutboundFade = 0f;
+            visual.targetOrbitRingFade = 0f;
+            visual.targetReturnFade = 0f;
             return currentCenter;
         }
 
         // Ritorno rettilineo fisso nello spazio dal punto di decollo ad Aurelia
         float retProgress = Mathf.Clamp01((t - stayEndT) / Mathf.Max(0.0001f, fRet));
         segmentEndpoint = departurePos;
-        if (visual.trajectoryLine != null) visual.trajectoryLine.enabled = true;
-        UpdateStraightSegment(visual.trajectoryLine, departurePos, originPos, isReturning: true, visual.targetColor, tierMultiplier);
+        visual.hasReturnSegment = true;
+        visual.returnStart = departurePos;
+        visual.returnEnd = originPos;
+        visual.targetOutboundFade = 0f;
+        visual.targetOrbitRingFade = 0f;
+        visual.targetReturnFade = isEndingFade ? 0f : 1f;
         return Vector3.Lerp(departurePos, originPos, retProgress);
     }
 
@@ -466,6 +555,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
         float t,
         float tierMultiplier,
         float localOrbitRadius,
+        bool isEndingFade,
         out Vector3 segmentFocusPos)
     {
         float fOut = Mathf.Clamp(outboundFraction, 0.10f, 0.45f);
@@ -529,7 +619,12 @@ public class HolographicTransferTrajectory : MonoBehaviour
         {
             float u = Mathf.Clamp01(t / Mathf.Max(0.0001f, fOut));
             segmentFocusPos = entryPos;
-            UpdateStraightSegment(visual.trajectoryLine, originPos, entryPos, isReturning: false, visual.targetColor, tierMultiplier);
+            visual.hasOutboundSegment = true;
+            visual.outboundStart = originPos;
+            visual.outboundEnd = entryPos;
+            visual.targetOutboundFade = isEndingFade ? 0f : 1f;
+            visual.targetOrbitRingFade = 0f;
+            visual.targetReturnFade = 0f;
             return Vector3.Lerp(originPos, entryPos, u);
         }
 
@@ -540,7 +635,12 @@ public class HolographicTransferTrajectory : MonoBehaviour
             segmentFocusPos = currentCenter;
 
             float currentTheta = entryAngleRad + (totalSweep * u);
-            UpdateLocalOrbitGeometry(visual.trajectoryLine, currentCenter, localOrbitRadius, visual.targetColor, tierMultiplier);
+            visual.hasOrbitRing = true;
+            visual.orbitCenter = currentCenter;
+            visual.orbitRadius = localOrbitRadius;
+            visual.targetOutboundFade = 0f;
+            visual.targetOrbitRingFade = isEndingFade ? 0f : 1f;
+            visual.targetReturnFade = 0f;
 
             return currentCenter + new Vector3(Mathf.Cos(currentTheta), 0f, Mathf.Sin(currentTheta)) * localOrbitRadius;
         }
@@ -548,7 +648,17 @@ public class HolographicTransferTrajectory : MonoBehaviour
         // Fase di Ritorno: traiettoria rettilinea fissa nello spazio dal punto di sgancio ad Aurelia
         float retProgress = Mathf.Clamp01((t - orbitEndT) / Mathf.Max(0.0001f, fRet));
         segmentFocusPos = departurePos;
-        UpdateStraightSegment(visual.trajectoryLine, departurePos, originPos, isReturning: true, visual.targetColor, tierMultiplier);
+        if (visual.hasOrbitRing && dot != null && visual.orbitRingFadeProgress > 0.001f)
+        {
+            // Mantiene l'anello orbitale centrato sul bersaglio durante la dissolvenza in uscita
+            visual.orbitCenter = dot.transform.position;
+        }
+        visual.hasReturnSegment = true;
+        visual.returnStart = departurePos;
+        visual.returnEnd = originPos;
+        visual.targetOutboundFade = 0f;
+        visual.targetOrbitRingFade = 0f;
+        visual.targetReturnFade = isEndingFade ? 0f : 1f;
         return Vector3.Lerp(departurePos, originPos, retProgress);
     }
 
@@ -588,35 +698,129 @@ public class HolographicTransferTrajectory : MonoBehaviour
         return r < 0f ? r + twoPi : r;
     }
 
+    private static float StepFade(float current, float target, float duration)
+    {
+        if (duration <= 0.001f) return target;
+        return Mathf.MoveTowards(current, target, Time.unscaledDeltaTime / duration);
+    }
+
+    private static float SmoothStep01(float x)
+    {
+        float t = Mathf.Clamp01(x);
+        return t * t * (3f - 2f * t);
+    }
+
+    private void StepLineFades(ActiveFlightVisual visual)
+    {
+        if (visual == null || visual.lastLineFadeFrame == Time.frameCount) return;
+        visual.lastLineFadeFrame = Time.frameCount;
+        visual.outboundFadeProgress = StepFade(visual.outboundFadeProgress, visual.targetOutboundFade, fadeDuration);
+        visual.orbitRingFadeProgress = StepFade(visual.orbitRingFadeProgress, visual.targetOrbitRingFade, fadeDuration);
+        visual.returnFadeProgress = StepFade(visual.returnFadeProgress, visual.targetReturnFade, fadeDuration);
+    }
+
+    private void ApplyAllPhaseTrajectoryLines(ActiveFlightVisual visual, float tierMultiplier)
+    {
+        if (visual == null) return;
+
+        float outAlpha = SmoothStep01(visual.outboundFadeProgress);
+        if (visual.hasOutboundSegment && outAlpha > 0.001f)
+        {
+            UpdateStraightSegment(visual.outboundLine, visual.outboundStart, visual.outboundEnd, isReturning: false, visual.targetColor, tierMultiplier, outAlpha);
+        }
+        else if (visual.outboundLine != null && visual.outboundLine.enabled)
+        {
+            visual.outboundLine.enabled = false;
+        }
+
+        float orbitAlpha = SmoothStep01(visual.orbitRingFadeProgress);
+        if (visual.hasOrbitRing && orbitAlpha > 0.001f)
+        {
+            UpdateLocalOrbitGeometry(visual.orbitRingLine, visual.orbitCenter, visual.orbitRadius, visual.targetColor, tierMultiplier, orbitAlpha);
+        }
+        else if (visual.orbitRingLine != null && visual.orbitRingLine.enabled)
+        {
+            visual.orbitRingLine.enabled = false;
+        }
+
+        float retAlpha = SmoothStep01(visual.returnFadeProgress);
+        if (visual.hasReturnSegment && retAlpha > 0.001f)
+        {
+            UpdateStraightSegment(visual.returnLine, visual.returnStart, visual.returnEnd, isReturning: true, visual.targetColor, tierMultiplier, retAlpha);
+        }
+        else if (visual.returnLine != null && visual.returnLine.enabled)
+        {
+            visual.returnLine.enabled = false;
+        }
+    }
+
     private Color GetEffectiveDestinationColor(Color targetColor, float alpha)
     {
         Color baseCol = useDestinationColorOnTrajectory ? targetColor : trajectoryEndColor;
-        return new Color(baseCol.r, baseCol.g, baseCol.b, alpha);
+        return new Color(Mathf.Max(0.02f, baseCol.r), Mathf.Max(0.02f, baseCol.g), Mathf.Max(0.02f, baseCol.b), alpha);
     }
 
-    private void UpdateStraightSegment(LineRenderer line, Vector3 start, Vector3 end, bool isReturning, Color targetColor, float tierMultiplier)
+    private void UpdateStraightSegment(LineRenderer line, Vector3 start, Vector3 end, bool isReturning, Color targetColor, float tierMultiplier, float fadeAlpha)
     {
         if (line == null) return;
+
+        if (!line.enabled) line.enabled = true;
 
         float effectiveLineWidth = lineWidth * tierMultiplier;
         line.loop = false;
-        line.positionCount = 2;
+        line.positionCount = STRAIGHT_SEGMENT_POINT_COUNT;
         line.startWidth = effectiveLineWidth;
         line.endWidth = effectiveLineWidth;
 
-        _segmentPoints[0] = start;
-        _segmentPoints[1] = end;
+        for (int i = 0; i < STRAIGHT_SEGMENT_POINT_COUNT; i++)
+        {
+            float frac = i / (float)(STRAIGHT_SEGMENT_POINT_COUNT - 1);
+            _segmentPoints[i] = Vector3.Lerp(start, end, frac);
+        }
         line.SetPositions(_segmentPoints);
 
-        Color startCol = trajectoryStartColor;
-        Color destCol = GetEffectiveDestinationColor(targetColor, trajectoryStartColor.a);
-        line.startColor = isReturning ? destCol : startCol;
-        line.endColor = isReturning ? startCol : destCol;
+        float length = Vector3.Distance(start, end);
+        float dashCycleWorld = Mathf.Max(0.001f, dashCycleLength * tierMultiplier);
+        float dashCount = Mathf.Max(2f, Mathf.Round(length / dashCycleWorld));
+        line.textureMode = LineTextureMode.Stretch;
+        line.textureScale = new Vector2(dashCount, 1f);
+
+        float clampedFade = Mathf.Clamp01(fadeAlpha);
+        Color startCol = new Color(
+            Mathf.Max(0.02f, trajectoryStartColor.r),
+            Mathf.Max(0.02f, trajectoryStartColor.g),
+            Mathf.Max(0.02f, trajectoryStartColor.b),
+            trajectoryStartColor.a * clampedFade);
+        Color destCol = GetEffectiveDestinationColor(targetColor, (useDestinationColorOnTrajectory ? trajectoryStartColor.a : trajectoryEndColor.a) * clampedFade);
+
+        Color firstCol = isReturning ? destCol : startCol;
+        Color lastCol = isReturning ? startCol : destCol;
+
+        if (_segmentGradient == null)
+        {
+            _segmentGradient = new Gradient();
+            _segmentGradient.mode = GradientMode.Blend;
+        }
+
+        _segmentColorKeys[0] = new GradientColorKey(new Color(firstCol.r, firstCol.g, firstCol.b, 1f), 0f);
+        _segmentColorKeys[1] = new GradientColorKey(new Color(lastCol.r, lastCol.g, lastCol.b, 1f), 1f);
+
+        float midAlphaStart = Mathf.Lerp(firstCol.a, lastCol.a, ENDPOINT_FADE_FRACTION);
+        float midAlphaEnd = Mathf.Lerp(firstCol.a, lastCol.a, 1f - ENDPOINT_FADE_FRACTION);
+        _segmentAlphaKeys[0] = new GradientAlphaKey(0f, 0f);
+        _segmentAlphaKeys[1] = new GradientAlphaKey(midAlphaStart, ENDPOINT_FADE_FRACTION);
+        _segmentAlphaKeys[2] = new GradientAlphaKey(midAlphaEnd, 1f - ENDPOINT_FADE_FRACTION);
+        _segmentAlphaKeys[3] = new GradientAlphaKey(0f, 1f);
+
+        _segmentGradient.SetKeys(_segmentColorKeys, _segmentAlphaKeys);
+        line.colorGradient = _segmentGradient;
     }
 
-    private void UpdateLocalOrbitGeometry(LineRenderer line, Vector3 center, float radius, Color targetColor, float tierMultiplier)
+    private void UpdateLocalOrbitGeometry(LineRenderer line, Vector3 center, float radius, Color targetColor, float tierMultiplier, float fadeAlpha)
     {
         if (line == null) return;
+
+        if (!line.enabled) line.enabled = true;
 
         int segments = Mathf.Max(16, localOrbitSegments);
         if (_orbitRingPoints == null || _orbitRingPoints.Length != segments)
@@ -637,11 +841,49 @@ public class HolographicTransferTrajectory : MonoBehaviour
         line.endWidth = effectiveLineWidth;
         line.SetPositions(_orbitRingPoints);
 
-        float orbitAlpha = Mathf.Min(1f, trajectoryStartColor.a * 0.85f);
-        Color destCol = GetEffectiveDestinationColor(targetColor, orbitAlpha);
-        Color orbitTint = Color.Lerp(new Color(trajectoryStartColor.r, trajectoryStartColor.g, trajectoryStartColor.b, orbitAlpha), destCol, 0.5f);
+        float circumference = Mathf.PI * 2f * Mathf.Max(0.001f, radius);
+        float dashCycleWorld = Mathf.Max(0.001f, dashCycleLength * tierMultiplier);
+        int dashCount = Mathf.Max(8, Mathf.RoundToInt(circumference / dashCycleWorld));
+        line.textureMode = LineTextureMode.Stretch;
+        line.textureScale = new Vector2(dashCount, 1f);
+
+        float clampedFade = Mathf.Clamp01(fadeAlpha);
+        float baseAlpha = trajectoryStartColor.a * clampedFade;
+        Color startBase = new Color(
+            Mathf.Max(0.02f, trajectoryStartColor.r),
+            Mathf.Max(0.02f, trajectoryStartColor.g),
+            Mathf.Max(0.02f, trajectoryStartColor.b),
+            baseAlpha);
+        Color destCol = GetEffectiveDestinationColor(targetColor, (useDestinationColorOnTrajectory ? trajectoryStartColor.a : trajectoryEndColor.a) * clampedFade);
+        Color orbitTint = Color.Lerp(startBase, destCol, 0.5f);
         line.startColor = orbitTint;
         line.endColor = orbitTint;
+    }
+
+    private bool IsIndicatorHiddenNearCamera(Vector3 shipPos)
+    {
+        if (_holoCamera == null || HolographicMap3DController.Instance == null) return false;
+        if (!HolographicMap3DController.Instance.IsReturningToPlanet && !HolographicMap3DController.Instance.IsEnteringMap)
+            return false;
+        float dist = Vector3.Distance(_holoCamera.transform.position, shipPos);
+        return dist < 7.0f;
+    }
+
+    private void ApplyStemVisual(ActiveFlightVisual visual, float indicatorAlpha)
+    {
+        if (visual == null || visual.verticalStemLine == null) return;
+        float effectiveAlpha = showProbeIndicator ? indicatorAlpha : 0f;
+        Color baseStem = GetEffectiveStemColor();
+        float finalAlpha = baseStem.a * effectiveAlpha;
+        bool visible = finalAlpha > 0.001f;
+        visual.verticalStemLine.enabled = visible;
+        if (!visible) return;
+
+        visual.verticalStemLine.startWidth = stemWidth;
+        visual.verticalStemLine.endWidth = stemWidth * 2f;
+        Color c = new Color(Mathf.Max(0.02f, baseStem.r), Mathf.Max(0.02f, baseStem.g), Mathf.Max(0.02f, baseStem.b), finalAlpha);
+        visual.verticalStemLine.startColor = c;
+        visual.verticalStemLine.endColor = c;
     }
 
     private void UpdateShipVisual(ActiveFlightVisual visual, Vector3 shipPos)
@@ -663,21 +905,25 @@ public class HolographicTransferTrajectory : MonoBehaviour
         float distRatioFromTierBase = dist / Mathf.Max(0.1f, baseTierDist);
         float dotScaleFactor = tierMultiplier * Mathf.Pow(Mathf.Max(0.01f, distRatioFromTierBase), 0.35f);
 
+        float indicatorAlpha = SmoothStep01(visual.indicatorFadeProgress);
+
         // 1. Pallino pieno sulla traiettoria (analogo al MapDot dei settori)
         if (visual.dotSpriteRenderer != null)
         {
-            visual.dotSpriteRenderer.transform.localPosition = Vector3.zero;
-            visual.dotSpriteRenderer.transform.rotation = _holoCamera.transform.rotation;
-            float effectiveDotScale = keepConstantScreenSize
-                ? (probeScale * dotScaleFactor)
-                : (probeScale * tierMultiplier);
-            visual.dotSpriteRenderer.transform.localScale = Vector3.one * effectiveDotScale;
+            float dotAlpha = probeColor.a * indicatorAlpha;
+            bool dotVisible = dotAlpha > 0.001f;
+            visual.dotSpriteRenderer.enabled = dotVisible;
+            if (dotVisible)
+            {
+                visual.dotSpriteRenderer.transform.localPosition = Vector3.zero;
+                visual.dotSpriteRenderer.transform.rotation = _holoCamera.transform.rotation;
+                float effectiveDotScale = keepConstantScreenSize
+                    ? (probeScale * dotScaleFactor)
+                    : (probeScale * tierMultiplier);
+                visual.dotSpriteRenderer.transform.localScale = Vector3.one * effectiveDotScale;
+                visual.dotSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, dotAlpha);
+            }
         }
-
-        bool hideIndicatorNearCamera = HolographicMap3DController.Instance != null
-            && (HolographicMap3DController.Instance.IsReturningToPlanet || HolographicMap3DController.Instance.IsEnteringMap)
-            && dist < 7.0f;
-        bool indicatorActive = showProbeIndicator && !hideIndicatorNearCamera;
 
         // 2. Segmento verticale (stelo)
         float currentStemHeight = stemHeight * iconScaleFactor;
@@ -686,11 +932,9 @@ public class HolographicTransferTrajectory : MonoBehaviour
 
         if (visual.verticalStemLine != null)
         {
-            visual.verticalStemLine.enabled = indicatorActive;
-            if (indicatorActive)
+            ApplyStemVisual(visual, indicatorAlpha);
+            if (visual.verticalStemLine.enabled)
             {
-                visual.verticalStemLine.startWidth = stemWidth;
-                visual.verticalStemLine.endWidth = stemWidth;
                 visual.verticalStemLine.SetPosition(0, basePos);
                 visual.verticalStemLine.SetPosition(1, topPos);
             }
@@ -699,12 +943,29 @@ public class HolographicTransferTrajectory : MonoBehaviour
         // 3. Segnalatore grafico della sonda in cima allo stelo (identico ai settori, senza contorno dinamico)
         if (visual.iconRootTransform != null)
         {
-            if (visual.iconRootTransform.gameObject.activeSelf != indicatorActive)
+            float iconAlphaFactor = showProbeIndicator ? indicatorAlpha : 0f;
+            bool iconActive = iconAlphaFactor > 0.001f;
+
+            if (visual.iconCanvasGroup != null)
             {
-                visual.iconRootTransform.gameObject.SetActive(indicatorActive);
+                visual.iconCanvasGroup.alpha = iconAlphaFactor;
+            }
+            if (visual.iconSpriteRenderer != null)
+            {
+                visual.iconSpriteRenderer.color = new Color(0.85f, 0.96f, 1f, 0.95f * iconAlphaFactor);
+            }
+            if (visual.customIconSpriteRenderer != null)
+            {
+                Color c = visual.customIconSpriteRenderer.color;
+                visual.customIconSpriteRenderer.color = new Color(c.r, c.g, c.b, iconAlphaFactor);
             }
 
-            if (indicatorActive)
+            if (visual.iconRootTransform.gameObject.activeSelf != iconActive)
+            {
+                visual.iconRootTransform.gameObject.SetActive(iconActive);
+            }
+
+            if (iconActive)
             {
                 visual.iconRootTransform.position = topPos;
                 visual.iconRootTransform.rotation = _holoCamera.transform.rotation;
@@ -763,8 +1024,24 @@ public class HolographicTransferTrajectory : MonoBehaviour
             if (visual == null || !visual.hasShipPos || visual.shipInstance == null || !visual.shipInstance.activeSelf)
                 continue;
 
+            bool hideNearCam = IsIndicatorHiddenNearCamera(visual.lastShipPos);
+            float effectiveTarget = (visual.isFadingOutToDestroy || hideNearCam) ? 0f : visual.targetIndicatorFade;
+            if (visual.lastIndicatorFadeFrame != Time.frameCount)
+            {
+                visual.lastIndicatorFadeFrame = Time.frameCount;
+                visual.indicatorFadeProgress = StepFade(visual.indicatorFadeProgress, effectiveTarget, fadeDuration);
+            }
+
             UpdateShipVisual(visual, visual.lastShipPos);
         }
+    }
+
+    private void ApplyTrailColors(LineRenderer trail, float indicatorAlpha)
+    {
+        if (trail == null) return;
+        float clamped = Mathf.Clamp01(indicatorAlpha);
+        trail.startColor = new Color(trailStartColor.r, trailStartColor.g, trailStartColor.b, trailStartColor.a * clamped);
+        trail.endColor = new Color(trailEndColor.r, trailEndColor.g, trailEndColor.b, trailEndColor.a * clamped);
     }
 
     private void UpdateShipTrail(ActiveFlightVisual visual, Vector3 shipPos, float tierMultiplier, float localOrbitRadius)
@@ -811,7 +1088,8 @@ public class HolographicTransferTrajectory : MonoBehaviour
             pts.RemoveAt(0);
         }
 
-        if (pts.Count < 2)
+        float indicatorAlpha = SmoothStep01(visual.indicatorFadeProgress);
+        if (pts.Count < 2 || indicatorAlpha <= 0.001f)
         {
             visual.shipTrail.enabled = false;
             return;
@@ -821,13 +1099,111 @@ public class HolographicTransferTrajectory : MonoBehaviour
         visual.shipTrail.enabled = true;
         visual.shipTrail.startWidth = effectiveTrailWidth * trailTailWidthRatio;
         visual.shipTrail.endWidth = effectiveTrailWidth;
-        visual.shipTrail.startColor = trailStartColor;
-        visual.shipTrail.endColor = trailEndColor;
+        ApplyTrailColors(visual.shipTrail, indicatorAlpha);
         visual.shipTrail.positionCount = pts.Count;
         for (int i = 0; i < pts.Count; i++)
         {
             visual.shipTrail.SetPosition(i, pts[i]);
         }
+    }
+
+    private Texture2D GetDashedLineTexture()
+    {
+        if (_cachedDashTexture == null)
+        {
+            const int width = 64;
+            const int height = 4;
+            _cachedDashTexture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            _cachedDashTexture.name = "ProceduralDashedTrajectoryTex";
+            _cachedDashTexture.wrapMode = TextureWrapMode.Repeat;
+            _cachedDashTexture.filterMode = FilterMode.Bilinear;
+
+            Color[] pixels = new Color[width * height];
+            for (int x = 0; x < width; x++)
+            {
+                float mask;
+                if (x >= 5 && x <= 35) mask = 1f;
+                else if (x == 4 || x == 36) mask = 0.5f;
+                else mask = 0f;
+
+                Color c = new Color(mask, mask, mask, mask);
+                for (int y = 0; y < height; y++)
+                {
+                    pixels[y * width + x] = c;
+                }
+            }
+
+            _cachedDashTexture.SetPixels(pixels);
+            _cachedDashTexture.Apply();
+        }
+        return _cachedDashTexture;
+    }
+
+    private Material GetSharedDashedTrajectoryMaterial()
+    {
+        if (_sharedDashedTrajectoryMaterial == null)
+        {
+            Shader shader = (trajectoryMaterial != null && trajectoryMaterial.shader != null)
+                ? trajectoryMaterial.shader
+                : Shader.Find("Aetheris/HologramAdditive");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+
+            if (shader != null)
+            {
+                Texture2D dashTex = GetDashedLineTexture();
+                _sharedDashedTrajectoryMaterial = new Material(shader);
+                _sharedDashedTrajectoryMaterial.color = Color.white;
+                _sharedDashedTrajectoryMaterial.mainTexture = dashTex;
+                if (_sharedDashedTrajectoryMaterial.HasProperty("_BaseMap"))
+                    _sharedDashedTrajectoryMaterial.SetTexture("_BaseMap", dashTex);
+                if (_sharedDashedTrajectoryMaterial.HasProperty("_TintColor"))
+                    _sharedDashedTrajectoryMaterial.SetColor("_TintColor", Color.white);
+                if (_sharedDashedTrajectoryMaterial.HasProperty("_BaseColor"))
+                    _sharedDashedTrajectoryMaterial.SetColor("_BaseColor", Color.white);
+                if (shader.name.StartsWith("Universal Render Pipeline/"))
+                {
+                    _sharedDashedTrajectoryMaterial.SetFloat("_Surface", 1.0f);
+                    _sharedDashedTrajectoryMaterial.SetFloat("_Blend", 1.0f);
+                    _sharedDashedTrajectoryMaterial.SetOverrideTag("RenderType", "Transparent");
+                    _sharedDashedTrajectoryMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    _sharedDashedTrajectoryMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                    _sharedDashedTrajectoryMaterial.SetInt("_ZWrite", 0);
+                    _sharedDashedTrajectoryMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 10;
+                    _sharedDashedTrajectoryMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                }
+            }
+        }
+        return _sharedDashedTrajectoryMaterial;
+    }
+
+    private LineRenderer CreateDashedTrajectoryLine(string goName, float effectiveLineWidth, int cornerVertices = 2)
+    {
+        GameObject lineGo = new GameObject(goName);
+        lineGo.transform.SetParent(transform, false);
+        LineRenderer lr = lineGo.AddComponent<LineRenderer>();
+        lr.useWorldSpace = true;
+        lr.alignment = LineAlignment.View;
+        lr.numCapVertices = 0;
+        lr.numCornerVertices = cornerVertices;
+        lr.textureMode = LineTextureMode.Stretch;
+        lr.positionCount = 2;
+        lr.startWidth = effectiveLineWidth;
+        lr.endWidth = effectiveLineWidth;
+
+        Material dashedMat = GetSharedDashedTrajectoryMaterial();
+        if (dashedMat != null) lr.sharedMaterial = dashedMat;
+        else if (trajectoryMaterial != null) lr.sharedMaterial = trajectoryMaterial;
+
+        Color hiddenGrey = new Color(
+            Mathf.Max(0.02f, trajectoryStartColor.r),
+            Mathf.Max(0.02f, trajectoryStartColor.g),
+            Mathf.Max(0.02f, trajectoryStartColor.b),
+            0f);
+        lr.startColor = hiddenGrey;
+        lr.endColor = hiddenGrey;
+        lr.enabled = false;
+        return lr;
     }
 
     private ActiveFlightVisual CreateFlightVisual(int slotIndex, Color targetColor)
@@ -837,24 +1213,13 @@ public class HolographicTransferTrajectory : MonoBehaviour
         visual.targetColor = targetColor;
         visual.lastTier = _currentTier;
 
-        // 1. LineRenderer della traiettoria (Segmento rettilineo in volo / Anello locale in orbita)
-        GameObject lineGo = new GameObject($"TrajectoryArc_Slot_{slotIndex}");
-        lineGo.transform.SetParent(transform, false);
-        visual.trajectoryLine = lineGo.AddComponent<LineRenderer>();
-        visual.trajectoryLine.useWorldSpace = true;
-        visual.trajectoryLine.alignment = LineAlignment.View;
-        visual.trajectoryLine.numCapVertices = 4;
-        visual.trajectoryLine.numCornerVertices = 4;
         float tierMultiplier = HolographicMap3DController.GetTierScaleMultiplier(_currentTier);
         float effectiveLineWidth = lineWidth * tierMultiplier;
-        visual.trajectoryLine.positionCount = 2;
-        visual.trajectoryLine.startWidth = effectiveLineWidth;
-        visual.trajectoryLine.endWidth = effectiveLineWidth;
-        if (trajectoryMaterial != null) visual.trajectoryLine.sharedMaterial = trajectoryMaterial;
 
-        Color arcColor = new Color(0.1f, 0.95f, 1f, 0.85f);
-        visual.trajectoryLine.startColor = arcColor;
-        visual.trajectoryLine.endColor = new Color(targetColor.r, targetColor.g, targetColor.b, 0.85f);
+        // 1. LineRenderer dedicati per andata, anello orbitale e ritorno (tratteggiati, con dissolvenza indipendente da alpha = 0)
+        visual.outboundLine = CreateDashedTrajectoryLine($"TrajectoryOutbound_Slot_{slotIndex}", effectiveLineWidth, cornerVertices: 0);
+        visual.orbitRingLine = CreateDashedTrajectoryLine($"TrajectoryOrbitRing_Slot_{slotIndex}", effectiveLineWidth, cornerVertices: 2);
+        visual.returnLine = CreateDashedTrajectoryLine($"TrajectoryReturn_Slot_{slotIndex}", effectiveLineWidth, cornerVertices: 0);
 
         // 2. Scia dinamica dietro la sonda
         GameObject trailGo = new GameObject($"ShipTrail_Slot_{slotIndex}");
@@ -868,8 +1233,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
         visual.shipTrail.startWidth = effectiveTrailWidth * trailTailWidthRatio;
         visual.shipTrail.endWidth = effectiveTrailWidth;
         if (trajectoryMaterial != null) visual.shipTrail.sharedMaterial = trajectoryMaterial;
-        visual.shipTrail.startColor = trailStartColor;
-        visual.shipTrail.endColor = trailEndColor;
+        ApplyTrailColors(visual.shipTrail, 0f);
         visual.shipTrail.enabled = false;
 
         // 3. Struttura Segnalatore Sonda (identica ai settori: pallino su traiettoria + stelo verticale + icona spaceship)
@@ -931,8 +1295,10 @@ public class HolographicTransferTrajectory : MonoBehaviour
             visual.dotSpriteRenderer = dotGo.AddComponent<SpriteRenderer>();
         }
 
+        float indicatorAlpha = SmoothStep01(visual.indicatorFadeProgress);
         visual.dotSpriteRenderer.sprite = GetProbeDotSprite();
-        visual.dotSpriteRenderer.color = probeColor;
+        visual.dotSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * indicatorAlpha);
+        visual.dotSpriteRenderer.enabled = (probeColor.a * indicatorAlpha) > 0.001f;
 
         Material spriteMat = GetSharedSpriteMaterial();
         if (spriteMat != null)
@@ -955,7 +1321,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
         visual.verticalStemLine.useWorldSpace = true;
         visual.verticalStemLine.positionCount = 2;
         visual.verticalStemLine.startWidth = stemWidth;
-        visual.verticalStemLine.endWidth = stemWidth;
+        visual.verticalStemLine.endWidth = stemWidth * 2f;
         visual.verticalStemLine.alignment = LineAlignment.View;
 
         Material stemMat = GetSharedStemMaterial();
@@ -968,9 +1334,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
             visual.verticalStemLine.sharedMaterial = trajectoryMaterial;
         }
 
-        Color effectiveStemCol = GetEffectiveStemColor();
-        visual.verticalStemLine.startColor = effectiveStemCol;
-        visual.verticalStemLine.endColor = effectiveStemCol;
+        ApplyStemVisual(visual, SmoothStep01(visual.indicatorFadeProgress));
     }
 
     private void SetupProbeIconVisuals(ActiveFlightVisual visual)
@@ -1019,9 +1383,11 @@ public class HolographicTransferTrajectory : MonoBehaviour
             }
 
             CanvasGroup cg = visual.iconRootTransform.GetComponent<CanvasGroup>();
+            visual.iconCanvasGroup = cg;
+            float iconAlphaFactor = showProbeIndicator ? SmoothStep01(visual.indicatorFadeProgress) : 0f;
             if (cg != null)
             {
-                cg.alpha = 1f;
+                cg.alpha = iconAlphaFactor;
                 cg.blocksRaycasts = false;
                 cg.interactable = false;
             }
@@ -1111,7 +1477,13 @@ public class HolographicTransferTrajectory : MonoBehaviour
                 }
 
                 var sr = visual.instantiatedCustomIcon.GetComponentInChildren<SpriteRenderer>(true);
-                if (sr != null && shipIconSprite != null) sr.sprite = shipIconSprite;
+                visual.customIconSpriteRenderer = sr;
+                if (sr != null)
+                {
+                    if (shipIconSprite != null) sr.sprite = shipIconSprite;
+                    Color srCol = sr.color;
+                    sr.color = new Color(srCol.r, srCol.g, srCol.b, showProbeIndicator ? SmoothStep01(visual.indicatorFadeProgress) : 0f);
+                }
 
                 Button[] btns = visual.instantiatedCustomIcon.GetComponentsInChildren<Button>(true);
                 for (int b = 0; b < btns.Length; b++)
@@ -1123,9 +1495,16 @@ public class HolographicTransferTrajectory : MonoBehaviour
                     }
                 }
             }
+
+            if (visual.iconRootTransform != null)
+            {
+                bool shouldShow = showProbeIndicator && SmoothStep01(visual.indicatorFadeProgress) > 0.001f;
+                visual.iconRootTransform.gameObject.SetActive(shouldShow);
+            }
         }
         else
         {
+            visual.customIconSpriteRenderer = null;
             if (visual.instantiatedCustomIcon != null)
             {
                 Destroy(visual.instantiatedCustomIcon);
@@ -1150,20 +1529,37 @@ public class HolographicTransferTrajectory : MonoBehaviour
 
             if (visual.iconSpriteRenderer != null)
             {
+                float iconAlphaFactor = showProbeIndicator ? SmoothStep01(visual.indicatorFadeProgress) : 0f;
                 visual.iconSpriteRenderer.gameObject.SetActive(true);
                 visual.iconSpriteRenderer.sprite = shipIconSprite;
-                visual.iconSpriteRenderer.color = new Color(0.85f, 0.96f, 1f, 0.95f);
+                visual.iconSpriteRenderer.color = new Color(0.85f, 0.96f, 1f, 0.95f * iconAlphaFactor);
                 Material spriteMat = GetSharedSpriteMaterial();
                 if (spriteMat != null)
                 {
                     visual.iconSpriteRenderer.sharedMaterial = spriteMat;
                 }
             }
+
+            if (visual.iconRootTransform != null)
+            {
+                bool shouldShow = showProbeIndicator && SmoothStep01(visual.indicatorFadeProgress) > 0.001f;
+                visual.iconRootTransform.gameObject.SetActive(shouldShow);
+            }
         }
     }
 
     private void OnDestroy()
     {
+        if (_sharedDashedTrajectoryMaterial != null)
+        {
+            Destroy(_sharedDashedTrajectoryMaterial);
+            _sharedDashedTrajectoryMaterial = null;
+        }
+        if (_cachedDashTexture != null)
+        {
+            Destroy(_cachedDashTexture);
+            _cachedDashTexture = null;
+        }
         if (_sharedSpriteMaterial != null)
         {
             Destroy(_sharedSpriteMaterial);
@@ -1179,7 +1575,9 @@ public class HolographicTransferTrajectory : MonoBehaviour
     private void DestroyFlightVisual(ActiveFlightVisual visual)
     {
         if (visual == null) return;
-        if (visual.trajectoryLine != null) Destroy(visual.trajectoryLine.gameObject);
+        if (visual.outboundLine != null) Destroy(visual.outboundLine.gameObject);
+        if (visual.orbitRingLine != null) Destroy(visual.orbitRingLine.gameObject);
+        if (visual.returnLine != null) Destroy(visual.returnLine.gameObject);
         if (visual.shipTrail != null) Destroy(visual.shipTrail.gameObject);
         if (visual.shipInstance != null) Destroy(visual.shipInstance);
         visual.trailPoints.Clear();

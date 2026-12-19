@@ -15,7 +15,11 @@ public enum TheoryBonusType
     ResearchCostDiscount,
     SpacecraftAndTravelDiscount,
     DroneCostDiscount, // <--- NUOVO BONUS SPECIFICO PER LE SONDE
-    CoolingDissipationBonus // Bonus dissipazione termica
+    CoolingDissipationBonus, // Bonus dissipazione termica
+    ProbeDuration, // Riduzione durata voli sonde (snapshot al lancio, modello asintotico)
+    ProbeReward, // Resa Iridio e pacchetti Dati dalle sonde
+    TapEfficiency, // Efficienza Pulsante Energia & riduzione calore
+    EmitterCap // Incremento cap massimo Emitter
 }
 
 public enum TheoryRarity

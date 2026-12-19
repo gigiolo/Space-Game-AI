@@ -17,13 +17,25 @@ public class StationConstructionHUDItemUI : MonoBehaviour
     public TextMeshProUGUI timerText;
 
     [Header("Animation Settings")]
-    public float popInDuration = 0.35f;
-    public float popOutDuration = 0.25f;
-    public float peakScale = 1.15f;
+    public float popInDuration = 0.38f;
+    public float popOutDuration = 0.32f;
+    public float peakScale = 1.15f; // Legacy (mantenuto per compatibilità Inspector)
+
+    [Header("Glide & Fade")]
+    public float slideDistance = 32f;
+    public UIButtonEntranceAnimator.SlideDirection slideDirection = UIButtonEntranceAnimator.SlideDirection.Auto;
+    public float startScale = 0.94f;
+    public float timerRevealDelay = 0.08f;
 
     private StationConstructionJob _job;
     private StationPieceItem _piece;
     private LayoutElement _layoutElement;
+    private RectTransform _rectTransform;
+    private CanvasGroup _rootCanvasGroup;
+    private CanvasGroup _timerCanvasGroup;
+    private Vector3 _baseScale = Vector3.one;
+    private bool _scaleCaptured = false;
+    private UIButtonEntranceAnimator.SlideState _slideState;
     private float _originalHeight = 70f;
     private float _originalWidth = 190f;
     private bool _isExiting = false;
@@ -72,9 +84,33 @@ public class StationConstructionHUDItemUI : MonoBehaviour
 
         SetupVisuals();
 
-        transform.localScale = Vector3.zero;
+        _rectTransform = rt;
+        _rootCanvasGroup = UIButtonEntranceAnimator.GetOrAddCanvasGroup(gameObject);
+        if (timerText != null)
+        {
+            _timerCanvasGroup = UIButtonEntranceAnimator.GetOrAddCanvasGroup(timerText.gameObject);
+        }
+        if (!_scaleCaptured)
+        {
+            _baseScale = transform.localScale.sqrMagnitude > 0.001f ? transform.localScale : Vector3.one;
+            _scaleCaptured = true;
+        }
+        if (_rectTransform != null)
+        {
+            _slideState = new UIButtonEntranceAnimator.SlideState(_rectTransform);
+        }
+
         StopAllCoroutines();
-        StartCoroutine(PopInRoutine());
+        if (gameObject.activeInHierarchy)
+        {
+            StartCoroutine(GlideInRoutine());
+        }
+        else
+        {
+            transform.localScale = _baseScale;
+            if (_rootCanvasGroup != null) _rootCanvasGroup.alpha = 1f;
+            if (_timerCanvasGroup != null) _timerCanvasGroup.alpha = 1f;
+        }
     }
 
     private void SetupVisuals()
@@ -172,44 +208,45 @@ public class StationConstructionHUDItemUI : MonoBehaviour
         StartCoroutine(PopOutAndDestroyRoutine());
     }
 
-    private IEnumerator PopInRoutine()
+    private IEnumerator GlideInRoutine()
     {
-        float timer = 0f;
-        float expandDuration = popInDuration * 0.6f;
-
-        while (timer < expandDuration)
-        {
-            timer += Time.unscaledDeltaTime;
-            float t = Mathf.SmoothStep(0, 1, timer / expandDuration);
-            transform.localScale = Vector3.LerpUnclamped(Vector3.zero, Vector3.one * peakScale, t);
-            yield return null;
-        }
-
-        timer = 0f;
-        float shrinkDuration = popInDuration * 0.4f;
-        while (timer < shrinkDuration)
-        {
-            timer += Time.unscaledDeltaTime;
-            float t = Mathf.SmoothStep(0, 1, timer / shrinkDuration);
-            transform.localScale = Vector3.Lerp(Vector3.one * peakScale, Vector3.one, t);
-            yield return null;
-        }
-
-        transform.localScale = Vector3.one;
+        yield return UIButtonEntranceAnimator.GlideAndFadeInRoutine(
+            _rectTransform,
+            _rootCanvasGroup,
+            _baseScale,
+            slideDirection,
+            slideDistance: slideDistance,
+            duration: popInDuration,
+            fadePortion: 0.6f,
+            startScale: startScale,
+            delay: 0f,
+            waitOneFrameForLayout: true,
+            secondaryFadeGroup: _timerCanvasGroup,
+            secondaryFadeDelay: timerRevealDelay,
+            manageInteractable: false,
+            externalState: _slideState);
     }
 
     private IEnumerator PopOutAndDestroyRoutine()
     {
-        float timer = 0f;
-        Vector3 startScale = transform.localScale;
+        float exitDuration = Mathf.Max(0.08f, popOutDuration * 0.62f);
+        yield return UIButtonEntranceAnimator.GlideAndFadeOutRoutine(
+            _rectTransform,
+            _rootCanvasGroup,
+            _baseScale,
+            slideDirection,
+            slideDistance: Mathf.Max(16f, slideDistance * 0.8f),
+            duration: exitDuration,
+            endScale: startScale,
+            restorePositionOnComplete: false,
+            externalState: _slideState);
 
-        while (timer < popOutDuration)
+        float timer = 0f;
+        float collapseDuration = Mathf.Max(0.06f, popOutDuration * 0.38f);
+        while (timer < collapseDuration)
         {
             timer += Time.unscaledDeltaTime;
-            float t = timer / popOutDuration;
-            float smoothT = Mathf.SmoothStep(0, 1, t);
-
-            transform.localScale = Vector3.Lerp(startScale, Vector3.zero, smoothT);
+            float smoothT = UIButtonEntranceAnimator.EaseOutCubic(Mathf.Clamp01(timer / collapseDuration));
 
             if (_layoutElement != null)
             {
@@ -225,7 +262,6 @@ public class StationConstructionHUDItemUI : MonoBehaviour
             yield return null;
         }
 
-        transform.localScale = Vector3.zero;
         if (_layoutElement != null)
         {
             _layoutElement.preferredHeight = 0f;

@@ -33,8 +33,25 @@ public class PlanetManager : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this) Destroy(gameObject);
-        else Instance = this;
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+        SanitizePlanetList();
+    }
+
+    /// <summary>
+    /// Rimuove eventuali slot nulli residui dalla lista pianeti e mantiene currentPlanetIndex in un range valido.
+    /// </summary>
+    public void SanitizePlanetList()
+    {
+        if (planets == null) return;
+        planets.RemoveAll(p => p == null);
+        currentPlanetIndex = planets.Count > 0
+            ? Mathf.Clamp(currentPlanetIndex, 0, planets.Count - 1)
+            : 0;
     }
 
     private void Start()
@@ -67,13 +84,16 @@ public class PlanetManager : MonoBehaviour
 
     public PlanetData GetCurrentPlanetData()
     {
-        if (planets != null && planets.Count > currentPlanetIndex) return planets[currentPlanetIndex];
-        return null;
+        if (planets == null || planets.Count == 0) return null;
+        int idx = Mathf.Clamp(currentPlanetIndex, 0, planets.Count - 1);
+        return planets[idx];
     }
 
     public PlanetData GetNextPlanetData()
     {
-        if (planets != null && planets.Count > currentPlanetIndex + 1) return planets[currentPlanetIndex + 1];
+        if (planets == null) return null;
+        int nextIdx = currentPlanetIndex + 1;
+        if (nextIdx >= 0 && nextIdx < planets.Count) return planets[nextIdx];
         return null;
     }
 
@@ -117,17 +137,69 @@ public class PlanetManager : MonoBehaviour
         return Mathf.Clamp01((float)ratio);
     }
 
+    public const int MIN_PLANET_INDEX_FOR_SECTOR_REQUIREMENT = 2; // P3..P6 (indices 2..5)
+
     public BigDouble GetLaunchEnergyRequirement() => 0;
 
-    public bool IsPreparationComplete()
+    /// <summary>
+    /// Restituisce il Tier del Settore Sonda richiesto per viaggiare dal pianeta indicato.
+    /// P1-P2 (indici 0-1) restano onboarding morbidi senza requisito settore (ritorna 0).
+    /// P3-P6 richiedono almeno 1 settore esplorato nel Tier corrispondente (3, 4, 5, 5).
+    /// </summary>
+    public int GetRequiredSectorTierForPlanet(int planetIndex)
     {
-        if (isTraveling || (InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit)) return false;
+        if (planetIndex < MIN_PLANET_INDEX_FOR_SECTOR_REQUIREMENT) return 0;
+
+        int targetTier = planetIndex + 1;
+        int highestTier = DroneManager.Instance != null ? DroneManager.Instance.GetHighestPopulatedTier() : 5;
+        if (highestTier <= 0) highestTier = 5;
+        return Mathf.Clamp(targetTier, 1, highestTier);
+    }
+
+    public int GetRequiredSectorTierForCurrentPlanet()
+    {
+        return GetRequiredSectorTierForPlanet(currentPlanetIndex);
+    }
+
+    public int GetExploredSectorsCountInTier(int tier)
+    {
+        if (tier <= 0 || DroneManager.Instance == null) return 0;
+        return DroneManager.Instance.GetCompletedSectorsCountInTier(tier);
+    }
+
+    public bool IsPlanetValueRequirementMet()
+    {
         PlanetData currentPlanet = GetCurrentPlanetData();
         PlanetData nextPlanet = GetNextPlanetData();
         if (currentPlanet == null || nextPlanet == null) return false;
 
         BigDouble req = currentPlanet.GetRequiredPlanetValue();
         return req > 0 && CalculatePlanetValue() >= req;
+    }
+
+    public bool IsSectorRequirementMet()
+    {
+        int requiredTier = GetRequiredSectorTierForCurrentPlanet();
+        if (requiredTier <= 0) return true;
+        return GetExploredSectorsCountInTier(requiredTier) >= 1;
+    }
+
+    /// <summary>
+    /// Sul primo pianeta (indice 0), il primo viaggio spaziale richiede che sia stato costruito
+    /// almeno il 1° segmento dell'Anello Orbitale ('orbital_ring' >= 1).
+    /// </summary>
+    public bool IsStationLaunchPrerequisiteMet()
+    {
+        if (currentPlanetIndex > 0) return true;
+        var stationMgr = OrbitalStationManager.ActiveInstance;
+        if (stationMgr == null) return true;
+        return stationMgr.GetPieceLevel("orbital_ring") >= 1;
+    }
+
+    public bool IsPreparationComplete()
+    {
+        if (isTraveling || (InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit)) return false;
+        return IsPlanetValueRequirementMet() && IsSectorRequirementMet() && IsStationLaunchPrerequisiteMet();
     }
 
     public void StartLaunchPreparation()
@@ -293,6 +365,10 @@ public class PlanetManager : MonoBehaviour
         if (StationBonuses.Instance != null)
         {
             StationBonuses.Instance.ApplyAllBonuses();
+        }
+        if (DroneManager.Instance != null)
+        {
+            DroneManager.Instance.SyncMaxActiveTheories();
         }
 
         OnPlanetChanged?.Invoke();

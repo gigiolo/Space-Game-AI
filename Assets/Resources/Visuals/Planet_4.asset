@@ -18,6 +18,15 @@ MonoBehaviour:
   oceanThreshold: 0.2
   cityCoastlineSafetyMargin: 0.85
   adaptCitySizeNearCoast: 1
+  overrideCityLocalTint: 1
+  cityBaseColor: {r: 0.45, g: 0.48, b: 0.52, a: 1}
+  cityPlanetColorBlend: 0.65
+  cityAlbedoMinBrightness: 0.52
+  cityDayTint: {r: 0.5, g: 0.54, b: 0.6, a: 0.72}
+  cityDayPlanetBlend: 0.72
+  cityNightTint: {r: 0.35, g: 0.72, b: 0.98, a: 0.9}
+  cityNightCoreTint: {r: 0.68, g: 0.92, b: 1, a: 1}
+  cityNightPlanetBlend: 0.15
   resolution: 4
   radius: 1
   albedoMap: {fileID: 2800000, guid: d6af807e406cb4574906ca1b1e2dd8cf, type: 3}
@@ -29,7 +38,7 @@ MonoBehaviour:
   specularIntensity: 0
   specularSmoothness: 0.5
   specularColor: {r: 1, g: 1, b: 1, a: 1}
-  hasAtmosphere: 1
+  hasAtmosphere: 0
   atmosphereColor: {r: 0.35, g: 0.72, b: 0.95, a: 0.85}
   sunsetColor: {r: 0.45, g: 0.55, b: 0.9, a: 1}
   atmosphereHeight: 1.022
@@ -55,8 +64,15 @@ MonoBehaviour:
     radius: 15
     resolution: 5
     albedoMap: {fileID: 2800000, guid: 3cc2816e65d386b42b9a7c0a70e74530, type: 3}
+    normalMap: {fileID: 0}
+    emissionMap: {fileID: 0}
     tintColor: {r: 1, g: 1, b: 1, a: 1}
     isGasGiantShader: 1
+    hasSpecularGlint: 0
+    specularMask: {fileID: 0}
+    specularIntensity: 1.2
+    specularSmoothness: 0.85
+    specularColor: {r: 1, g: 0.98, b: 0.95, a: 1}
     hasAtmosphere: 1
     atmosphereColor: {r: 0.22, g: 0.65, b: 0.95, a: 0.95}
     sunsetColor: {r: 0.35, g: 0.45, b: 0.85, a: 1}
@@ -64,12 +80,22 @@ MonoBehaviour:
     fresnelPower: 3.2
     surfaceHazeIntensity: 0.9
     surfaceHazePower: 2.5
+    hasClouds: 1
+    cloudTexture: {fileID: 2800000, guid: 8c9fa4d95ca2bc945a29965c8fd0277f, type: 3}
+    cloudColor: {r: 0.82, g: 0.94, b: 1, a: 0.45}
+    cloudDensity: 0.38
+    cloudHeight: 1.008
+    cloudRotationSpeed: 1.4
+    cloudShadowIntensity: 0.35
+    cloudShadowOffset: 0.012
     enableRing: 1
     ringPrefab: {fileID: 100001, guid: 7708192a3b4c5d6e7f8091a2b3c4d5e6, type: 3}
     ringPreset: 1
     ringInnerMultiplier: 1.45
     ringOuterMultiplier: 2.2
     ringTilt: {x: 18, y: 0, z: -14}
+    backgroundVisualAsset: {fileID: 0}
+    visualAssetScaleMultiplier: 15
     customPrefab: {fileID: 0}
     customPrefabScale: 1
   baseCapacityReference: 1000

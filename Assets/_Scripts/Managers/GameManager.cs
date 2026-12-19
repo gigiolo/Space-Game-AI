@@ -207,7 +207,6 @@ public class GameManager : MonoBehaviour
     }
     
     private double _emitterAccumulator = 0; 
-    private double _passiveIridiumAccumulator = 0; 
 
     public BigDouble EarningsBonus => 1 + (ScientificNodes * nodesBonusPerUnit); 
 
@@ -278,6 +277,11 @@ public class GameManager : MonoBehaviour
     public bool TutContextPlanet { get; set; } = false;
     public bool TutContextTheory { get; set; } = false;
     public bool TutContextInfoButtons { get; set; } = false;
+
+    public int CurrentObjectiveIndex { get; set; } = 0;
+    public List<string> CompletedObjectiveIds { get; private set; } = new List<string>();
+    public List<string> ClaimedObjectiveIds { get; private set; } = new List<string>();
+    public bool IsObjectiveTrackCompleted { get; set; } = false;
 
     private BigDouble _cachedFrameRawPassive;
     private int _cachedRawPassiveFrame = -1;
@@ -361,7 +365,18 @@ public class GameManager : MonoBehaviour
     }
 
     public BigDouble RawProductionRate => PotentialProductionWithButton;
-    public float SafeZoneMaxMultiplier => energyButton_MaxMultiplier + ClickPowerResearchBonus;
+    public double GetTapEfficiencyTheoryBonus()
+    {
+        return DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.TapEfficiency) : 0.0;
+    }
+
+    public float GetTapHeatReductionFactor()
+    {
+        double bonus = GetTapEfficiencyTheoryBonus();
+        return bonus > 0.0 ? (float)(1.0 / (1.0 + bonus)) : 1.0f;
+    }
+
+    public float SafeZoneMaxMultiplier => (energyButton_MaxMultiplier + ClickPowerResearchBonus) * (1.0f + (float)GetTapEfficiencyTheoryBonus());
     public float EffectiveOverdriveMaxMultiplier => SafeZoneMaxMultiplier * (1.0f + energyButton_OverdriveBonus);
     public float EffectiveMaxMultiplier => EffectiveOverdriveMaxMultiplier;
 
@@ -411,6 +426,7 @@ public class GameManager : MonoBehaviour
             TutContextPlanet = data.tutContextPlanet;
             TutContextTheory = data.tutContextTheory;
             TutContextInfoButtons = data.tutContextInfoButtons;
+            LoadObjectiveProgressFromSaveData(data);
 
             if (!string.IsNullOrEmpty(data.currentEnergy)) CurrentEnergy = BigDouble.Parse(data.currentEnergy);
             if (!string.IsNullOrEmpty(data.lifetimeEarnings)) LifetimeEarnings = BigDouble.Parse(data.lifetimeEarnings);
@@ -504,6 +520,10 @@ public class GameManager : MonoBehaviour
         if (StationBonuses.Instance != null)
         {
             StationBonuses.Instance.ApplyAllBonuses();
+        }
+        if (DroneManager.Instance != null)
+        {
+            DroneManager.Instance.SyncMaxActiveTheories();
         }
         if (InterplanetaryTransitManager.Instance != null)
         {
@@ -626,10 +646,10 @@ public class GameManager : MonoBehaviour
                     EnergyButtonFillAmount = 0f;
                     _energyButtonState = EnergyButtonState.HoldingMax;
 
-                    // La temperatura sale esponenzialmente
+                    // La temperatura sale esponenzialmente (attenuata da eventuali teorie TapEfficiency)
                     float heatTime = _continuousHoldTime - TotalSafeHoldDuration;
                     float heatRatio = Mathf.Clamp01(heatTime / Mathf.Max(0.1f, energyButton_HeatSpikeDuration));
-                    _currentButtonHeatRate = energyButton_MaxHeatBurst * Mathf.Pow(heatRatio, 3f);
+                    _currentButtonHeatRate = energyButton_MaxHeatBurst * Mathf.Pow(heatRatio, 3f) * GetTapHeatReductionFactor();
                 }
 
                 // Stacco di sicurezza se si supera il tempo totale massimo continuo
@@ -697,6 +717,32 @@ public class GameManager : MonoBehaviour
         // Gestito direttamente all'interno di UpdateEnergyButtonState in base a TotalSafeHoldDuration
     }
 
+    /// <summary>
+    /// Raffreddamento criogenico istantaneo (es. ricompensa obiettivo iniziale):
+    /// azzera temperatura, inerzia del pulsante ed eventuale stato di protezione termica.
+    /// </summary>
+    public void CoolDownTemperatureInstant()
+    {
+        float prevTemp = currentTemperature;
+        currentTemperature = 0f;
+        _buttonThermalInertia = 0f;
+        _buttonThermalInertiaDecaySpeed = 0f;
+        _currentButtonHeatRate = 0f;
+
+        if (!Mathf.Approximately(prevTemp, 0f))
+        {
+            OnTemperatureChanged?.Invoke(0f);
+        }
+
+        if (IsMeltdownActive)
+        {
+            IsMeltdownActive = false;
+            OnMeltdownResolved?.Invoke();
+        }
+
+        OnEconomyUpdated?.Invoke();
+    }
+
     private void UpdateThermalDynamics(float deltaTime)
     {
         if (deltaTime <= 0f) return;
@@ -724,7 +770,8 @@ public class GameManager : MonoBehaviour
 
         // 2. Calcolo Dissipazione Termica (Q_out)
         double theoryCoolingBonus = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.CoolingDissipationBonus) : 0;
-        float qOut = (baseNaturalDissipation + CoolingResearchBonus + StationCoolingBonus) * (float)(1.0 + theoryCoolingBonus);
+        float condenserCooling = StationBonuses.Instance != null ? StationBonuses.Instance.GetCondenserCoolingBonus() : 0f;
+        float qOut = (baseNaturalDissipation + CoolingResearchBonus + StationCoolingBonus + condenserCooling) * (float)(1.0 + theoryCoolingBonus);
 
         // Bilancio termico netto per le frecce di tendenza UI
         NetThermalRate = qIn - qOut;
@@ -759,12 +806,6 @@ public class GameManager : MonoBehaviour
             {
                 IsMeltdownActive = true;
                 OnMeltdownStarted?.Invoke();
-
-                if (ShipTerminalController.Instance != null)
-                {
-                    int minPercent = Mathf.RoundToInt(minThermalEfficiency * 100f);
-                    ShipTerminalController.Instance.ShowSystemMessage($"ALLARME TERMICO: RETE IN PROTEZIONE. EFFICIENZA RIDOTTA AL {minPercent}%. RIDURRE IL CARICO O ATTIVARE RADIATORI.");
-                }
             }
         }
         else
@@ -773,11 +814,6 @@ public class GameManager : MonoBehaviour
             {
                 IsMeltdownActive = false;
                 OnMeltdownResolved?.Invoke();
-
-                if (ShipTerminalController.Instance != null)
-                {
-                    ShipTerminalController.Instance.ShowSystemMessage("STABILIZZAZIONE TERMICA COMPLETATA. RETE ENERGETICA NOMINALE.");
-                }
             }
         }
     }
@@ -810,14 +846,17 @@ public class GameManager : MonoBehaviour
         BigDouble baseLogistics = initialLogisticsCap + (LogisticsLevel * 5) + LogisticsResearchBonus;
         
         double theoryLogisticsBonus = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.LogisticsCap) : 0;
-        _baseLogisticsCap = baseLogistics * LogisticsMultiplier * planetMultiplier * (1.0 + theoryLogisticsBonus);
+        double stationLogisticsMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetLogisticsMultiplier() : 1.0;
+        _baseLogisticsCap = baseLogistics * LogisticsMultiplier * planetMultiplier * (1.0 + theoryLogisticsBonus) * stationLogisticsMult;
 
         double researchSeconds = StorageResearchBonus.ToDouble() * 1800;
         double condenserBonus = StationBonuses.Instance != null ? StationBonuses.Instance.GetCondenserOfflineMultiplier() : 1.0;
         MaxOfflineSeconds = (baseMaxOfflineSeconds + researchSeconds) * (1.0 + theoryStorageBonus) * condenserBonus; 
         
-        // Opzione A: EmitterCap determinato esclusivamente dalle ricerche EmitterMaxCap
-        EmitterCap = 1 + EmitterCapResearchBonus;
+        // Opzione A: EmitterCap determinato dalle ricerche EmitterMaxCap e scalato da eventuali teorie EmitterCap
+        double theoryCapBonus = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.EmitterCap) : 0.0;
+        double rawCap = (1.0 + EmitterCapResearchBonus) * (1.0 + theoryCapBonus);
+        EmitterCap = rawCap >= int.MaxValue ? int.MaxValue : Mathf.Max(1, (int)Math.Round(rawCap));
         if (_isGameFullyLoaded && EmitterCount > EmitterCap) EmitterCount = EmitterCap;
     }
 
@@ -842,11 +881,6 @@ public class GameManager : MonoBehaviour
             OrbitalStationManager.Instance.SaveData(_pendingQuantumStationRestore);
         }
 
-        if (ShipTerminalController.Instance != null)
-        {
-            ShipTerminalController.Instance.ShowSystemMessage("ANOMALIA CRONALE RILEVATA. INIZIO SEQUENZA DI RIAVVOLGIMENTO.");
-        }
-
         var rewindEffect = FindFirstObjectByType<QuantumEffectManager>();
         
         if (rewindEffect != null)
@@ -866,7 +900,7 @@ public class GameManager : MonoBehaviour
     private void StartFadeSequence()
     {
         string targetSceneName = SceneManager.GetActiveScene().name; 
-        string loadingText = "QUANTUM REBIRTH";
+        string loadingText = "RESET QUANTISTICO";
         Sprite loadingIcon = null;
 
         if (PlanetManager.Instance != null && PlanetManager.Instance.planets.Count > 0)
@@ -934,6 +968,10 @@ public class GameManager : MonoBehaviour
         }
 
         RestorePermanentStationStateForCurrentPlanet(clearPendingRestore: false);
+        if (DroneManager.Instance != null)
+        {
+            DroneManager.Instance.RecalculateUnlockedTheorySlotsOnReset();
+        }
 
         SaveGame(); 
         OnEconomyUpdated?.Invoke();
@@ -1031,6 +1069,10 @@ public class GameManager : MonoBehaviour
             data.tutContextPlanet = TutContextPlanet;
             data.tutContextTheory = TutContextTheory;
             data.tutContextInfoButtons = TutContextInfoButtons;
+            data.currentObjectiveIndex = CurrentObjectiveIndex;
+            data.completedObjectiveIds = CompletedObjectiveIds != null ? new List<string>(CompletedObjectiveIds) : new List<string>();
+            data.claimedObjectiveIds = ClaimedObjectiveIds != null ? new List<string>(ClaimedObjectiveIds) : new List<string>();
+            data.isObjectiveTrackCompleted = IsObjectiveTrackCompleted;
             data.currentEnergy = CurrentEnergy.ToString();
             data.lifetimeEarnings = LifetimeEarnings.ToString();
             data.totalLifetimeEarnings = TotalLifetimeEarnings.ToString();
@@ -1248,6 +1290,7 @@ public class GameManager : MonoBehaviour
         TutContextPlanet = data.tutContextPlanet;
         TutContextTheory = data.tutContextTheory;
         TutContextInfoButtons = data.tutContextInfoButtons;
+        LoadObjectiveProgressFromSaveData(data);
 
         if (!string.IsNullOrEmpty(data.currentEnergy)) CurrentEnergy = BigDouble.Parse(data.currentEnergy);
         if (!string.IsNullOrEmpty(data.lifetimeEarnings)) LifetimeEarnings = BigDouble.Parse(data.lifetimeEarnings);
@@ -1290,7 +1333,11 @@ public class GameManager : MonoBehaviour
         {
             try
             {
-                PlanetManager.Instance.currentPlanetIndex = data.currentPlanetIndex;
+                PlanetManager.Instance.SanitizePlanetList();
+                int maxPlanetIdx = PlanetManager.Instance.planets != null && PlanetManager.Instance.planets.Count > 0
+                    ? PlanetManager.Instance.planets.Count - 1
+                    : 0;
+                PlanetManager.Instance.currentPlanetIndex = Mathf.Clamp(data.currentPlanetIndex, 0, maxPlanetIdx);
                 PlanetManager.Instance.isPreparingForLaunch = false;
                 PlanetManager.Instance.launchPreparationProgress = 0;
                 PlanetManager.Instance.lockedLaunchRequirement = 0;
@@ -1374,15 +1421,17 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        if (DroneManager.Instance != null)
+        // --- ORBITAL STATION MANAGER (caricato prima di DroneManager per avere mod_astrolabe aggiornato) ---
+        CacheStationSnapshot(data);
+        if (OrbitalStationManager.Instance != null)
         {
             try
             {
-                DroneManager.Instance.LoadData(data);
+                OrbitalStationManager.Instance.LoadData(data);
             }
             catch (System.Exception e)
             {
-                Debug.LogWarning($"[GameManager.LoadGame] Errore caricamento Droni/Teorie: {e.Message}");
+                Debug.LogWarning($"[GameManager.LoadGame] Errore caricamento OrbitalStationManager: {e.Message}");
             }
         }
 
@@ -1398,17 +1447,15 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        // --- ORBITAL STATION MANAGER ---
-        CacheStationSnapshot(data);
-        if (OrbitalStationManager.Instance != null)
+        if (DroneManager.Instance != null)
         {
             try
             {
-                OrbitalStationManager.Instance.LoadData(data);
+                DroneManager.Instance.LoadData(data);
             }
             catch (System.Exception e)
             {
-                Debug.LogWarning($"[GameManager.LoadGame] Errore caricamento OrbitalStationManager: {e.Message}");
+                Debug.LogWarning($"[GameManager.LoadGame] Errore caricamento Droni/Teorie: {e.Message}");
             }
         }
 
@@ -1515,7 +1562,8 @@ public class GameManager : MonoBehaviour
 
             float qIn = (float)(overloadRatio * bottleneckHeatCoefficient);
             double theoryCoolingBonus = DroneManager.Instance != null ? DroneManager.Instance.GetTheoryBonus(TheoryBonusType.CoolingDissipationBonus) : 0;
-            float qOut = (baseNaturalDissipation + CoolingResearchBonus + StationCoolingBonus) * (float)(1.0 + theoryCoolingBonus);
+            float condenserCooling = StationBonuses.Instance != null ? StationBonuses.Instance.GetCondenserCoolingBonus() : 0f;
+            float qOut = (baseNaturalDissipation + CoolingResearchBonus + StationCoolingBonus + condenserCooling) * (float)(1.0 + theoryCoolingBonus);
 
             if (qIn > qOut)
             {
@@ -1643,7 +1691,7 @@ public class GameManager : MonoBehaviour
 
         if (AudioManager.Instance != null && energyClickSound != null)
         {
-            AudioManager.Instance.PlaySFX(energyClickSound, 1.0f, 0.05f);
+            AudioManager.Instance.PlaySFX(energyClickSound, AudioManager.SFXCategory.EnergyTap, 1.0f, 0.05f);
         }
 
         if (IsFirstSession)
@@ -1782,6 +1830,10 @@ public class GameManager : MonoBehaviour
         TutContextPlanet = false;
         TutContextTheory = false;
         TutContextInfoButtons = false;
+        CurrentObjectiveIndex = 0;
+        CompletedObjectiveIds.Clear();
+        ClaimedObjectiveIds.Clear();
+        IsObjectiveTrackCompleted = false;
         
         if (PlanetManager.Instance != null)
         {
@@ -1825,6 +1877,10 @@ public class GameManager : MonoBehaviour
         {
             StationBonuses.Instance.SetModuleLevels(1, 1, 1, 0, 0);
         }
+        if (DroneManager.Instance != null)
+        {
+            DroneManager.Instance.ResetAllForHardReset();
+        }
         StationCoolingBonus = 0f;
         InitializeGameState();
         
@@ -1832,6 +1888,33 @@ public class GameManager : MonoBehaviour
              SceneManager.LoadScene(PlanetManager.Instance.planets[0].sceneName);
         else
              SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    public void ResetAllTutorialObjectiveProgress()
+    {
+        CurrentObjectiveIndex = 0;
+        CompletedObjectiveIds.Clear();
+        ClaimedObjectiveIds.Clear();
+        IsObjectiveTrackCompleted = false;
+    }
+
+    private void LoadObjectiveProgressFromSaveData(SaveData data)
+    {
+        if (data == null) return;
+        CurrentObjectiveIndex = Mathf.Max(0, data.currentObjectiveIndex);
+        CompletedObjectiveIds = data.completedObjectiveIds != null
+            ? new List<string>(data.completedObjectiveIds)
+            : new List<string>();
+        ClaimedObjectiveIds = data.claimedObjectiveIds != null
+            ? new List<string>(data.claimedObjectiveIds)
+            : new List<string>();
+        IsObjectiveTrackCompleted = data.isObjectiveTrackCompleted;
+
+        // Migrazione sicura per salvataggi esistenti già avanzati oltre il Pianeta 1
+        if (!IsObjectiveTrackCompleted && data.isTutorialCompleted && data.currentPlanetIndex > 0 && ClaimedObjectiveIds.Count == 0)
+        {
+            IsObjectiveTrackCompleted = true;
+        }
     }
 
     public void OverrideEmitterCount(int value)
@@ -1880,7 +1963,7 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public string GetFormattedCurrentPlanetEnergy(int decimals = 2)
     {
-        return UIManager.FormatNumber(CurrentPlanetEnergyProduced, decimals);
+        return NumberFormatter.Format(CurrentPlanetEnergyProduced, decimals);
     }
 
     /// <summary>
@@ -1888,7 +1971,7 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public string GetFormattedTotalEnergy(int decimals = 2)
     {
-        return UIManager.FormatNumber(TotalLifetimeEarnings, decimals);
+        return NumberFormatter.Format(TotalLifetimeEarnings, decimals);
     }
 
     /// <summary>
@@ -1986,6 +2069,7 @@ public class GameManager : MonoBehaviour
             stationVaultLevel = src.stationVaultLevel,
             stationSolarLevel = src.stationSolarLevel,
             stationCondenserLevel = src.stationCondenserLevel,
+            stationAstrolabeLevel = src.stationAstrolabeLevel,
             purchasedStationPieces = src.purchasedStationPieces != null
                 ? new List<string>(src.purchasedStationPieces)
                 : new List<string>(),
@@ -2021,6 +2105,7 @@ public class GameManager : MonoBehaviour
         dst.stationVaultLevel = _cachedSavedStationSnapshot.stationVaultLevel;
         dst.stationSolarLevel = _cachedSavedStationSnapshot.stationSolarLevel;
         dst.stationCondenserLevel = _cachedSavedStationSnapshot.stationCondenserLevel;
+        dst.stationAstrolabeLevel = _cachedSavedStationSnapshot.stationAstrolabeLevel;
 
         if (dst.purchasedStationPieces == null) dst.purchasedStationPieces = new List<string>();
         else dst.purchasedStationPieces.Clear();

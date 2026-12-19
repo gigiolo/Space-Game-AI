@@ -62,27 +62,25 @@ public class HolographicOrbitRenderer : MonoBehaviour
     public float heliocentricRadius { get; private set; }
     public Vector3 tangentVelocityDirection { get; private set; }
 
-    [Header("Finestra di Lancio Olografica (Tier 2-4)")]
-    [Tooltip("Ampiezza semintervallo della finestra di allineamento orbitale in gradi (totale = 2x).")]
-    public float launchWindowHalfSpanDegrees = 30f;
-    [Tooltip("Arretramento massimo in gradi rispetto all'asse Stella-Aurelia per anticipare il lancio e intercettare il bersaglio vicino al punto più prossimo.")]
-    public float launchWindowMaxBackShiftDegrees = 15f;
-    [Tooltip("Linea di rendering dell'arco olografico illuminato per la finestra di lancio.")]
-    [SerializeField] private LineRenderer windowArcLine;
-
     private bool _isHighlighted = false;
     private Quaternion _orbitalPlaneRotation;
     private const int GEOCENTRIC_SEGMENTS = 72;
     private const int HELIOCENTRIC_SEGMENTS = 72;
-    private const int WINDOW_ARC_SEGMENTS = 24;
     private Vector3[] _orbitPoints;
-    private Vector3[] _windowArcPoints;
 
-    private SectorTargetSO _sectorData;
     private float _nominalHelioAngleRad;
     private float _nominalY;
+    private float _heightOffsetWorld;
     private Vector3 _stationaryPosition;
-    private Material _sharedLineMaterial;
+
+    private SectorTargetSO _sectorRef;
+    private int _cachedTier = 1;
+    private int _cachedTierIndex = 0;
+    private int _cachedTotalInTier = 1;
+    private float _lastDistMult = 1f;
+    private float _lastAngleDeg = 0f;
+    private float _lastHeightOffset = 0f;
+    private float _lastOverrideAxis = 0f;
 
     private void Awake()
     {
@@ -91,7 +89,11 @@ public class HolographicOrbitRenderer : MonoBehaviour
 
     public void Setup(SectorTargetSO sector, HolographicCelestialDot dot, int tier, int tierIndex, int totalInTier, Material lineMaterial)
     {
-        _sectorData = sector != null ? sector : (dot != null ? dot.sectorData : null);
+        _sectorRef = sector;
+        _cachedTier = tier;
+        _cachedTierIndex = tierIndex;
+        _cachedTotalInTier = totalInTier;
+
         celestialDot = dot;
         tierLevel = tier;
         if (dot != null) dot.parentOrbit = this;
@@ -102,16 +104,9 @@ public class HolographicOrbitRenderer : MonoBehaviour
         }
 
         // Determina cinematica:
-        // Tier 1 = Geocentrico (lune/satelliti attorno ad Aurelia)
-        // Tier 2, 3, 4 = Eliocentrico (archi solari con orbite sia interne che esterne)
-        // Tier 5 = Oggetto statico (fermo nello spazio senza orbite, con rotazione sul proprio asse)
-        if (tier == 5 || (sector != null && sector.kinematicType == SectorTargetSO.OrbitKinematicType.StationarySpaceObject))
-        {
-            isHeliocentricArc = false;
-            isStationarySpaceObject = true;
-            hasEllipticalOrbit = false;
-        }
-        else if (sector != null && sector.kinematicType == SectorTargetSO.OrbitKinematicType.GeocentricClosedRing)
+        // Tutti i Tier (1..15+) in modalità Auto o StationarySpaceObject sono corpi celesti statici
+        // nello spazio profondo con rotazione assiale e nessuna orbita attorno al centro.
+        if (sector != null && sector.kinematicType == SectorTargetSO.OrbitKinematicType.GeocentricClosedRing)
         {
             isHeliocentricArc = false;
             isStationarySpaceObject = false;
@@ -125,18 +120,16 @@ public class HolographicOrbitRenderer : MonoBehaviour
         }
         else
         {
-            // Default Auto: Tier 1 è Geocentrico, Tier 2..4 è Eliocentrico, Tier 5 è Statico
-            isHeliocentricArc = (tier >= 2 && tier <= 4);
-            isStationarySpaceObject = (tier >= 5);
-            hasEllipticalOrbit = (tier < 5) && (sector == null || sector.hasEllipticalOrbit);
+            // Default Auto & StationarySpaceObject: tutti i Tier sono oggetti statici senza orbita attorno al centro
+            isHeliocentricArc = false;
+            isStationarySpaceObject = true;
+            hasEllipticalOrbit = false;
         }
 
         lineRenderer.useWorldSpace = false;
         lineRenderer.alignment = LineAlignment.View;
         lineRenderer.numCapVertices = 4;
         lineRenderer.numCornerVertices = 4;
-
-        _sharedLineMaterial = lineMaterial;
 
         if (isStationarySpaceObject || !hasEllipticalOrbit)
         {
@@ -211,6 +204,18 @@ public class HolographicOrbitRenderer : MonoBehaviour
             semiMajorAxis = minRadius * logRatio;
         }
 
+        float distMult = sector != null ? Mathf.Clamp(sector.mapDistanceMultiplier, 0.2f, 2.0f) : 1.0f;
+        semiMajorAxis *= distMult;
+        _heightOffsetWorld = sector != null ? (sector.mapHeightOffset * 2.5f * tierMultiplier) : 0f;
+
+        if (sector != null)
+        {
+            _lastDistMult = sector.mapDistanceMultiplier;
+            _lastAngleDeg = sector.orbitAngleDegrees;
+            _lastHeightOffset = sector.mapHeightOffset;
+            _lastOverrideAxis = sector.overrideSemiMajorAxis;
+        }
+
         // Eccentricità
         if (sector != null && sector.overrideEccentricity >= 0f)
         {
@@ -233,12 +238,14 @@ public class HolographicOrbitRenderer : MonoBehaviour
             inclinationDegrees = presetInclinations[tierIndex % presetInclinations.Length];
         }
 
-        // Orientamento del perielio e anomalia iniziale
+        // Orientamento del perielio e angolo polare/anomalia iniziale
         float[] presetPeriapsis = new float[] { 20f, 140f, 260f, 80f, 200f };
         argumentOfPeriapsis = presetPeriapsis[tierIndex % presetPeriapsis.Length];
 
         float angularStep = 360f / Mathf.Max(1, totalInTier);
-        currentAnomalyDegrees = (tierIndex * angularStep + 45f) % 360f;
+        currentAnomalyDegrees = sector != null
+            ? Mathf.Repeat(sector.orbitAngleDegrees, 360f)
+            : ((tierIndex * angularStep + 45f) % 360f);
 
         // Terza Legge di Keplero per il periodo di rivoluzione
         float normalizedA = semiMajorAxis / (1.9f * tierMultiplier);
@@ -248,12 +255,14 @@ public class HolographicOrbitRenderer : MonoBehaviour
 
         if (isStationarySpaceObject)
         {
-            // Tier 5: Strutturato come il primo (distribuzione nello spazio tridimensionale attorno al centro),
-            // ma SENZA orbite e con oggetti FERMI sul posto (orbitalPeriodSeconds = 0)
+            // Coordinate cilindriche dirette rispetto al pianeta centrale:
+            // distanza radiale (semiMajorAxis), angolo (orbitAngleDegrees) e altezza (mapHeightOffset)
             orbitalPeriodSeconds = 0f;
             float nominalRad = currentAnomalyDegrees * Mathf.Deg2Rad;
-            Vector3 flatPos = new Vector3(Mathf.Cos(nominalRad) * semiMajorAxis, 0f, Mathf.Sin(nominalRad) * semiMajorAxis);
-            _stationaryPosition = _orbitalPlaneRotation * flatPos;
+            _stationaryPosition = new Vector3(
+                Mathf.Cos(nominalRad) * semiMajorAxis,
+                _heightOffsetWorld,
+                Mathf.Sin(nominalRad) * semiMajorAxis);
             return;
         }
 
@@ -285,7 +294,7 @@ public class HolographicOrbitRenderer : MonoBehaviour
 
             // Spaziatura radiale per le orbite interne ed esterne rispetto ad Aurelia
             float normalizedStep = totalInTier > 1 ? (float)tierIndex / (totalInTier - 1) : 0.5f;
-            float radialOffset = Mathf.Lerp(1.8f, 5.0f, normalizedStep) * tierMultiplier;
+            float radialOffset = Mathf.Lerp(1.8f, 5.0f, normalizedStep) * tierMultiplier * distMult;
 
             if (isExternal)
             {
@@ -304,14 +313,15 @@ public class HolographicOrbitRenderer : MonoBehaviour
             float rRatio = heliocentricRadius / playerOrbitRadius;
             orbitalPeriodSeconds = Mathf.Clamp(playerPeriod * Mathf.Pow(rRatio, 1.5f), 15f, 600f);
 
-            // Distribuzione angolare iniziale su 360° (il primo bersaglio parte centrato nella finestra di lancio)
-            float tierAngularStep = 360f / Mathf.Max(1, totalInTier);
-            float initialAngleOffsetDeg = Mathf.Repeat((tierAngularStep * tierIndex) - launchWindowMaxBackShiftDegrees, 360f);
+            // Distribuzione angolare iniziale su 360° (rispetta orbitAngleDegrees del settore)
+            float initialAngleOffsetDeg = sector != null
+                ? Mathf.Repeat(sector.orbitAngleDegrees, 360f)
+                : Mathf.Repeat((360f / Mathf.Max(1, totalInTier)) * tierIndex, 360f);
             _nominalHelioAngleRad = playerAngleRad + (initialAngleOffsetDeg * Mathf.Deg2Rad);
             currentAnomalyDegrees = 0f;
 
-            // Quota Y per leggera inclinazione tridimensionale
-            _nominalY = Mathf.Sin((tierIndex + 1) * 1.3f) * (inclinationDegrees * 0.035f * tierMultiplier);
+            // Quota Y per inclinazione + altezza manuale del settore
+            _nominalY = _heightOffsetWorld + Mathf.Sin((tierIndex + 1) * 1.3f) * (inclinationDegrees * 0.035f * tierMultiplier);
         }
 
         // Nel Tier 2, 3 e 4 le velocità angolari delle destinazioni sono ridotte a 1/3 (periodo triplicato)
@@ -330,7 +340,6 @@ public class HolographicOrbitRenderer : MonoBehaviour
         {
             lineRenderer.positionCount = 0;
             lineRenderer.enabled = false;
-            if (windowArcLine != null) windowArcLine.enabled = false;
             return;
         }
 
@@ -356,8 +365,6 @@ public class HolographicOrbitRenderer : MonoBehaviour
             lineRenderer.loop = true;
             lineRenderer.positionCount = HELIOCENTRIC_SEGMENTS;
             lineRenderer.SetPositions(_orbitPoints);
-
-            UpdateLaunchWindowArc();
         }
         else
         {
@@ -377,7 +384,7 @@ public class HolographicOrbitRenderer : MonoBehaviour
                 float z = b * Mathf.Sin(theta);
 
                 Vector3 localPoint = new Vector3(x, 0f, z);
-                _orbitPoints[i] = _orbitalPlaneRotation * localPoint;
+                _orbitPoints[i] = (_orbitalPlaneRotation * localPoint) + new Vector3(0f, _heightOffsetWorld, 0f);
             }
 
             lineRenderer.loop = true;
@@ -388,17 +395,28 @@ public class HolographicOrbitRenderer : MonoBehaviour
 
     private void Update()
     {
-        // Rivoluzione orbitale zen continua (disattivata per oggetti statici nello spazio come Tier 5)
+        if (_sectorRef != null)
+        {
+            bool posParamsChanged =
+                !Mathf.Approximately(_sectorRef.mapDistanceMultiplier, _lastDistMult) ||
+                !Mathf.Approximately(_sectorRef.orbitAngleDegrees, _lastAngleDeg) ||
+                !Mathf.Approximately(_sectorRef.mapHeightOffset, _lastHeightOffset) ||
+                !Mathf.Approximately(_sectorRef.overrideSemiMajorAxis, _lastOverrideAxis);
+
+            if (posParamsChanged)
+            {
+                CalculateKeplerianParameters(_sectorRef, _cachedTier, _cachedTierIndex, _cachedTotalInTier);
+                RebuildOrbitGeometry();
+                UpdateDotPosition();
+            }
+        }
+
+        // Rivoluzione orbitale zen continua (disattivata per oggetti statici nello spazio profondo)
         if (!isStationarySpaceObject && orbitalPeriodSeconds > 0.01f)
         {
             float deltaAnomaly = (360f / orbitalPeriodSeconds) * Time.unscaledDeltaTime;
             currentAnomalyDegrees = (currentAnomalyDegrees + deltaAnomaly) % 360f;
             UpdateDotPosition();
-        }
-
-        if (isHeliocentricArc && lineRenderer != null && lineRenderer.enabled)
-        {
-            UpdateLaunchWindowArc();
         }
     }
 
@@ -455,7 +473,7 @@ public class HolographicOrbitRenderer : MonoBehaviour
             float z = b * Mathf.Sin(theta);
 
             Vector3 localPoint = new Vector3(x, 0f, z);
-            return _orbitalPlaneRotation * localPoint;
+            return (_orbitalPlaneRotation * localPoint) + new Vector3(0f, _heightOffsetWorld, 0f);
         }
     }
 
@@ -483,183 +501,10 @@ public class HolographicOrbitRenderer : MonoBehaviour
         return CalculateWorldPositionForAnomaly(futureAnomaly);
     }
 
-    public void UpdateLaunchWindowArc()
-    {
-        if (!hasEllipticalOrbit || isStationarySpaceObject || !isHeliocentricArc || tierLevel < 2)
-        {
-            if (windowArcLine != null) windowArcLine.enabled = false;
-            return;
-        }
-
-        if (windowArcLine == null)
-        {
-            GameObject arcGo = new GameObject("LaunchWindowArc");
-            arcGo.transform.SetParent(transform, false);
-            windowArcLine = arcGo.AddComponent<LineRenderer>();
-            windowArcLine.useWorldSpace = false;
-            windowArcLine.alignment = LineAlignment.View;
-            windowArcLine.numCapVertices = 4;
-            windowArcLine.numCornerVertices = 4;
-            windowArcLine.loop = false;
-            if (_sharedLineMaterial != null) windowArcLine.sharedMaterial = _sharedLineMaterial;
-        }
-
-        float tierMultiplier = HolographicMap3DController.GetTierScaleMultiplier(tierLevel);
-        float effectiveWidth = lineWidth * tierMultiplier * 1.85f;
-        windowArcLine.startWidth = effectiveWidth;
-        windowArcLine.endWidth = effectiveWidth;
-
-        float idealTargetAngleDeg = GetIdealLaunchWindowAngleDeg();
-
-        float halfSpanDeg = launchWindowHalfSpanDegrees;
-        float startAngleDeg = idealTargetAngleDeg - halfSpanDeg;
-        float endAngleDeg = idealTargetAngleDeg + halfSpanDeg;
-
-        if (_windowArcPoints == null || _windowArcPoints.Length != WINDOW_ARC_SEGMENTS)
-        {
-            _windowArcPoints = new Vector3[WINDOW_ARC_SEGMENTS];
-        }
-
-        for (int i = 0; i < WINDOW_ARC_SEGMENTS; i++)
-        {
-            float t = (float)i / (WINDOW_ARC_SEGMENTS - 1);
-            float deg = Mathf.Lerp(startAngleDeg, endAngleDeg, t);
-            float a = deg * Mathf.Deg2Rad;
-            float x = starCenterPosition.x + heliocentricRadius * Mathf.Cos(a);
-            float z = starCenterPosition.z + heliocentricRadius * Mathf.Sin(a);
-            float y = _nominalY + Mathf.Sin(a) * (inclinationDegrees * 0.035f * tierMultiplier);
-            _windowArcPoints[i] = new Vector3(x, y, z);
-        }
-
-        windowArcLine.positionCount = WINDOW_ARC_SEGMENTS;
-        windowArcLine.SetPositions(_windowArcPoints);
-        windowArcLine.enabled = (lineRenderer != null && lineRenderer.enabled);
-
-        // Bagliore olografico ciano/verde radioso con sfumatura ai bordi
-        Color glowColor = new Color(0.1f, 1.0f, 0.75f, 0.95f);
-        Gradient grad = new Gradient();
-        grad.SetKeys(
-            new GradientColorKey[] {
-                new GradientColorKey(glowColor, 0f),
-                new GradientColorKey(new Color(0.35f, 1f, 0.92f, 1f), 0.5f),
-                new GradientColorKey(glowColor, 1f)
-            },
-            new GradientAlphaKey[] {
-                new GradientAlphaKey(0.0f, 0.0f),
-                new GradientAlphaKey(0.85f, 0.25f),
-                new GradientAlphaKey(1.0f, 0.50f),
-                new GradientAlphaKey(0.85f, 0.75f),
-                new GradientAlphaKey(0.0f, 1.0f)
-            }
-        );
-        windowArcLine.colorGradient = grad;
-    }
-
-    /// <summary>
-    /// Restituisce l'angolo eliocentrico ideale (in gradi) in cui deve trovarsi il pianeta bersaglio al momento del lancio:
-    /// leggermente arretrato rispetto all'asse Stella-Aurelia (punto di minima distanza) in senso contrario alla rivoluzione,
-    /// così da rendere minimo il percorso complessivo di andata e ritorno.
-    /// </summary>
-    public float GetIdealLaunchWindowAngleDeg()
-    {
-        float playerAngleDeg;
-        if (HolographicMap3DController.Instance != null)
-        {
-            playerAngleDeg = HolographicMap3DController.Instance.GetPlayerPlanetOrbitalAngleDeg();
-        }
-        else
-        {
-            Vector3 dir = starDirection != Vector3.zero ? starDirection.normalized : new Vector3(-0.35f, 0f, 0.936f).normalized;
-            playerAngleDeg = Mathf.Repeat(Mathf.Atan2(-dir.z, -dir.x) * Mathf.Rad2Deg, 360f);
-        }
-
-        float omega = 360f / Mathf.Max(0.1f, orbitalPeriodSeconds);
-        float effectiveDuration = GetEffectiveFlightDurationSeconds();
-        float maxBackShift = Mathf.Clamp(launchWindowMaxBackShiftDegrees, 0f, 45f);
-        float backShiftDeg = effectiveDuration > 0f
-            ? Mathf.Clamp(omega * (effectiveDuration * 0.5f), 0f, maxBackShift)
-            : maxBackShift;
-
-        return Mathf.Repeat(playerAngleDeg - backShiftDeg, 360f);
-    }
-
-    private float GetEffectiveFlightDurationSeconds()
-    {
-        SectorTargetSO sector = _sectorData != null ? _sectorData : (celestialDot != null ? celestialDot.sectorData : null);
-        if (sector == null) return 0f;
-
-        SectorConditionSO condition = SectorConditionManager.Instance != null
-            ? SectorConditionManager.Instance.GetActiveCondition(sector.id)
-            : null;
-
-        float condDurMult = condition != null ? Mathf.Max(0.1f, condition.durationMultiplier) : 1.0f;
-        float stationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
-        float wormholeMult = DroneManager.Instance != null ? DroneManager.Instance.GetWormholeDurationMultiplier(sector) : 1.0f;
-        float globalDurMult = GameManager.Instance != null
-            ? GameManager.Instance.GetEffectiveProbeDurationMultiplier()
-            : 1.0f;
-
-        return Mathf.Max(1f, sector.durationSeconds * condDurMult * stationDurMult * wormholeMult * globalDurMult);
-    }
-
-    /// <summary>
-    /// Restituisce se la finestra di lancio è aperta. Se chiusa, secondsUntilOpen indica i secondi all'apertura.
-    /// </summary>
-    public bool IsLaunchWindowOpen(out float secondsUntilOpen, out float windowDuration)
-    {
-        windowDuration = 15f;
-        secondsUntilOpen = 0f;
-
-        // Nel Tier 1 (lune locali) o oggetti statici/non eliocentrici, la finestra è sempre aperta
-        if (tierLevel < 2 || !isHeliocentricArc || isStationarySpaceObject || !hasEllipticalOrbit)
-        {
-            return true;
-        }
-
-        float idealTargetAngleDeg = GetIdealLaunchWindowAngleDeg();
-        float currentTargetAngleDeg = GetCurrentOrbitalAngleDeg();
-
-        float deltaDeg = Mathf.Abs(Mathf.DeltaAngle(currentTargetAngleDeg, idealTargetAngleDeg));
-        float halfSpan = launchWindowHalfSpanDegrees;
-
-        // Velocità angolare di rivoluzione del corpo celeste lungo l'orbita a 360°
-        float omega = 360f / Mathf.Max(0.1f, orbitalPeriodSeconds);
-        windowDuration = (halfSpan * 2f) / omega;
-
-        if (deltaDeg <= halfSpan)
-        {
-            secondsUntilOpen = 0f;
-            return true;
-        }
-
-        // Calcolo distanza angolare rimanente per entrare nella finestra utile di lancio
-        float entranceAngleDeg = Mathf.Repeat(idealTargetAngleDeg - halfSpan, 360f);
-        float forwardDistanceDeg = Mathf.Repeat(entranceAngleDeg - currentTargetAngleDeg, 360f);
-
-        secondsUntilOpen = Mathf.Clamp(forwardDistanceDeg / omega, 0.1f, orbitalPeriodSeconds);
-        return false;
-    }
-
-    public float GetCurrentOrbitalAngleDeg()
-    {
-        return Mathf.Repeat((_nominalHelioAngleRad * Mathf.Rad2Deg) + currentAnomalyDegrees, 360f);
-    }
-
     public static float GetPlayerBasePeriod(int tier)
     {
         if (tier <= 2) return 45f;
         return 45f * (tier - 1);
-    }
-
-    public static float GetMaxWaitTimeForTier(int tier)
-    {
-        switch (tier)
-        {
-            case 2: return 45f;
-            case 3: return 90f;
-            case 4: return 120f;
-            default: return tier >= 5 ? 120f : 45f;
-        }
     }
 
     public void SetHighlighted(bool highlighted)
@@ -706,9 +551,8 @@ public class HolographicOrbitRenderer : MonoBehaviour
 
     public void SetTierVisibility(bool isCurrentTier)
     {
-        // Se non appartiene alla fascia corrente, nasconde sia la linea che il puntino e l'arco finestra
+        // Se non appartiene alla fascia corrente, nasconde sia la linea che il puntino
         if (lineRenderer != null) lineRenderer.enabled = isCurrentTier && hasEllipticalOrbit && !isStationarySpaceObject;
-        if (windowArcLine != null) windowArcLine.enabled = isCurrentTier && hasEllipticalOrbit && !isStationarySpaceObject && isHeliocentricArc;
         if (celestialDot != null) celestialDot.SetTierVisibility(isCurrentTier);
     }
 

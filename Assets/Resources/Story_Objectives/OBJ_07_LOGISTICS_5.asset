@@ -15,9 +15,9 @@ MonoBehaviour:
   objectiveId: OBJ_07_LOGISTICS_5
   orderIndex: 7
   storyPhase: 2
-  title: Potenzia la Logistica (Lv. 5)
+  title: Potenzia la Logistica (Liv. 5)
   description: Raggiungi almeno il livello 5 di Logistica per sostenere i lanci verso
-    il Tier 2.
+    la Fascia 2.
   objectiveType: 2
   targetIntValue: 5
   targetBigDoubleValue: 0

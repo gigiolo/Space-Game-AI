@@ -16,7 +16,7 @@ MonoBehaviour:
   orderIndex: 12
   storyPhase: 3
   title: Esplora Nebulosa d'Iridio Puro
-  description: Completa la scansione del settore Storia nel Tier 3 per sbloccare
+  description: Completa la scansione del settore Storia nella Fascia 3 per sbloccare
     il Capitolo 4.
   objectiveType: 8
   targetIntValue: 5

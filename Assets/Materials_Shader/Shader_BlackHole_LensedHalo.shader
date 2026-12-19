@@ -3,8 +3,8 @@ Shader "SpaceGame/BlackHole/LensedHalo"
     Properties
     {
         [Header(Lensed Halo Geometry)]
-        _InnerRadius ("Inner Halo Radius", Range(1.0, 3.0)) = 1.4
-        _OuterRadius ("Outer Halo Radius", Range(2.5, 8.0)) = 4.8
+        _InnerRadius ("Inner Halo Radius", Range(1.0, 5.0)) = 1.4
+        _OuterRadius ("Outer Halo Radius", Range(2.5, 25.0)) = 11.4
         _HaloArchCurve ("Arch Elevation Factor", Range(0.2, 3.0)) = 1.15
 
         [Header(Dynamics and Relativistic Doppler)]

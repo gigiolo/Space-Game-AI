@@ -114,7 +114,7 @@ public class ResearchTierHeaderUI : MonoBehaviour
             else
             {
                 // BLOCCATO
-                string missingStr = $"<color=red>{missingUpgrades} upgrade necessari</color>";
+                string missingStr = $"<color=red>{missingUpgrades} potenziamenti necessari</color>";
                 if (statusText != null && statusText.text != missingStr) statusText.text = missingStr;
                 
                 if (statusIcon != null)

@@ -76,9 +76,13 @@ public class StationConstructionVisualController : MonoBehaviour
     private class ConstructionVisualPair
     {
         public string pieceId;
+        public int targetLevel = 1;
         public GameObject targetModel;
         public GameObject prevModel;
         public bool isOverlayUpgradeOnSameModel;
+        public bool isSphereUpgradePreview;
+        public GameObject sphereUpgradeHoloShell;
+        public Renderer sphereUpgradeHoloRenderer;
         public List<Renderer> targetRenderers = new List<Renderer>();
         public List<Renderer> prevRenderers = new List<Renderer>();
         public List<Light> targetLights = new List<Light>();
@@ -89,6 +93,7 @@ public class StationConstructionVisualController : MonoBehaviour
 
     private Dictionary<string, ConstructionVisualPair> _activePairs = new Dictionary<string, ConstructionVisualPair>();
     private Dictionary<string, Coroutine> _runningPowerUpCoroutines = new Dictionary<string, Coroutine>();
+    private Material _runtimeSphereHoloPreviewMaterial;
 
     private static readonly int PropFadeAlpha = Shader.PropertyToID("_FadeAlpha");
     private static readonly int PropHologramBlend = Shader.PropertyToID("_HologramBlend");
@@ -136,6 +141,21 @@ public class StationConstructionVisualController : MonoBehaviour
         StopAllCoroutines();
         _runningPowerUpCoroutines.Clear();
 
+        foreach (var kvp in _activePairs)
+        {
+            if (kvp.Value != null && kvp.Value.sphereUpgradeHoloShell != null)
+            {
+                DestroyObjectSafe(kvp.Value.sphereUpgradeHoloShell);
+            }
+        }
+        _activePairs.Clear();
+
+        if (_runtimeSphereHoloPreviewMaterial != null)
+        {
+            DestroyObjectSafe(_runtimeSphereHoloPreviewMaterial);
+            _runtimeSphereHoloPreviewMaterial = null;
+        }
+
         if (Instance == this) Instance = null;
     }
 
@@ -171,7 +191,7 @@ public class StationConstructionVisualController : MonoBehaviour
 
         if (AudioManager.Instance != null && constructionStartSFX != null)
         {
-            AudioManager.Instance.PlaySFX(constructionStartSFX, 0.8f);
+            AudioManager.Instance.PlaySFX(constructionStartSFX, AudioManager.SFXCategory.StationConstruction, 0.8f);
         }
     }
 
@@ -181,7 +201,7 @@ public class StationConstructionVisualController : MonoBehaviour
 
         if (AudioManager.Instance != null && constructionCompleteSFX != null)
         {
-            AudioManager.Instance.PlaySFX(constructionCompleteSFX, 1.0f);
+            AudioManager.Instance.PlaySFX(constructionCompleteSFX, AudioManager.SFXCategory.StationConstruction, 1.0f);
         }
 
         if (_activePairs.TryGetValue(piece.id, out var pair) && pair != null && pair.targetModel != null)
@@ -192,9 +212,17 @@ public class StationConstructionVisualController : MonoBehaviour
                 StopCoroutine(oldCoro);
             }
 
-            // Avvia la transizione di accensione luci
-            var coro = StartCoroutine(AnimateLightPowerUp(pair, piece.id));
-            _runningPowerUpCoroutines[piece.id] = coro;
+            if (pair.isSphereUpgradePreview)
+            {
+                var coro = StartCoroutine(AnimateSphereUpgradeFadeOut(pair, piece.id));
+                _runningPowerUpCoroutines[piece.id] = coro;
+            }
+            else
+            {
+                // Avvia la transizione di accensione luci
+                var coro = StartCoroutine(AnimateLightPowerUp(pair, piece.id));
+                _runningPowerUpCoroutines[piece.id] = coro;
+            }
         }
         else
         {
@@ -242,6 +270,123 @@ public class StationConstructionVisualController : MonoBehaviour
 
         _runningPowerUpCoroutines.Remove(pieceId);
         ResetVisualsForPiece(pieceId);
+    }
+
+    private IEnumerator AnimateSphereUpgradeFadeOut(ConstructionVisualPair pair, string pieceId)
+    {
+        if (pieceId == "mod_astrolabe")
+        {
+            TheoryAstrolabeController astrolabe = FindFirstObjectByType<TheoryAstrolabeController>(FindObjectsInactive.Include);
+            if (astrolabe != null)
+            {
+                astrolabe.ClearUpgradePreviewRing();
+            }
+        }
+
+        if (pair == null || pair.sphereUpgradeHoloShell == null || pair.sphereUpgradeHoloRenderer == null)
+        {
+            _runningPowerUpCoroutines.Remove(pieceId);
+            ResetVisualsForPiece(pieceId);
+            yield break;
+        }
+
+        float elapsed = 0f;
+        float dur = Mathf.Clamp(lightPowerUpDuration * 0.5f, 0.25f, 0.55f);
+
+        while (elapsed < dur)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / dur);
+            float fade = Mathf.SmoothStep(1f, 0f, t);
+
+            if (pair.sphereUpgradeHoloShell != null)
+            {
+                UpdateSphereUpgradeHoloShellVisuals(pair, pair.targetLevel, progress01: 1f, alphaMultiplier: fade);
+            }
+            yield return null;
+        }
+
+        _runningPowerUpCoroutines.Remove(pieceId);
+        ResetVisualsForPiece(pieceId);
+    }
+
+    /// <summary>
+    /// Riproduce la comparsa olografica e l'accensione luci per uno sblocco guidato
+    /// (es. comparsa del Super Condensatore Liv. 1 al termine del primo flusso particellare),
+    /// replicando fedelmente la sequenza visiva dell'acquisto da menu.
+    /// </summary>
+    public void PlayTutorialRevealAnimation(string pieceId, float holoDuration = 0.85f)
+    {
+        if (string.IsNullOrEmpty(pieceId)) return;
+
+        if (_runningPowerUpCoroutines.TryGetValue(pieceId, out var oldCoro) && oldCoro != null)
+        {
+            StopCoroutine(oldCoro);
+            _runningPowerUpCoroutines.Remove(pieceId);
+        }
+
+        var tempJob = new StationConstructionJob
+        {
+            pieceId = pieceId,
+            targetLevel = 1,
+            startTimestampUTC = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            startTimestampMsUTC = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            durationSeconds = Mathf.Max(0.2f, holoDuration)
+        };
+
+        PrepareVisualsForJob(tempJob);
+
+        if (AudioManager.Instance != null && constructionStartSFX != null)
+        {
+            AudioManager.Instance.PlaySFX(constructionStartSFX, AudioManager.SFXCategory.StationConstruction, 0.8f);
+        }
+
+        if (_activePairs.TryGetValue(pieceId, out var pair) && pair != null && pair.targetModel != null)
+        {
+            var coro = StartCoroutine(AnimateTutorialRevealRoutine(pair, pieceId, Mathf.Max(0.2f, holoDuration)));
+            _runningPowerUpCoroutines[pieceId] = coro;
+        }
+        else
+        {
+            ResetVisualsForPiece(pieceId);
+        }
+    }
+
+    private IEnumerator AnimateTutorialRevealRoutine(ConstructionVisualPair pair, string pieceId, float holoDuration)
+    {
+        if (pair == null || pair.targetModel == null)
+        {
+            _runningPowerUpCoroutines.Remove(pieceId);
+            ResetVisualsForPiece(pieceId);
+            yield break;
+        }
+
+        pair.targetModel.SetActive(true);
+        float startAlpha = !useDitheredHologramAlpha ? 1.0f : hologramStartAlpha;
+        float elapsed = 0f;
+
+        while (elapsed < holoDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / holoDuration);
+            float alpha = Mathf.Lerp(startAlpha, 1.0f, t);
+            float holoBlend = 1.0f - Mathf.SmoothStep(0f, 1f, t);
+
+            if (pair.targetRenderers.Count > 0)
+            {
+                ApplyVisualsToRenderers(pair.targetRenderers, alpha: alpha, hologramBlend: holoBlend, powerProgress: 0f);
+                UpdateLights(pair.targetLights, pair.targetLightOriginalIntensities, alpha: alpha, power: 0f);
+            }
+
+            yield return null;
+        }
+
+        if (AudioManager.Instance != null && constructionCompleteSFX != null)
+        {
+            AudioManager.Instance.PlaySFX(constructionCompleteSFX, AudioManager.SFXCategory.StationConstruction, 1.0f);
+        }
+
+        yield return StartCoroutine(AnimateLightPowerUp(pair, pieceId));
     }
 
     private void Update()
@@ -325,6 +470,12 @@ public class StationConstructionVisualController : MonoBehaviour
 
         if (_activePairs.TryGetValue(debugPieceId, out var pair) && pair != null)
         {
+            if (pair.isSphereUpgradePreview)
+            {
+                UpdateSphereUpgradeHoloShellVisuals(pair, debugTargetLevel, Mathf.Clamp01(progress));
+                return;
+            }
+
             // Dissolvenza progressiva lineare dell'ologramma verso la texture solida definitiva
             float effectiveStartAlpha = !useDitheredHologramAlpha
                 ? 1.0f
@@ -390,7 +541,12 @@ public class StationConstructionVisualController : MonoBehaviour
     /// </summary>
     public bool IsPiecePoweringUp(string pieceId)
     {
-        return !string.IsNullOrEmpty(pieceId) && _runningPowerUpCoroutines.ContainsKey(pieceId);
+        if (string.IsNullOrEmpty(pieceId) || !_runningPowerUpCoroutines.ContainsKey(pieceId)) return false;
+        if (_activePairs.TryGetValue(pieceId, out var pair) && pair != null && pair.isSphereUpgradePreview)
+        {
+            return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -430,7 +586,11 @@ public class StationConstructionVisualController : MonoBehaviour
             _runningPowerUpCoroutines.Remove(pieceId);
         }
 
-        var pair = new ConstructionVisualPair { pieceId = pieceId };
+        var pair = new ConstructionVisualPair
+        {
+            pieceId = pieceId,
+            targetLevel = Mathf.Max(1, job.targetLevel)
+        };
 
         if (pieceId == "orbital_ring")
         {
@@ -498,30 +658,35 @@ public class StationConstructionVisualController : MonoBehaviour
         }
         else
         {
-            // Modulo Funzionale della Stazione Spaziale
-            var configs = FindObjectsByType<StationModuleConfig>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            if (configs != null)
-            {
-                foreach (var cfg in configs)
-                {
-                    if (cfg != null && cfg.GetModuleId() == pieceId)
-                    {
-                        if (cfg.visualModelsByLevel != null && job.targetLevel - 1 < cfg.visualModelsByLevel.Length)
-                        {
-                            pair.targetModel = cfg.visualModelsByLevel[job.targetLevel - 1];
-                        }
-                        if (pair.targetModel == null) pair.targetModel = cfg.visualModel;
+            bool isProceduralSphereModule = pieceId == "mod_vault" || pieceId == "mod_condenser" || pieceId == "mod_astrolabe";
 
-                        if (job.targetLevel > 1 && cfg.visualModelsByLevel != null && job.targetLevel - 2 < cfg.visualModelsByLevel.Length)
+            if (!isProceduralSphereModule)
+            {
+                // Modulo Funzionale della Stazione Spaziale
+                var configs = FindObjectsByType<StationModuleConfig>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                if (configs != null)
+                {
+                    foreach (var cfg in configs)
+                    {
+                        if (cfg != null && cfg.GetModuleId() == pieceId)
                         {
-                            pair.prevModel = cfg.visualModelsByLevel[job.targetLevel - 2];
+                            if (cfg.visualModelsByLevel != null && job.targetLevel - 1 < cfg.visualModelsByLevel.Length)
+                            {
+                                pair.targetModel = cfg.visualModelsByLevel[job.targetLevel - 1];
+                            }
+                            if (pair.targetModel == null) pair.targetModel = cfg.visualModel;
+
+                            if (job.targetLevel > 1 && cfg.visualModelsByLevel != null && job.targetLevel - 2 < cfg.visualModelsByLevel.Length)
+                            {
+                                pair.prevModel = cfg.visualModelsByLevel[job.targetLevel - 2];
+                            }
+                            if (pair.prevModel == pair.targetModel || (job.targetLevel > 1 && pair.prevModel == null && pair.targetModel != null))
+                            {
+                                pair.prevModel = null;
+                                pair.isOverlayUpgradeOnSameModel = true;
+                            }
+                            break;
                         }
-                        if (pair.prevModel == pair.targetModel || (job.targetLevel > 1 && pair.prevModel == null && pair.targetModel != null))
-                        {
-                            pair.prevModel = null;
-                            pair.isOverlayUpgradeOnSameModel = true;
-                        }
-                        break;
                     }
                 }
             }
@@ -532,9 +697,15 @@ public class StationConstructionVisualController : MonoBehaviour
                 if (vault != null)
                 {
                     bool isAlreadyBuilt = OrbitalStationManager.IsIridiumVaultReady() || job.targetLevel > 1;
+                    int activeBuiltLevel = job.targetLevel > 1 ? Mathf.Max(1, job.targetLevel - 1) : 1;
+                    vault.ApplyStageLevel(activeBuiltLevel, instant: true);
                     vault.SetVaultVisible(true, isAlreadyBuilt);
                     pair.targetModel = vault.GetVaultVisualRoot();
-                    if (isAlreadyBuilt)
+                    if (isAlreadyBuilt && job.targetLevel > 1)
+                    {
+                        pair.isSphereUpgradePreview = true;
+                    }
+                    else if (isAlreadyBuilt)
                     {
                         pair.isOverlayUpgradeOnSameModel = true;
                     }
@@ -546,9 +717,35 @@ public class StationConstructionVisualController : MonoBehaviour
                 if (condenser != null)
                 {
                     bool isAlreadyBuilt = OrbitalStationManager.IsSuperCondenserReady() || job.targetLevel > 1;
+                    int activeBuiltLevel = job.targetLevel > 1 ? Mathf.Max(1, job.targetLevel - 1) : 1;
+                    condenser.ApplyStageLevel(activeBuiltLevel, instant: true);
                     condenser.SetCondenserVisible(true, isAlreadyBuilt);
                     pair.targetModel = condenser.GetVisualRoot();
-                    if (isAlreadyBuilt)
+                    if (isAlreadyBuilt && job.targetLevel > 1)
+                    {
+                        pair.isSphereUpgradePreview = true;
+                    }
+                    else if (isAlreadyBuilt)
+                    {
+                        pair.isOverlayUpgradeOnSameModel = true;
+                    }
+                }
+            }
+            else if (pair.targetModel == null && pieceId == "mod_astrolabe")
+            {
+                TheoryAstrolabeController astrolabe = FindFirstObjectByType<TheoryAstrolabeController>(FindObjectsInactive.Include);
+                if (astrolabe != null)
+                {
+                    bool isAlreadyBuilt = OrbitalStationManager.IsTheoryAstrolabeReady() || job.targetLevel > 1;
+                    int activeBuiltLevel = job.targetLevel > 1 ? Mathf.Max(1, job.targetLevel - 1) : 1;
+                    astrolabe.ApplyStageLevel(activeBuiltLevel, instant: true);
+                    astrolabe.SetAstrolabeVisible(true, isAlreadyBuilt);
+                    pair.targetModel = astrolabe.GetVisualRoot();
+                    if (isAlreadyBuilt && job.targetLevel > 1)
+                    {
+                        pair.isSphereUpgradePreview = true;
+                    }
+                    else if (isAlreadyBuilt)
                     {
                         pair.isOverlayUpgradeOnSameModel = true;
                     }
@@ -569,13 +766,24 @@ public class StationConstructionVisualController : MonoBehaviour
                 pair.targetLightOriginalIntensities.Add(pair.targetLights[k] != null ? pair.targetLights[k].intensity : 1f);
             }
 
-            // COMPARE SUBITO all'acquisto: ologramma azzurro/ciano nitido a pixel pieni (o dithered se abilitato)
-            float effectiveStartAlpha = !useDitheredHologramAlpha
-                ? 1.0f
-                : (pair.prevModel != null ? Mathf.Min(hologramStartAlpha, 0.65f) : hologramStartAlpha);
-            float initialAlpha = pair.isOverlayUpgradeOnSameModel ? 1.0f : effectiveStartAlpha;
-            ApplyVisualsToRenderers(pair.targetRenderers, alpha: initialAlpha, hologramBlend: 1.0f, powerProgress: pair.isOverlayUpgradeOnSameModel ? 0.4f : 0.0f);
-            UpdateLights(pair.targetLights, pair.targetLightOriginalIntensities, alpha: initialAlpha, power: pair.isOverlayUpgradeOnSameModel ? 0.4f : 0.0f);
+            if (pair.isSphereUpgradePreview)
+            {
+                // Mantiene solida e operativa la sfera attuale di Livello N, creando il guscio olografico esterno al raggio N+1
+                ApplyVisualsToRenderers(pair.targetRenderers, alpha: 1.0f, hologramBlend: 0.0f, powerProgress: 1.0f);
+                UpdateLights(pair.targetLights, pair.targetLightOriginalIntensities, alpha: 1.0f, power: 1.0f);
+                EnsureSphereUpgradeHoloShell(pair);
+                UpdateSphereUpgradeHoloShellVisuals(pair, pair.targetLevel, progress01: 0f);
+            }
+            else
+            {
+                // COMPARE SUBITO all'acquisto: ologramma azzurro/ciano nitido a pixel pieni (o dithered se abilitato)
+                float effectiveStartAlpha = !useDitheredHologramAlpha
+                    ? 1.0f
+                    : (pair.prevModel != null ? Mathf.Min(hologramStartAlpha, 0.65f) : hologramStartAlpha);
+                float initialAlpha = pair.isOverlayUpgradeOnSameModel ? 1.0f : effectiveStartAlpha;
+                ApplyVisualsToRenderers(pair.targetRenderers, alpha: initialAlpha, hologramBlend: 1.0f, powerProgress: pair.isOverlayUpgradeOnSameModel ? 0.4f : 0.0f);
+                UpdateLights(pair.targetLights, pair.targetLightOriginalIntensities, alpha: initialAlpha, power: pair.isOverlayUpgradeOnSameModel ? 0.4f : 0.0f);
+            }
         }
 
         // Raccoglie renderers e luci del vecchio modello (se presente durante un upgrade)
@@ -618,6 +826,13 @@ public class StationConstructionVisualController : MonoBehaviour
         }
 
         float p = job.GetProgressNormalized();
+
+        if (pair.isSphereUpgradePreview)
+        {
+            pair.targetLevel = Mathf.Max(2, job.targetLevel);
+            UpdateSphereUpgradeHoloShellVisuals(pair, pair.targetLevel, p);
+            return;
+        }
 
         // 1. Dissolvenza progressiva dall'ologramma ciano (p = 0) verso la texture solida definitiva (p = 1)
         float effectiveStartAlpha = !useDitheredHologramAlpha
@@ -741,6 +956,27 @@ public class StationConstructionVisualController : MonoBehaviour
 
         if (_activePairs.TryGetValue(pieceId, out var pair) && pair != null)
         {
+            if (pair.sphereUpgradeHoloShell != null)
+            {
+                DestroyObjectSafe(pair.sphereUpgradeHoloShell);
+                pair.sphereUpgradeHoloShell = null;
+                pair.sphereUpgradeHoloRenderer = null;
+            }
+
+            if (pair.isSphereUpgradePreview)
+            {
+                if (pieceId == "mod_astrolabe")
+                {
+                    TheoryAstrolabeController astrolabe = FindFirstObjectByType<TheoryAstrolabeController>(FindObjectsInactive.Include);
+                    if (astrolabe != null)
+                    {
+                        astrolabe.ClearUpgradePreviewRing();
+                    }
+                }
+                _activePairs.Remove(pieceId);
+                return;
+            }
+
             if (pair.prevModel != null)
             {
                 pair.prevModel.SetActive(false);
@@ -757,5 +993,126 @@ public class StationConstructionVisualController : MonoBehaviour
         }
 
         _activePairs.Remove(pieceId);
+    }
+
+    private void EnsureSphereUpgradeHoloShell(ConstructionVisualPair pair)
+    {
+        if (pair == null || pair.sphereUpgradeHoloShell != null) return;
+
+        if (_runtimeSphereHoloPreviewMaterial == null)
+        {
+            Shader holoShellShader = Shader.Find("Aetheris/AstrolabeOuterShell");
+            if (holoShellShader != null)
+            {
+                _runtimeSphereHoloPreviewMaterial = new Material(holoShellShader);
+                _runtimeSphereHoloPreviewMaterial.name = "Mat_SphereUpgradeHoloPreview_Runtime";
+                _runtimeSphereHoloPreviewMaterial.SetFloat("_RimPower", 2.0f);
+                _runtimeSphereHoloPreviewMaterial.SetFloat("_RimAlpha", 0.85f);
+                _runtimeSphereHoloPreviewMaterial.SetFloat("_CenterAlpha", 0.08f);
+                _runtimeSphereHoloPreviewMaterial.SetFloat("_InnerGlowStrength", 0.90f);
+                _runtimeSphereHoloPreviewMaterial.SetFloat("_ScanSpeed", 1.6f);
+                _runtimeSphereHoloPreviewMaterial.SetFloat("_ScanStrength", 0.22f);
+            }
+        }
+
+        GameObject shellGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        shellGo.name = $"UpgradeHoloShell_{pair.pieceId}";
+        Collider col = shellGo.GetComponent<Collider>();
+        if (col != null) DestroyObjectSafe(col);
+
+        MeshRenderer mr = shellGo.GetComponent<MeshRenderer>();
+        if (mr != null)
+        {
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            if (_runtimeSphereHoloPreviewMaterial != null)
+            {
+                mr.sharedMaterial = _runtimeSphereHoloPreviewMaterial;
+            }
+        }
+
+        pair.sphereUpgradeHoloShell = shellGo;
+        pair.sphereUpgradeHoloRenderer = mr;
+    }
+
+    private void UpdateSphereUpgradeHoloShellVisuals(ConstructionVisualPair pair, int targetLevel, float progress01, float alphaMultiplier = 1.0f)
+    {
+        if (pair == null) return;
+        EnsureSphereUpgradeHoloShell(pair);
+
+        Color effectiveHoloColor = hologramColor.maxColorComponent >= 0.05f
+            ? hologramColor
+            : new Color(0.0f, 0.85f, 1.0f, 1.0f);
+
+        float targetRadius = OrbitalSphereScaleProfile.Instance.GetRadiusForLevel(Mathf.Max(2, targetLevel));
+        Vector3 worldCenter = ResolveSphereWorldCenter(pair.pieceId, pair.targetModel);
+
+        if (pair.sphereUpgradeHoloShell != null)
+        {
+            pair.sphereUpgradeHoloShell.transform.position = worldCenter;
+            pair.sphereUpgradeHoloShell.transform.localScale = Vector3.one * (targetRadius * 2f);
+            pair.sphereUpgradeHoloShell.transform.Rotate(Vector3.up, 12f * Time.deltaTime, Space.Self);
+        }
+
+        if (pair.sphereUpgradeHoloRenderer != null && _mpb != null)
+        {
+            float smoothP = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress01));
+            float fadeAlpha = Mathf.Lerp(0.45f, 1.0f, smoothP) * Mathf.Clamp01(alphaMultiplier);
+            float powerProgress = Mathf.Lerp(0.65f, 1.0f, smoothP);
+
+            pair.sphereUpgradeHoloRenderer.GetPropertyBlock(_mpb);
+            _mpb.SetFloat(PropFadeAlpha, fadeAlpha);
+            _mpb.SetFloat(PropHologramBlend, 1.0f);
+            _mpb.SetColor(PropHologramColor, effectiveHoloColor);
+            _mpb.SetFloat(PropPowerProgress, powerProgress);
+            _mpb.SetFloat(PropFadeGlowIntensity, fadeGlowIntensity);
+            _mpb.SetColor(PropFadeGlowColor, fadeGlowColor);
+            pair.sphereUpgradeHoloRenderer.SetPropertyBlock(_mpb);
+        }
+
+        if (pair.pieceId == "mod_astrolabe" && alphaMultiplier >= 0.99f)
+        {
+            TheoryAstrolabeController astrolabe = FindFirstObjectByType<TheoryAstrolabeController>(FindObjectsInactive.Include);
+            if (astrolabe != null)
+            {
+                astrolabe.SetUpgradePreviewRing(targetLevel, progress01, effectiveHoloColor);
+            }
+        }
+    }
+
+    private static void DestroyObjectSafe(UnityEngine.Object obj)
+    {
+        if (obj == null) return;
+        #if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            DestroyImmediate(obj);
+            return;
+        }
+        #endif
+        Destroy(obj);
+    }
+
+    private static Vector3 ResolveSphereWorldCenter(string pieceId, GameObject fallbackModel)
+    {
+        if (pieceId == "mod_vault")
+        {
+            IridiumVaultController vault = IridiumVaultController.Instance;
+            if (vault != null) return vault.GetSphereWorldCenter();
+        }
+        else if (pieceId == "mod_condenser")
+        {
+            SuperCondenserController condenser = SuperCondenserController.Instance;
+            if (condenser != null) return condenser.GetSphereWorldCenter();
+        }
+        else if (pieceId == "mod_astrolabe")
+        {
+            TheoryAstrolabeController astrolabe = TheoryAstrolabeController.Instance;
+            if (astrolabe != null) return astrolabe.GetSphereWorldCenter();
+        }
+
+        return fallbackModel != null ? fallbackModel.transform.position : Vector3.zero;
     }
 }

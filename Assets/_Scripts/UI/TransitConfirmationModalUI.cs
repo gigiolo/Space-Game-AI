@@ -294,14 +294,14 @@ public class TransitConfirmationModalUI : MonoBehaviour
         // 1. Titolo
         if (titleText != null)
         {
-            titleText.text = "ATTIVAZIONE WORMHOLE";
+            titleText.text = "ATTIVAZIONE VARCO SPAZIOTEMPORALE";
         }
 
         // 2. Testo principale formattato (salto diretto senza tempi d'attesa; le sonde in volo proseguono)
         string planetDisplayName = string.IsNullOrEmpty(targetPlanetName) ? "Nuovo Pianeta" : targetPlanetName;
         if (messageText != null)
         {
-            messageText.text = $"Attivare il Wormhole di trasferta verso {planetDisplayName}?\nEnergia locale, Emettitori e Ricerche di superficie verranno azzerati (Stazione Orbitale, Iridio Puro, Teorie e Sonde in volo restano attivi).";
+            messageText.text = $"Attivare il Varco Spaziotemporale verso {planetDisplayName}?\nEnergia locale, Emettitori e Ricerche di superficie verranno azzerati (Stazione Orbitale, Iridio Puro, Teorie e Sonde in volo restano attivi).";
         }
 
         // 3. Nascondi eventuale avviso abbandono sonde (non vengono più interrotte)

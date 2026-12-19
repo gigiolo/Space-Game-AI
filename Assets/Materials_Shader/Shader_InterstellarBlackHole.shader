@@ -4,10 +4,11 @@ Shader "SpaceGame/InterstellarBlackHole"
     {
         [Header(Black Hole Physics)]
         _EventHorizonRadius ("Event Horizon Radius (Rs)", Range(0.5, 3.0)) = 1.0
-        _DiskInnerRadius ("Accretion Disk Inner Radius (ISCO)", Range(1.1, 4.0)) = 1.55
-        _DiskOuterRadius ("Accretion Disk Outer Radius", Range(3.0, 10.0)) = 5.2
+        _DiskInnerRadius ("Accretion Disk Inner Radius (ISCO)", Range(1.1, 5.0)) = 1.55
+        _DiskOuterRadius ("Accretion Disk Outer Radius", Range(3.0, 25.0)) = 12.0
         _GravityDeflection ("Gravitational Light Deflection", Range(0.5, 3.5)) = 1.5
-        _MaxRaySteps ("Max Raymarching Steps", Range(16, 80)) = 48
+        _MaxRaySteps ("Max Raymarching Steps", Range(16, 128)) = 64
+        _VolumeScale ("Volume Mesh Scale", Float) = 1.0
 
         [Header(Plasma Dynamics and Doppler)]
         _RotationSpeed ("Plasma Spin Speed", Range(-5.0, 5.0)) = 1.25
@@ -29,6 +30,7 @@ Shader "SpaceGame/InterstellarBlackHole"
         _BackgroundDistortion ("Background Refraction Strength", Range(0.0, 3.0)) = 1.0
         _ChromaticAberration ("Chromatic Dispersion", Range(0.0, 0.02)) = 0.003
         _EdgeFeather ("Volume Edge Feather", Range(0.01, 0.5)) = 0.1
+        [HideInInspector] _CullMode ("Cull Mode", Float) = 1
     }
 
     SubShader
@@ -49,7 +51,7 @@ Shader "SpaceGame/InterstellarBlackHole"
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
             ZTest LEqual
-            Cull Front
+            Cull [_CullMode]
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -79,6 +81,7 @@ Shader "SpaceGame/InterstellarBlackHole"
                 float _DiskOuterRadius;
                 float _GravityDeflection;
                 float _MaxRaySteps;
+                float _VolumeScale;
 
                 float _RotationSpeed;
                 float _DopplerStrength;
@@ -123,16 +126,17 @@ Shader "SpaceGame/InterstellarBlackHole"
 
             half4 frag(Varyings input) : SV_Target
             {
-                // 1. Configurazione del raggio in Coordinate Locali dell'Oggetto (Object Space)
-                // Permette al Buco Nero di essere liberamente ruotato, scalato o posizionato nello spazio 3D.
+                // 1. Configurazione del raggio in Coordinate Locali dell'Oggetto Radice (unscaled volume)
+                // _VolumeScale compensa la scala dinamica della sfera di contenimento così che tutti i raggi fisici restino invariati.
+                float volScale = max(0.01, _VolumeScale);
                 float3 camPosWS = GetCameraPositionWS();
-                float3 camPosOS = mul(unity_WorldToObject, float4(camPosWS, 1.0)).xyz;
-                float3 fragPosOS = input.positionOS;
+                float3 camPosOS = mul(unity_WorldToObject, float4(camPosWS, 1.0)).xyz * volScale;
+                float3 fragPosOS = input.positionOS * volScale;
 
                 float3 rayDirOS = normalize(fragPosOS - camPosOS);
 
-                // Raggio limite del volume sferico di contenimento
-                float boundingRadius = _DiskOuterRadius + 0.5;
+                // Raggio limite del volume sferico virtuale con margine ampio per evitare qualsiasi taglio dei dischi o della lente
+                float boundingRadius = max(_DiskOuterRadius + 2.5, _DiskOuterRadius * 1.25);
 
                 // Calcolo analitico dell'intersezione raggio-sfera per il volume di contenimento
                 float bSphere = dot(camPosOS, rayDirOS);
@@ -191,8 +195,11 @@ Shader "SpaceGame/InterstellarBlackHole"
                         break;
                     }
 
-                    // Passo adattivo: più fitto vicino all'orizzonte (massima curvatura), più ampio all'esterno
-                    float ds = clamp(0.09 * r, 0.035, 0.35);
+                    // Passo adattivo: fitto vicino all'orizzonte, calibrato sul diametro totale per coprire anche dischi molto estesi
+                    float stepScale = 64.0 / max(16.0, _MaxRaySteps);
+                    float minDs = 0.03 * max(0.5, _EventHorizonRadius) * stepScale;
+                    float maxDs = max(0.35, (boundingRadius * 2.25) / max(16.0, _MaxRaySteps));
+                    float ds = clamp(0.075 * r * stepScale, minDs, maxDs);
 
                     // Accelerazione gravitazionale relativistica per fotoni (derivata dall'equazione di Binet per Schwarzschild)
                     // a = - 1.5 * Rs * (L^2 / r^5) * r_vec
@@ -291,13 +298,16 @@ Shader "SpaceGame/InterstellarBlackHole"
                 // 5. Rifrazione e Distorsione Lente Gravitazionale di Sfondo (Einstein Lensing)
                 if (transmittance > 0.005)
                 {
-                    // Calcolo della deflessione finale del raggio rispetto al raggio originario
+                    // Calcolo della deflessione finale del raggio rispetto al raggio originario (invariante rispetto alla scala)
                     float3 deflectionOS = rayDir - rayDirOS;
-                    float3 deflectionWS = mul((float3x3)unity_ObjectToWorld, deflectionOS);
-                    float3 deflectionVS = TransformWorldToViewDir(deflectionWS);
+                    float deflectionMag = length(deflectionOS);
+                    float3 deflectionWS = (deflectionMag > 1e-5)
+                        ? normalize(mul((float3x3)unity_ObjectToWorld, deflectionOS)) * deflectionMag
+                        : float3(0.0, 0.0, 0.0);
+                    float3 deflectionVS = TransformWorldToViewDir(deflectionWS, false);
 
                     float aspect = _ScreenParams.x / max(1.0, _ScreenParams.y);
-                    float2 screenOffset = deflectionVS.xy * (_BackgroundDistortion * 0.035);
+                    float2 screenOffset = deflectionVS.xy * (_BackgroundDistortion * 0.12);
                     screenOffset.x /= aspect;
 
                     float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);

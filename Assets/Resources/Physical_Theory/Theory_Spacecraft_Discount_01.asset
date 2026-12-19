@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Spacecraft_Discount_01
   theoryName: Ingegneria spaziale di base
-  discoveryLog: Ingegneria dei viaggi spaziali di base
+  discoveryLog: Progettazione strutturale leggera per ridurre le soglie di salto.
   icon: {fileID: 21300000, guid: b9aa1cbfb7a5c754fb4bd0caea4529cc, type: 3}
   rarity: 0
   dropWeight: 100
   baseDataRequired: 3
   baseIridiumCost: 5
   bonusType: 9
-  baseBonusValue: 0.1
-  bonusPerLevel: 0.05
+  baseBonusValue: 0.5
+  bonusPerLevel: 0.5

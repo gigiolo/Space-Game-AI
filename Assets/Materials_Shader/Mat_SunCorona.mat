@@ -28,24 +28,24 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _CoronaIntensity: 1
+    - _CoronaIntensity: 0.5
     - _CrossAngle: 0
     - _CrossIntensity: 3.6
     - _CrossLengthFalloff: 0.85
     - _CrossSharpness: 21
     - _FramingDamping: 0.3
     - _MaxOutputLuma: 10
-    - _OverallIntensity: 1
+    - _OverallIntensity: 1.5
     - _PlanetOcclusionEnabled: 1
     - _PlanetRadius: 1
-    - _RayAngleOffset: 1.8849558
+    - _RayAngleOffset: 3.7699115
     - _RayCount: 16
-    - _RayIntensity: 2.2
-    - _RayLengthDynamics: 0.2
+    - _RayIntensity: 1.3
+    - _RayLengthDynamics: 0.4
     - _RaySharpness: 5
-    - _RotationSpeed: 0
+    - _RotationSpeed: 0.05
     - _StarRadius: 0.5
-    - _StreakIntensity: 2.8
+    - _StreakIntensity: 2
     - _StreakLengthFalloff: 0.85
     - _StreakSharpness: 30
     - _SunDiskVisibility: 1

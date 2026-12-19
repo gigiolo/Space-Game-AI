@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Logistic_02
   theoryName: Logistica avanzata
-  discoveryLog: Rappresenta l'evoluzione dell'elettronica circuitale di base.
+  discoveryLog: Reti di telemetria predittiva per il trasporto energetico ad alta densità.
   icon: {fileID: 21300000, guid: 73e93e96c7527ce4ba9915fba434dd8f, type: 3}
   rarity: 1
-  dropWeight: 40
+  dropWeight: 100
   baseDataRequired: 5
   baseIridiumCost: 15
   bonusType: 3
-  baseBonusValue: 0.3
-  bonusPerLevel: 0.1
+  baseBonusValue: 11
+  bonusPerLevel: 12

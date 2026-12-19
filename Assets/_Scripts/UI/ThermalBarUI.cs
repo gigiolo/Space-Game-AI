@@ -19,6 +19,8 @@ public class ThermalBarUI : MonoBehaviour
 {
     [Header("--- COMPONENTI DI VISIBILITÀ E LAYOUT ---")]
     [SerializeField] private CanvasGroup rowCanvasGroup;
+    [Tooltip("Se attivo, integra la barra lungo il bordo inferiore di Top_Bar_Wrapper con LayoutElement.ignoreLayout, evitando qualsiasi cambio di altezza della top bar.")]
+    [SerializeField] private bool overlayEdgeBarMode = true;
 
     [Header("--- COMPONENTI BARRA TERMICA ---")]
     [Tooltip("Icona del termometro che precede la barra termica.")]
@@ -77,7 +79,12 @@ public class ThermalBarUI : MonoBehaviour
 
         // Rimuovi qualsiasi LayoutElement residuo sul contenitore principale per evitare che ignoreLayout blocchi il layout
         var le = GetComponent<LayoutElement>();
-        if (le != null)
+        if (overlayEdgeBarMode)
+        {
+            if (le == null) le = gameObject.AddComponent<LayoutElement>();
+            le.ignoreLayout = true;
+        }
+        else if (le != null)
         {
             Destroy(le);
         }
@@ -101,15 +108,23 @@ public class ThermalBarUI : MonoBehaviour
         if (csf != null)
         {
             csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+            if (overlayEdgeBarMode)
+            {
+                csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                csf.enabled = false;
+            }
         }
 
-        // 3. Calcolo dell'altezza naturale della riga termica
-        float naturalH = _containerRect != null ? _containerRect.sizeDelta.y : 0f;
-        if (naturalH < 35f)
+        // 3. Calcolo dell'altezza naturale della riga termica (solo in modalità riga espandibile)
+        if (!overlayEdgeBarMode)
         {
-            naturalH = 35f;
+            float naturalH = _containerRect != null ? _containerRect.sizeDelta.y : 0f;
+            if (naturalH < 35f)
+            {
+                naturalH = 35f;
+            }
+            _naturalHeight = naturalH;
         }
-        _naturalHeight = naturalH;
 
         float spacing = _parentLayout != null ? _parentLayout.spacing : 10f;
         float closedHeight = -spacing;
@@ -124,19 +139,26 @@ public class ThermalBarUI : MonoBehaviour
         }
         _isRowVisible = false;
 
-        if (_containerRect != null)
+        if (!overlayEdgeBarMode && _containerRect != null)
         {
             _containerRect.sizeDelta = new Vector2(_containerRect.sizeDelta.x, closedHeight);
         }
 
-        // 5. Mantiene le impostazioni dell'HorizontalLayoutGroup configurate in Inspector
+        // 5. Mantiene le impostazioni dell'HorizontalLayoutGroup o lo disattiva in edge-bar mode
         var hlg = GetComponent<HorizontalLayoutGroup>();
         if (hlg != null)
         {
-            hlg.childControlWidth = false;
-            hlg.childControlHeight = false;
-            hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = false;
+            if (overlayEdgeBarMode)
+            {
+                hlg.enabled = false;
+            }
+            else
+            {
+                hlg.childControlWidth = false;
+                hlg.childControlHeight = false;
+                hlg.childForceExpandWidth = false;
+                hlg.childForceExpandHeight = false;
+            }
         }
 
         // 6. Risoluzione icona termometro (mantenuta attiva come figlia per rendering sincronizzato con il CanvasGroup)
@@ -157,7 +179,7 @@ public class ThermalBarUI : MonoBehaviour
                     thermometerIcon.sprite = loadedSprite;
                 }
             }
-            thermometerIcon.gameObject.SetActive(true);
+            thermometerIcon.gameObject.SetActive(!overlayEdgeBarMode);
         }
 
         // 7. Risoluzione slider e dimensioni controllate (mantenuto attivo come figlio)
@@ -174,6 +196,15 @@ public class ThermalBarUI : MonoBehaviour
             {
                 thermalSlider.transform.SetParent(transform, false);
                 thermalSlider.transform.SetSiblingIndex(1);
+            }
+
+            if (overlayEdgeBarMode && thermalSlider.transform is RectTransform sliderRt)
+            {
+                sliderRt.anchorMin = Vector2.zero;
+                sliderRt.anchorMax = Vector2.one;
+                sliderRt.pivot = new Vector2(0.5f, 0.5f);
+                sliderRt.anchoredPosition = Vector2.zero;
+                sliderRt.sizeDelta = Vector2.zero;
             }
 
             thermalSlider.minValue = 0f;
@@ -329,7 +360,10 @@ public class ThermalBarUI : MonoBehaviour
 
             if (shouldBeVisible)
             {
-                if (_containerRect != null) _containerRect.sizeDelta = new Vector2(_containerRect.sizeDelta.x, targetHeight);
+                if (!overlayEdgeBarMode && _containerRect != null)
+                {
+                    _containerRect.sizeDelta = new Vector2(_containerRect.sizeDelta.x, targetHeight);
+                }
                 if (rowCanvasGroup != null)
                 {
                     rowCanvasGroup.alpha = 1f;
@@ -350,7 +384,10 @@ public class ThermalBarUI : MonoBehaviour
                     rowCanvasGroup.blocksRaycasts = false;
                     rowCanvasGroup.interactable = false;
                 }
-                if (_containerRect != null) _containerRect.sizeDelta = new Vector2(_containerRect.sizeDelta.x, closedHeight);
+                if (!overlayEdgeBarMode && _containerRect != null)
+                {
+                    _containerRect.sizeDelta = new Vector2(_containerRect.sizeDelta.x, closedHeight);
+                }
                 if (thermalStatusText != null)
                 {
                     if (_statusTextCanvasGroup != null) _statusTextCanvasGroup.alpha = 0f;
@@ -359,7 +396,7 @@ public class ThermalBarUI : MonoBehaviour
                 }
             }
 
-            if (_parentRect != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_parentRect);
+            if (!overlayEdgeBarMode && _parentRect != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_parentRect);
         }
         else if (shouldBeVisible != _isRowVisible)
         {
@@ -500,6 +537,55 @@ public class ThermalBarUI : MonoBehaviour
     private IEnumerator ToggleThermalRowRoutine(bool show)
     {
         if (_containerRect == null) yield break;
+
+        if (overlayEdgeBarMode)
+        {
+            if (show && thermalStatusText != null)
+            {
+                thermalStatusText.gameObject.SetActive(true);
+                if (_statusTextCanvasGroup != null) _statusTextCanvasGroup.alpha = 0f;
+                if (thermalStatusText.transform.parent is RectTransform prodRect && prodRect != transform)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(prodRect);
+                }
+            }
+
+            float startAlpha = rowCanvasGroup != null ? rowCanvasGroup.alpha : (show ? 0f : 1f);
+            float startTextAlpha = _statusTextCanvasGroup != null ? _statusTextCanvasGroup.alpha : (show ? 0f : 1f);
+            float targetAlpha = show ? 1f : 0f;
+            float fadeDuration = 0.25f;
+            float timer = 0f;
+
+            while (timer < fadeDuration)
+            {
+                timer += Time.unscaledDeltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(timer / fadeDuration));
+                if (rowCanvasGroup != null) rowCanvasGroup.alpha = Mathf.Lerp(startAlpha, targetAlpha, t);
+                if (_statusTextCanvasGroup != null) _statusTextCanvasGroup.alpha = Mathf.Lerp(startTextAlpha, targetAlpha, t);
+                yield return null;
+            }
+
+            if (rowCanvasGroup != null)
+            {
+                rowCanvasGroup.alpha = targetAlpha;
+                rowCanvasGroup.blocksRaycasts = show;
+                rowCanvasGroup.interactable = show;
+            }
+            if (_statusTextCanvasGroup != null) _statusTextCanvasGroup.alpha = targetAlpha;
+
+            if (!show && thermalStatusText != null)
+            {
+                thermalStatusText.gameObject.SetActive(false);
+                thermalStatusText.text = "";
+                if (thermalStatusText.transform.parent is RectTransform prodRect && prodRect != transform)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(prodRect);
+                }
+            }
+
+            _animRoutine = null;
+            yield break;
+        }
 
         float spacing = _parentLayout != null ? _parentLayout.spacing : 10f;
         float closedHeight = -spacing;

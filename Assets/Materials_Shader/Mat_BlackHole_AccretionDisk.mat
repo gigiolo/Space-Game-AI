@@ -29,12 +29,12 @@ Material:
     m_Ints: []
     m_Floats:
     - _AlphaMultiplier: 1.2
-    - _DiskInnerRadius: 1.6
-    - _DiskOuterRadius: 5.2
+    - _DiskInnerRadius: 1.55
+    - _DiskOuterRadius: 12
     - _DopplerStrength: 1.4
     - _EmissionBoost: 2.5
-    - _InnerRadius: 1.6
-    - _OuterRadius: 5.2
+    - _InnerRadius: 1.55
+    - _OuterRadius: 12
     - _RotationSpeed: 1.3
     - _TurbulenceScale: 4
     - _TurbulenceSpeed: 1.2

@@ -148,6 +148,9 @@ public class PlanetPopulationVisuals : MonoBehaviour
     private Material _cachedPsMat;
     private Material _cachedConnMat;
     private Material _cachedCityMat;
+    private MaterialPropertyBlock _cityMpb;
+    private PlanetVisualData _activeVisualData;
+    private int _lastVisualDataCityTintHash = 0;
 
     // Cache anti-upload per evitare SetParticles/SetColor continui a ogni frame
     private bool _lightsSteady = false;
@@ -194,6 +197,11 @@ public class PlanetPopulationVisuals : MonoBehaviour
     private static readonly int NightIntensityPropID = Shader.PropertyToID("_NightIntensity");
     private static readonly int CoreIntensityPropID = Shader.PropertyToID("_CoreIntensity");
     private static readonly int PulseIntensityPropID = Shader.PropertyToID("_PulseIntensity");
+    private static readonly int CityDayColorID = Shader.PropertyToID("_CityDayColor");
+    private static readonly int CityPlanetColorBlendID = Shader.PropertyToID("_PlanetColorBlend");
+    private static readonly int CityNightColorID = Shader.PropertyToID("_CityNightColor");
+    private static readonly int CityCoreColorID = Shader.PropertyToID("_CityCoreColor");
+    private static readonly int CityPlanetNightTintID = Shader.PropertyToID("_PlanetNightTint");
     
     private struct NeighborCandidate { public Vector3 position; public float distance; }
 
@@ -383,6 +391,8 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
         if (Application.isPlaying) 
         {
+            SyncActiveVisualDataCityTintIfChanged();
+
             // In Low Quality (dispositivi medio-bassi), aggiorna i buffer particellari a frame alterni per dimezzare il carico CPU
             if (!QualityManager.IsLowQuality || (Time.frameCount % 2 == 0))
             {
@@ -745,6 +755,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
     public void ApplyPlanetVisualData(PlanetVisualData data)
     {
         if (data == null) return;
+        _activeVisualData = data;
         surfaceRadius = data.radius;
         _lastAppliedSurfaceRadius = surfaceRadius;
         enableCityDecals = data.enableCityDecals;
@@ -755,6 +766,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
         cityCoastlineSafetyMargin = data.cityCoastlineSafetyMargin;
         adaptCitySizeNearCoast = data.adaptCitySizeNearCoast;
 
+        ApplyPerPlanetCityTint(data);
         CachePlanetAlbedoColors(data);
         UpdateSortingOrdersAndVisibility();
         InitBiomeMask();
@@ -763,6 +775,82 @@ public class PlanetPopulationVisuals : MonoBehaviour
         {
             RefreshAllCityTargetColors();
             _citiesSteady = false;
+        }
+    }
+
+    private int ComputeVisualDataCityTintHash(PlanetVisualData data)
+    {
+        if (data == null) return 0;
+        unchecked
+        {
+            int h = 17;
+            h = h * 31 + data.overrideCityLocalTint.GetHashCode();
+            h = h * 31 + data.cityBaseColor.GetHashCode();
+            h = h * 31 + data.cityPlanetColorBlend.GetHashCode();
+            h = h * 31 + data.cityAlbedoMinBrightness.GetHashCode();
+            h = h * 31 + data.cityDayTint.GetHashCode();
+            h = h * 31 + data.cityDayPlanetBlend.GetHashCode();
+            h = h * 31 + data.cityNightTint.GetHashCode();
+            h = h * 31 + data.cityNightCoreTint.GetHashCode();
+            h = h * 31 + data.cityNightPlanetBlend.GetHashCode();
+            return h;
+        }
+    }
+
+    private void SyncActiveVisualDataCityTintIfChanged()
+    {
+        if (_activeVisualData == null) return;
+        int currentHash = ComputeVisualDataCityTintHash(_activeVisualData);
+        if (currentHash != _lastVisualDataCityTintHash)
+        {
+            ApplyPerPlanetCityTint(_activeVisualData);
+            if (_cityLocalPositions.Count > 0)
+            {
+                RefreshAllCityTargetColors();
+                _citiesSteady = false;
+            }
+        }
+    }
+
+    private void ApplyPerPlanetCityTint(PlanetVisualData data)
+    {
+        if (data == null) return;
+        _lastVisualDataCityTintHash = ComputeVisualDataCityTintHash(data);
+
+        if (!data.overrideCityLocalTint) return;
+
+        cityBaseColor = data.cityBaseColor;
+        cityPlanetColorBlend = data.cityPlanetColorBlend;
+        cityAlbedoMinBrightness = data.cityAlbedoMinBrightness;
+
+        if (_cityBaseRenderer == null && cityBasePS != null)
+        {
+            _cityBaseRenderer = cityBasePS.GetComponent<ParticleSystemRenderer>();
+        }
+        if (_cityBaseRenderer == null) return;
+
+        if (Application.isPlaying)
+        {
+            if (_cachedCityMat == null) _cachedCityMat = _cityBaseRenderer.material;
+            if (_cachedCityMat != null)
+            {
+                _cachedCityMat.SetColor(CityDayColorID, data.cityDayTint);
+                _cachedCityMat.SetFloat(CityPlanetColorBlendID, data.cityDayPlanetBlend);
+                _cachedCityMat.SetColor(CityNightColorID, data.cityNightTint);
+                _cachedCityMat.SetColor(CityCoreColorID, data.cityNightCoreTint);
+                _cachedCityMat.SetFloat(CityPlanetNightTintID, data.cityNightPlanetBlend);
+            }
+        }
+        else
+        {
+            if (_cityMpb == null) _cityMpb = new MaterialPropertyBlock();
+            _cityBaseRenderer.GetPropertyBlock(_cityMpb);
+            _cityMpb.SetColor(CityDayColorID, data.cityDayTint);
+            _cityMpb.SetFloat(CityPlanetColorBlendID, data.cityDayPlanetBlend);
+            _cityMpb.SetColor(CityNightColorID, data.cityNightTint);
+            _cityMpb.SetColor(CityCoreColorID, data.cityNightCoreTint);
+            _cityMpb.SetFloat(CityPlanetNightTintID, data.cityNightPlanetBlend);
+            _cityBaseRenderer.SetPropertyBlock(_cityMpb);
         }
     }
 

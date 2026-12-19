@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Asteroid_Reward_04
   theoryName: Mineralogia dei corpi celesti unificata
-  discoveryLog: Ultimo stadio della comprensione giologica nello spazio
+  discoveryLog: Trasmutazione risonante dei silicati in Iridio Puro ad ogni impatto.
   icon: {fileID: 21300000, guid: 7c0ae9c514144f34b8d0ed2a6917e815, type: 3}
   rarity: 3
-  dropWeight: 2
+  dropWeight: 100
   baseDataRequired: 12
   baseIridiumCost: 150
   bonusType: 7
-  baseBonusValue: 3
+  baseBonusValue: 2
   bonusPerLevel: 1

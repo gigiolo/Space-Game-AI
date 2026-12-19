@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 34_res_t9_log
   title: Warp Multi-Versale
-  description: "Aumenta la capacit\xE0 logistica del +1000% per livello."
+  description: "Aumenta la capacit\xE0 logistica del +25% per livello."
   icon: {fileID: 21300000, guid: f605238873322ad1aacda0ca71de25d6, type: 3}
   costType: 0
   tier: 9
   type: 1
   target: 3
-  bonusValue: 10
+  bonusValue: 0.25
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
     mantissa: 2.5
     exponent: 20
-  costFactor: 1.168
+  costFactor: 1.165
   maxLevel: 54
   manualCosts: []

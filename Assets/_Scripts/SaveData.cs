@@ -11,6 +11,13 @@ public enum GameFlowState
 [Serializable]
 public class SaveData
 {
+    public const int CURRENT_SAVE_VERSION = 2;
+
+    // --- VERSIONING & INTEGRITÀ ---
+    // Inizializzato a 0 per distinguere i salvataggi legacy/raw da quelli firmati da SaveManager.Save().
+    public int saveVersion = 0;
+    public string integrityHash = "";
+
     public string lastSaveTime;
 
     // --- PRIMA SESSIONE & TUTORIAL ---
@@ -25,10 +32,16 @@ public class SaveData
     public bool tutContextTheory = false;
     public bool tutContextInfoButtons = false;
 
+    // --- OBIETTIVI TUTORIAL / PROGRESSIONE HUD ---
+    public int currentObjectiveIndex = 0;
+    public List<string> completedObjectiveIds = new List<string>();
+    public List<string> claimedObjectiveIds = new List<string>();
+    public bool isObjectiveTrackCompleted = false;
+
     // --- FLUSSO DI GIOCO & TRASFERIMENTO ORBITALE ---
     public GameFlowState flowState = GameFlowState.OrbitingPlanet;
-    public string currentPlanetId = "earth";
-    public string targetPlanetId = "mars";
+    public string currentPlanetId = "endiora";
+    public string targetPlanetId = "pyros-k4";
     public long transitStartTimestampUTC = 0;
     public float transitDurationSeconds = 14400f; // es. 4 ore di default
 
@@ -41,6 +54,7 @@ public class SaveData
     public int stationVaultLevel = 0;
     public int stationSolarLevel = 0;
     public int stationCondenserLevel = 0;
+    public int stationAstrolabeLevel = 0;
     public List<string> purchasedStationPieces = new List<string>();
     public List<StationConstructionSaveData> activeStationConstructions = new List<StationConstructionSaveData>();
 

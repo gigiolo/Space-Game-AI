@@ -32,18 +32,19 @@ Material:
     - _ChromaticAberration: 0.0024
     - _DiskInnerRadius: 1.55
     - _DiskOpacity: 1.8
-    - _DiskOuterRadius: 5.2
+    - _DiskOuterRadius: 12
     - _DopplerStrength: 1.35
-    - _EdgeFeather: 0.279
+    - _EdgeFeather: 0.15
     - _EmissionIntensity: 2.2
     - _EventHorizonRadius: 1
     - _GravityDeflection: 1.5
-    - _MaxRaySteps: 48
+    - _MaxRaySteps: 64
     - _PhotonRingIntensity: 4.5
     - _PhotonRingSharpness: 68
     - _RotationSpeed: 1.25
     - _TurbulenceScale: 2.5
     - _TurbulenceSpeed: 1
+    - _VolumeScale: 2.7
     m_Colors:
     - _CoreColor: {r: 3, g: 2.7, b: 2.2, a: 1}
     - _DustColor: {r: 0.05, g: 0.02, b: 0.01, a: 1}

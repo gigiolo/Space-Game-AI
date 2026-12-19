@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: Theory_Research_cost_discount_03
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Research_cost_discount_03
-  theoryName: Euristica epistemiologica rivoluzionaria
-  discoveryLog: Applica la decostruzione algoritmica agli attuali processi decisionali
+  theoryName: Euristica epistemologica rivoluzionaria
+  discoveryLog: Calcolo quantistico predittivo su reti di dati cosmologici.
   icon: {fileID: 21300000, guid: 3f33a9c6d32790e4d94d0a4645275067, type: 3}
   rarity: 2
-  dropWeight: 10
+  dropWeight: 100
   baseDataRequired: 8
   baseIridiumCost: 40
   bonusType: 8
-  baseBonusValue: 1
-  bonusPerLevel: 0.25
+  baseBonusValue: 19
+  bonusPerLevel: 30

@@ -14,47 +14,51 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T3_01
   targetName: Eco di Supernova Primordiale
-  description: Resti espansi di una stella antichissima. Le sonde devono penetrare onde di shock cariche di isotopi pesanti.
+  description: Resti espansi di una stella antichissima nel Braccio Locale. Le sonde devono penetrare onde di shock cariche di isotopi pesanti.
   icon: {fileID: 21300000, guid: b1ea6a67e3740b341a83611df393bb1c, type: 3}
   celestialType: 0
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 16
   associatedPlanetIndex: -1
   tierDistanceLevel: 3
-  distanceLightYears: 0.72
+  distanceLightYears: 5
   orbitAngleDegrees: 75
-  hasEllipticalOrbit: 1
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
   customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
-  fixedEnergyCost: 50000000000
+  fixedEnergyCost: 5e10
   durationSeconds: 240
   requiredScans: 3
-  minDataDrops: 1
-  maxDataDrops: 3
+  minDataDrops: 3
+  maxDataDrops: 4
   theoryPool:
-  - theory: {fileID: 11400000, guid: 728d7ddb5721b344595e109c9679f797, type: 2}
-    dropWeight: 55
-  - theory: {fileID: 11400000, guid: 07127b030544b5245be5b267abe87405, type: 2}
-    dropWeight: 45
+  - theory: {fileID: 11400000, guid: 5e9e0e21c2e72214c9e7f07d99d83ebb, type: 2}
+    dropWeight: 30
+  - theory: {fileID: 11400000, guid: efa9a41a7e7e8114a87e673bf3a97ad2, type: 2}
+    dropWeight: 30
+  - theory: {fileID: 11400000, guid: e93c38e29fb87db74ca8077cdc9c004e, type: 2}
+    dropWeight: 20
+  - theory: {fileID: 11400000, guid: 6d1533c6f978d928238c4b5f8fd15c74, type: 2}
+    dropWeight: 20
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 28
-  maxIridiumPerScan: 52
-  passiveIridiumPerHour: 48
+  minIridiumPerScan: 80
+  maxIridiumPerScan: 130
+  passiveIridiumPerHour: 480
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 0}
   requiredColonizationProbes: 3
-  colonizationEnergyCost: 150000000000
-  colonizationIridiumCost: 20
-  localEnergyPerSec: 500000000
+  colonizationEnergyCost: 1.5e11
+  colonizationIridiumCost: 40
+  localEnergyPerSec: 5e8
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 16
+  colonyShipmentIridiumAmount: 80
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

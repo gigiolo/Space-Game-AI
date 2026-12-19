@@ -34,9 +34,15 @@ public class IridiumCargoHUDItemUI : MonoBehaviour
     public bool useVisibleThreshold = true;
 
     [Header("Animation & Styling")]
-    public float popInDuration = 0.35f;
-    public float popOutDuration = 0.25f;
-    public float peakScale = 1.15f;
+    public float popInDuration = 0.38f;
+    public float popOutDuration = 0.32f;
+    public float peakScale = 1.15f; // Legacy (mantenuto per compatibilità Inspector)
+
+    [Header("Glide & Fade")]
+    public float slideDistance = 32f;
+    public UIButtonEntranceAnimator.SlideDirection slideDirection = UIButtonEntranceAnimator.SlideDirection.Auto;
+    public float startScale = 0.94f;
+    public float timerRevealDelay = 0.08f;
 
     [Tooltip("Se true e useVisibleThreshold è false, nasconde l'indicatore se non ci sono colonie attive e nessun cargo in arrivo.")]
     public bool hideWhenNoCargo = false;
@@ -45,6 +51,11 @@ public class IridiumCargoHUDItemUI : MonoBehaviour
     public Color arrivedTextColor = new Color(0.2f, 1f, 0.45f, 1f); // Verde neon brillante
 
     private LayoutElement _layoutElement;
+    private RectTransform _rectTransform;
+    private CanvasGroup _rootCanvasGroup;
+    private CanvasGroup _timerCanvasGroup;
+    private Vector3 _baseScale = Vector3.one;
+    private UIButtonEntranceAnimator.SlideState _slideState;
     private Color _originalTextColor = Color.white;
     private bool _hasOriginalTextColor = false;
     private float _originalHeight = 70f;
@@ -77,9 +88,8 @@ public class IridiumCargoHUDItemUI : MonoBehaviour
 
             if (gameObject.activeInHierarchy)
             {
-                transform.localScale = Vector3.zero;
                 if (_animationRoutine != null) StopCoroutine(_animationRoutine);
-                _animationRoutine = StartCoroutine(PopInRoutine());
+                _animationRoutine = StartCoroutine(GlideInRoutine());
             }
         }
         else
@@ -94,6 +104,11 @@ public class IridiumCargoHUDItemUI : MonoBehaviour
         SetupComponents();
         ApplyIridiumVisuals();
         EnsureLayoutDimensions();
+    }
+
+    private void OnDisable()
+    {
+        _slideState?.Restore();
     }
 
     public void SetupComponents()
@@ -139,6 +154,18 @@ public class IridiumCargoHUDItemUI : MonoBehaviour
         {
             _originalTextColor = timerText.color;
             _hasOriginalTextColor = true;
+        }
+
+        _rectTransform = GetComponent<RectTransform>();
+        _rootCanvasGroup = UIButtonEntranceAnimator.GetOrAddCanvasGroup(gameObject);
+        if (timerText != null)
+        {
+            _timerCanvasGroup = UIButtonEntranceAnimator.GetOrAddCanvasGroup(timerText.gameObject);
+        }
+        _baseScale = transform.localScale.sqrMagnitude > 0.001f ? transform.localScale : Vector3.one;
+        if (_rectTransform != null)
+        {
+            _slideState = new UIButtonEntranceAnimator.SlideState(_rectTransform);
         }
 
         _isInitialized = true;
@@ -256,7 +283,10 @@ public class IridiumCargoHUDItemUI : MonoBehaviour
         if (_isExiting)
         {
             if (_animationRoutine != null) StopCoroutine(_animationRoutine);
+            _animationRoutine = null;
             _isExiting = false;
+            RestoreVisualState();
+            EnsureLayoutDimensions();
         }
 
         if (!_isCurrentlyVisible || !gameObject.activeSelf)
@@ -267,13 +297,12 @@ public class IridiumCargoHUDItemUI : MonoBehaviour
 
             if (gameObject.activeInHierarchy)
             {
-                transform.localScale = Vector3.zero;
                 if (_animationRoutine != null) StopCoroutine(_animationRoutine);
-                _animationRoutine = StartCoroutine(PopInRoutine());
+                _animationRoutine = StartCoroutine(GlideInRoutine());
             }
             else
             {
-                transform.localScale = Vector3.one;
+                RestoreVisualState();
             }
         }
 
@@ -351,46 +380,57 @@ public class IridiumCargoHUDItemUI : MonoBehaviour
         return -1f;
     }
 
-    private IEnumerator PopInRoutine()
+    private void RestoreVisualState()
     {
-        float timer = 0f;
-        float expandDuration = popInDuration * 0.6f;
+        _slideState?.Restore();
+        transform.localScale = _baseScale;
+        if (_rootCanvasGroup != null) _rootCanvasGroup.alpha = 1f;
+        if (_timerCanvasGroup != null) _timerCanvasGroup.alpha = 1f;
+    }
 
-        while (timer < expandDuration)
-        {
-            timer += Time.unscaledDeltaTime;
-            float t = Mathf.SmoothStep(0, 1, timer / expandDuration);
-            transform.localScale = Vector3.LerpUnclamped(Vector3.zero, Vector3.one * peakScale, t);
-            yield return null;
-        }
+    private IEnumerator GlideInRoutine()
+    {
+        yield return UIButtonEntranceAnimator.GlideAndFadeInRoutine(
+            _rectTransform,
+            _rootCanvasGroup,
+            _baseScale,
+            slideDirection,
+            slideDistance: slideDistance,
+            duration: popInDuration,
+            fadePortion: 0.6f,
+            startScale: startScale,
+            delay: 0f,
+            waitOneFrameForLayout: true,
+            secondaryFadeGroup: _timerCanvasGroup,
+            secondaryFadeDelay: timerRevealDelay,
+            manageInteractable: false,
+            externalState: _slideState);
 
-        timer = 0f;
-        float shrinkDuration = popInDuration * 0.4f;
-        while (timer < shrinkDuration)
-        {
-            timer += Time.unscaledDeltaTime;
-            float t = Mathf.SmoothStep(0, 1, timer / shrinkDuration);
-            transform.localScale = Vector3.Lerp(Vector3.one * peakScale, Vector3.one, t);
-            yield return null;
-        }
-
-        transform.localScale = Vector3.one;
         _animationRoutine = null;
     }
 
     private IEnumerator PopOutRoutine()
     {
         _isExiting = true;
-        float timer = 0f;
-        Vector3 startScale = transform.localScale;
 
-        while (timer < popOutDuration)
+        float exitDuration = Mathf.Max(0.08f, popOutDuration * 0.62f);
+        yield return UIButtonEntranceAnimator.GlideAndFadeOutRoutine(
+            _rectTransform,
+            _rootCanvasGroup,
+            _baseScale,
+            slideDirection,
+            slideDistance: Mathf.Max(16f, slideDistance * 0.8f),
+            duration: exitDuration,
+            endScale: startScale,
+            restorePositionOnComplete: false,
+            externalState: _slideState);
+
+        float timer = 0f;
+        float collapseDuration = Mathf.Max(0.06f, popOutDuration * 0.38f);
+        while (timer < collapseDuration)
         {
             timer += Time.unscaledDeltaTime;
-            float t = timer / popOutDuration;
-            float smoothT = Mathf.SmoothStep(0, 1, t);
-
-            transform.localScale = Vector3.Lerp(startScale, Vector3.zero, smoothT);
+            float smoothT = UIButtonEntranceAnimator.EaseOutCubic(Mathf.Clamp01(timer / collapseDuration));
 
             if (_layoutElement != null)
             {
@@ -406,7 +446,9 @@ public class IridiumCargoHUDItemUI : MonoBehaviour
             yield return null;
         }
 
-        transform.localScale = Vector3.zero;
+        _slideState?.Restore();
+        transform.localScale = _baseScale;
+        if (_rootCanvasGroup != null) _rootCanvasGroup.alpha = 0f;
         EnsureLayoutDimensions();
 
         _isExiting = false;

@@ -32,8 +32,8 @@ Material:
     - _DopplerStrength: 2.01
     - _EmissionBoost: 2.2
     - _HaloArchCurve: 0.2
-    - _InnerRadius: 1.57
-    - _OuterRadius: 5.88
+    - _InnerRadius: 1.47
+    - _OuterRadius: 11.4
     - _RotationSpeed: 1.3
     - _TurbulenceScale: 11.4
     m_Colors:

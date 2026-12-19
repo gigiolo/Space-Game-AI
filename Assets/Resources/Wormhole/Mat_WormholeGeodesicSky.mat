@@ -38,10 +38,10 @@ Material:
     m_Ints: []
     m_Floats:
     - _CamLU: 0.5
-    - _ChromaticAberration: 0.016
+    - _ChromaticAberration: 0.009
     - _DitherStrength: 0.65
     - _Exposure: 1
-    - _PhotonRingGlow: 0.75
+    - _PhotonRingGlow: 0.22
     m_Colors:
     - _WormholeForwardWS: {r: 0, g: 0, b: 1, a: 0}
   m_BuildTextureStacks: []

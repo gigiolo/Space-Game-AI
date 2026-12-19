@@ -16,7 +16,7 @@ MonoBehaviour:
   orderIndex: 4
   storyPhase: 1
   title: Esplora Pozzo Gravitazionale Primario
-  description: Completa al 100% la scansione del settore Storia nel Tier 1 per decodificare
+  description: Completa al 100% la scansione del settore Storia nella Fascia 1 per decodificare
     il Capitolo 2.
   objectiveType: 8
   targetIntValue: 3

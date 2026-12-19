@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Logistic_03
   theoryName: Logistica rivoluzionaria
-  discoveryLog: Include l'integrazione con la meccanica delle particelle.
+  discoveryLog: Condotti subspaziali coerenti per il trasferimento simultaneo su scala planetaria.
   icon: {fileID: 21300000, guid: 73e93e96c7527ce4ba9915fba434dd8f, type: 3}
   rarity: 2
-  dropWeight: 10
+  dropWeight: 100
   baseDataRequired: 8
   baseIridiumCost: 40
   bonusType: 3
-  baseBonusValue: 1
-  bonusPerLevel: 0.25
+  baseBonusValue: 119
+  bonusPerLevel: 190

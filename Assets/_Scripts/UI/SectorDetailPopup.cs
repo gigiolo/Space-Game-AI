@@ -77,6 +77,7 @@ public class SectorDetailPopup : MonoBehaviour
     private float _lastDisplayedProbeDurMult = -1f;
     private float _lastDisplayedWormholeMult = -1f;
     private float _lastDisplayedStationDurMult = -1f;
+    private float _lastDisplayedTheoryDurMult = -1f;
     private Coroutine _prepareRoutine = null;
     private readonly List<GameObject> _spawnedTheorySlots = new List<GameObject>();
 
@@ -163,10 +164,12 @@ public class SectorDetailPopup : MonoBehaviour
             float currStationDurMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetProbeDurationMultiplier() : 1.0f;
             float currWormholeMult = DroneManager.Instance != null ? DroneManager.Instance.GetWormholeDurationMultiplier(currentSector) : 1.0f;
             float currProbeDurMult = GameManager.Instance != null ? GameManager.Instance.GetEffectiveProbeDurationMultiplier() : 1.0f;
+            float currTheoryDurMult = DroneManager.Instance != null ? DroneManager.Instance.GetProbeDurationTheoryMultiplier() : 1.0f;
             bool durationMultChanged =
                 !Mathf.Approximately(currProbeDurMult, _lastDisplayedProbeDurMult) ||
                 !Mathf.Approximately(currWormholeMult, _lastDisplayedWormholeMult) ||
-                !Mathf.Approximately(currStationDurMult, _lastDisplayedStationDurMult);
+                !Mathf.Approximately(currStationDurMult, _lastDisplayedStationDurMult) ||
+                !Mathf.Approximately(currTheoryDurMult, _lastDisplayedTheoryDurMult);
 
             if (SectorConditionManager.Instance != null)
             {
@@ -303,7 +306,7 @@ public class SectorDetailPopup : MonoBehaviour
             {
                 if (currentSector.celestialType == SectorCelestialType.RemoteStar && progress != null && progress.isWormholeOpen)
                 {
-                    sectorDescriptionText.text = $"{currentSector.description}\n<color=#00FFFF><b>[WORMHOLE ATTIVO]</b> Sfera di Dyson al 100%: rotte remote a velocità quadruplicata (-75% durata)!</color>";
+                    sectorDescriptionText.text = $"{currentSector.description}\n<color=#00FFFF><b>[VARCO ATTIVO]</b> Sfera di Dyson al 100%: rotte remote a velocità quadruplicata (-75% durata)!</color>";
                 }
                 else
                 {
@@ -326,10 +329,11 @@ public class SectorDetailPopup : MonoBehaviour
 
         if (sectorIcon != null)
         {
-            if (currentSector.icon != null)
+            Sprite displayPhoto = currentSector.GetDetailPhoto();
+            if (displayPhoto != null)
             {
                 sectorIcon.gameObject.SetActive(true);
-                sectorIcon.sprite = currentSector.icon;
+                sectorIcon.sprite = displayPhoto;
             }
             else
             {
@@ -784,25 +788,6 @@ public class SectorDetailPopup : MonoBehaviour
         }
     }
 
-    private bool CheckLaunchWindowStatus(out float waitSeconds)
-    {
-        waitSeconds = 0f;
-        if (currentSector == null) return true;
-        if (currentSector.tierDistanceLevel < 2) return true;
-
-        if (HolographicMap3DController.Instance != null)
-        {
-            var dot = HolographicMap3DController.Instance.GetCelestialDot(currentSector.id);
-            if (dot != null && dot.parentOrbit != null)
-            {
-                bool isOpen = dot.parentOrbit.IsLaunchWindowOpen(out float remaining, out _);
-                waitSeconds = remaining;
-                return isOpen;
-            }
-        }
-        return true;
-    }
-
     private void UpdateLaunchButtonState()
     {
         if (!_isOpen || currentSector == null) return;
@@ -813,10 +798,6 @@ public class SectorDetailPopup : MonoBehaviour
 
         bool isColonized = progress != null && progress.isColonized;
         bool isCompleted = progress != null && progress.isCompleted;
-
-        bool isWindowOpen = CheckLaunchWindowStatus(out float waitSeconds);
-        int secInt = Mathf.CeilToInt(waitSeconds);
-        string countdownStr = secInt >= 60 ? $"{secInt / 60:D2}:{secInt % 60:D2}" : $"00:{secInt:D2}";
 
         if (isColonized)
         {
@@ -846,13 +827,9 @@ public class SectorDetailPopup : MonoBehaviour
                 {
                     targetText = "ENERGIA INSUFFICIENTE";
                 }
-                else if (isWindowOpen)
-                {
-                    targetText = "INVIA SONDA DI RICERCA";
-                }
                 else
                 {
-                    targetText = $"PROGRAMMA RICERCA (T -{countdownStr})";
+                    targetText = "INVIA SONDA DI RICERCA";
                 }
 
                 if (launchButtonLabel.text != targetText)
@@ -880,19 +857,7 @@ public class SectorDetailPopup : MonoBehaviour
 
             if (launchButtonLabel != null)
             {
-                string btnText;
-                if (!canColonize)
-                {
-                    btnText = reason.ToUpper();
-                }
-                else if (isWindowOpen)
-                {
-                    btnText = "INVIA SONDA COLONIALE";
-                }
-                else
-                {
-                    btnText = $"PROGRAMMA COLONIA (T -{countdownStr})";
-                }
+                string btnText = !canColonize ? reason.ToUpper() : "INVIA SONDA COLONIALE";
 
                 if (launchButtonLabel.text != btnText)
                 {
@@ -923,13 +888,9 @@ public class SectorDetailPopup : MonoBehaviour
             {
                 targetText = "ENERGIA INSUFFICIENTE";
             }
-            else if (isWindowOpen)
-            {
-                targetText = "LANCIA SUBITO (FINESTRA APERTA)";
-            }
             else
             {
-                targetText = $"PROGRAMMA LANCIO (T -{countdownStr})";
+                targetText = "INVIA SONDA";
             }
 
             if (launchButtonLabel.text != targetText)
@@ -946,7 +907,24 @@ public class SectorDetailPopup : MonoBehaviour
         float wormholeDurationMult,
         float pacingProbeDurationMult)
     {
-        return Mathf.Max(1f, baseDurationSeconds * conditionDurationMult * stationDurationMult * wormholeDurationMult * pacingProbeDurationMult);
+        return ComputeEffectiveFlightDurationSeconds(
+            baseDurationSeconds,
+            conditionDurationMult,
+            stationDurationMult,
+            wormholeDurationMult,
+            pacingProbeDurationMult,
+            1.0f);
+    }
+
+    public static float ComputeEffectiveFlightDurationSeconds(
+        float baseDurationSeconds,
+        float conditionDurationMult,
+        float stationDurationMult,
+        float wormholeDurationMult,
+        float pacingProbeDurationMult,
+        float theoryDurationMult)
+    {
+        return Mathf.Max(1f, baseDurationSeconds * conditionDurationMult * stationDurationMult * wormholeDurationMult * pacingProbeDurationMult * theoryDurationMult);
     }
 
     private void RefreshFlightDurationDisplay(SectorConditionSO condition = null)
@@ -958,11 +936,15 @@ public class SectorDetailPopup : MonoBehaviour
         float probeDurMult = GameManager.Instance != null
             ? GameManager.Instance.GetEffectiveProbeDurationMultiplier()
             : 1.0f;
+        float theoryDurMult = DroneManager.Instance != null
+            ? DroneManager.Instance.GetProbeDurationTheoryMultiplier()
+            : 1.0f;
         float condDurMult = condition != null ? condition.durationMultiplier : 1.0f;
 
         _lastDisplayedStationDurMult = stationDurMult;
         _lastDisplayedWormholeMult = wormholeMult;
         _lastDisplayedProbeDurMult = probeDurMult;
+        _lastDisplayedTheoryDurMult = theoryDurMult;
 
         if (flightDurationText == null) return;
 
@@ -971,7 +953,8 @@ public class SectorDetailPopup : MonoBehaviour
             condDurMult,
             stationDurMult,
             wormholeMult,
-            probeDurMult);
+            probeDurMult,
+            theoryDurMult);
 
         TimeSpan t = TimeSpan.FromSeconds(effDuration);
         string baseTime = t.TotalHours >= 1
@@ -989,7 +972,12 @@ public class SectorDetailPopup : MonoBehaviour
         if (wormholeMult < 1.0f)
         {
             int wormholeReduction = Mathf.RoundToInt((1.0f - wormholeMult) * 100f);
-            suffix += $" <color=#00FFFF>(Wormhole -{wormholeReduction}%)</color>";
+            suffix += $" <color=#00FFFF>(Varco -{wormholeReduction}%)</color>";
+        }
+        if (theoryDurMult < 0.999f)
+        {
+            int theoryReduction = Mathf.RoundToInt((1.0f - theoryDurMult) * 100f);
+            suffix += $" <color=#00FFCC>(Teoria -{theoryReduction}%)</color>";
         }
 
         flightDurationText.text = $"Durata: {baseTime}{suffix}";
@@ -1014,6 +1002,7 @@ public class SectorDetailPopup : MonoBehaviour
         {
             if (conditionGroup != null) conditionGroup.SetActive(false);
             RefreshFlightDurationDisplay(null);
+            RefreshIridiumRewardDisplay(null);
             return;
         }
 
@@ -1039,35 +1028,45 @@ public class SectorDetailPopup : MonoBehaviour
 
         // Calcolo e formattazione durata effettiva ricalcolata (include meteo, stazione, wormhole e mainLoopTimeExpectedHours)
         RefreshFlightDurationDisplay(condition);
+        RefreshIridiumRewardDisplay(condition);
+    }
 
-        // Calcolo e visualizzazione resa Iridio effettiva ricalcolata
+    private void RefreshIridiumRewardDisplay(SectorConditionSO condition)
+    {
+        if (currentSector == null || iridiumRewardText == null) return;
+
+        float condIriMult = condition != null ? Mathf.Max(0f, condition.iridiumMultiplier) : 1.0f;
         float vaultMult = StationBonuses.Instance != null ? StationBonuses.Instance.GetVaultIridiumMultiplier() : 1.0f;
         float globalIri = (GameManager.Instance != null && GameManager.Instance.globalIridiumYieldMultiplier > 0)
             ? GameManager.Instance.globalIridiumYieldMultiplier
             : 1.0f;
-        int effMinIri = Mathf.RoundToInt(currentSector.minIridiumPerScan * condition.iridiumMultiplier * vaultMult * globalIri);
-        int effMaxIri = Mathf.RoundToInt(currentSector.maxIridiumPerScan * condition.iridiumMultiplier * vaultMult * globalIri);
+        float probeRewardMult = DroneManager.Instance != null ? DroneManager.Instance.GetProbeRewardTheoryMultiplier() : 1.0f;
+        float totalMult = condIriMult * vaultMult * globalIri * probeRewardMult;
 
-        if (iridiumRewardText != null)
+        int rawMin = Mathf.Min(currentSector.minIridiumPerScan, currentSector.maxIridiumPerScan);
+        int rawMax = Mathf.Max(currentSector.minIridiumPerScan, currentSector.maxIridiumPerScan);
+        int effMinIri = Mathf.RoundToInt(rawMin * totalMult);
+        int effMaxIri = Mathf.RoundToInt(rawMax * totalMult);
+        if (rawMin > 0 && totalMult > 0f && effMinIri == 0) effMinIri = 1;
+        if (rawMax > 0 && totalMult > 0f && effMaxIri == 0) effMaxIri = 1;
+
+        if (effMaxIri > 0)
         {
-            if (effMaxIri > 0)
+            if (condition != null && Mathf.Abs(condition.iridiumMultiplier - 1.0f) > 0.01f)
             {
-                if (Mathf.Abs(condition.iridiumMultiplier - 1.0f) > 0.01f)
-                {
-                    int delta = Mathf.RoundToInt((condition.iridiumMultiplier - 1.0f) * 100f);
-                    string sign = delta > 0 ? "+" : "";
-                    string colorHex = delta > 0 ? "#00FFCC" : "#FF9933";
-                    iridiumRewardText.text = $"Resa Iridio: <color={colorHex}>{effMinIri} - {effMaxIri} ({sign}{delta}%)</color>";
-                }
-                else
-                {
-                    iridiumRewardText.text = $"Resa Iridio: {effMinIri} - {effMaxIri}";
-                }
+                int delta = Mathf.RoundToInt((condition.iridiumMultiplier - 1.0f) * 100f);
+                string sign = delta > 0 ? "+" : "";
+                string colorHex = delta > 0 ? "#00FFCC" : "#FF9933";
+                iridiumRewardText.text = $"Resa Iridio: <color={colorHex}>{effMinIri} - {effMaxIri} ({sign}{delta}%)</color>";
             }
             else
             {
-                iridiumRewardText.text = "";
+                iridiumRewardText.text = $"Resa Iridio: {effMinIri} - {effMaxIri}";
             }
+        }
+        else
+        {
+            iridiumRewardText.text = "";
         }
     }
 
@@ -1129,24 +1128,18 @@ public class SectorDetailPopup : MonoBehaviour
         int freeSlotIndex = DroneManager.Instance.GetFirstFreeSlotIndex();
         if (freeSlotIndex == -1) return;
 
-        bool isWindowOpen = CheckLaunchWindowStatus(out float waitSeconds);
-        float delaySeconds = isWindowOpen ? 0f : waitSeconds;
-
         if (isColonized)
         {
             if (DroneManager.Instance.AreAllTheoriesMaxed(currentSector)) return;
-            // Lancio sonda di ricerca (immediato o programmato alla finestra)
-            DroneManager.Instance.LaunchResearchDrone(freeSlotIndex, currentSector, delaySeconds);
+            DroneManager.Instance.LaunchResearchDrone(freeSlotIndex, currentSector);
         }
         else if (isCompleted)
         {
-            // Lancio sonda di colonizzazione (immediato o programmato alla finestra)
-            DroneManager.Instance.LaunchColonizationDrone(freeSlotIndex, currentSector, delaySeconds);
+            DroneManager.Instance.LaunchColonizationDrone(freeSlotIndex, currentSector);
         }
         else
         {
-            // Lancio sonda esplorativa standard (immediato o programmato alla finestra)
-            DroneManager.Instance.LaunchDrone(freeSlotIndex, currentSector, delaySeconds);
+            DroneManager.Instance.LaunchDrone(freeSlotIndex, currentSector);
         }
 
         bool inHoloMode = (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen)

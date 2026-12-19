@@ -115,6 +115,8 @@ public class PlanetOrbitCamera : MonoBehaviour
 
     private float _lastConfiguredDistance;
     private float _lastInputTime = 0.0f;
+    private bool _isTouchDragBlockedByUI = false;
+    private bool _isMouseDragBlockedByUI = false;
 
     // Flag interno per sapere se stiamo animando via script (cinematica)
     private bool _isAnimating = false;
@@ -437,6 +439,15 @@ public class PlanetOrbitCamera : MonoBehaviour
     
     void HandleInput()
     {
+        if (Input.touchCount == 0)
+        {
+            _isTouchDragBlockedByUI = false;
+        }
+        if (!Input.GetMouseButton(0) && !Input.GetMouseButton(1))
+        {
+            _isMouseDragBlockedByUI = false;
+        }
+
         if (IsInputBlocked || _isInHoloMapMode || _isTransitioningHoloMap)
         {
             _lastInputTime = Time.time;
@@ -450,69 +461,33 @@ public class PlanetOrbitCamera : MonoBehaviour
             return;
         }
 
-        if (IsPointerOverUIObject())
-        {
-            // Se l'utente sta interagendo con elementi dell'interfaccia, resettiamo il timer di inattività
-            if (Input.touchCount > 0 || Input.GetMouseButton(0) || Input.GetMouseButton(1))
-            {
-                _lastInputTime = Time.time;
-            }
-            return;
-        }
-
-        // --- 1. ZOOM (Rotellina Mouse + Tasti ausiliari +/-) ---
-        if (enableZoom)
-        {
-            // Supporta sia mouseScrollDelta.y (hardware raw) sia Mouse ScrollWheel (asse virtuale)
-            float rawScroll = Input.mouseScrollDelta.y;
-            float axisScroll = Input.GetAxis("Mouse ScrollWheel");
-            float scroll = Mathf.Abs(rawScroll) > 0.01f ? (rawScroll * 0.2f) : axisScroll;
-
-            if (Mathf.Abs(scroll) > 0.0001f)
-            {
-                _lastInputTime = Time.time;
-
-                // Rilevamento Overscroll per transizione verso la Mappa Olografica 3D
-                if (enableHoloMapTransition && !_isInTransitMode)
-                {
-                    if (scroll < -0.05f && targetDistance >= (maxDistance - 0.15f))
-                    {
-                        _overscrollAccumulator += Mathf.Abs(scroll) * 30f;
-                        if (_overscrollAccumulator >= holoMapOverscrollThreshold)
-                        {
-                            _overscrollAccumulator = 0f;
-                            StartTransitionToHoloMap();
-                            return;
-                        }
-                    }
-                    else if (scroll > 0.05f)
-                    {
-                        _overscrollAccumulator = 0f;
-                    }
-                }
-
-                targetDistance -= scroll * zoomSensitivityMouse;
-                targetDistance = Mathf.Clamp(targetDistance, minDistance, maxDistance);
-            }
-
-            // Supporto tastiera ausiliario per test/accessibilità (+/- o tastierino)
-            if (Input.GetKey(KeyCode.KeypadPlus) || Input.GetKey(KeyCode.Plus) || Input.GetKey(KeyCode.Equals))
-            {
-                _lastInputTime = Time.time;
-                targetDistance -= zoomSensitivityMouse * Time.deltaTime * 3.0f;
-                targetDistance = Mathf.Clamp(targetDistance, minDistance, maxDistance);
-            }
-            else if (Input.GetKey(KeyCode.KeypadMinus) || Input.GetKey(KeyCode.Minus))
-            {
-                _lastInputTime = Time.time;
-                targetDistance -= zoomSensitivityMouse * Time.deltaTime * 3.0f;
-                targetDistance = Mathf.Clamp(targetDistance, minDistance, maxDistance);
-            }
-        }
-
-        // --- 2. INPUT TOUCH (Mobile) ---
+        // --- 1. INPUT TOUCH (Mobile) ---
         if (Input.touchCount > 0)
         {
+            bool anyTouchOverUI = EnergyHoldButtonHandler.IsAnyHeld;
+            if (!anyTouchOverUI)
+            {
+                for (int i = 0; i < Input.touchCount; i++)
+                {
+                    if (IsTouchOverUIObject(Input.GetTouch(i).fingerId))
+                    {
+                        anyTouchOverUI = true;
+                        break;
+                    }
+                }
+            }
+
+            if (Input.GetTouch(0).phase == TouchPhase.Began && anyTouchOverUI)
+            {
+                _isTouchDragBlockedByUI = true;
+            }
+
+            if (_isTouchDragBlockedByUI || anyTouchOverUI)
+            {
+                _lastInputTime = Time.time;
+                return;
+            }
+
             _lastInputTime = Time.time;
 
             // Singolo tocco -> Rotazione Orizzontale + Inclinazione Verticale
@@ -573,9 +548,78 @@ public class PlanetOrbitCamera : MonoBehaviour
                     targetDistance = Mathf.Clamp(targetDistance, minDistance, maxDistance);
                 }
             }
+
+            return;
         }
+
+        bool isPointerOverUI = IsPointerOverUIObject() || EnergyHoldButtonHandler.IsAnyHeld;
+        if ((Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1)) && isPointerOverUI)
+        {
+            _isMouseDragBlockedByUI = true;
+        }
+
+        if (_isMouseDragBlockedByUI || isPointerOverUI)
+        {
+            // Se l'utente sta interagendo con elementi dell'interfaccia, resettiamo il timer di inattività
+            if (Input.GetMouseButton(0) || Input.GetMouseButton(1))
+            {
+                _lastInputTime = Time.time;
+            }
+            return;
+        }
+
+        // --- 2. ZOOM (Rotellina Mouse + Tasti ausiliari +/-) ---
+        if (enableZoom)
+        {
+            // Supporta sia mouseScrollDelta.y (hardware raw) sia Mouse ScrollWheel (asse virtuale)
+            float rawScroll = Input.mouseScrollDelta.y;
+            float axisScroll = Input.GetAxis("Mouse ScrollWheel");
+            float scroll = Mathf.Abs(rawScroll) > 0.01f ? (rawScroll * 0.2f) : axisScroll;
+
+            if (Mathf.Abs(scroll) > 0.0001f)
+            {
+                _lastInputTime = Time.time;
+
+                // Rilevamento Overscroll per transizione verso la Mappa Olografica 3D
+                if (enableHoloMapTransition && !_isInTransitMode)
+                {
+                    if (scroll < -0.05f && targetDistance >= (maxDistance - 0.15f))
+                    {
+                        _overscrollAccumulator += Mathf.Abs(scroll) * 30f;
+                        if (_overscrollAccumulator >= holoMapOverscrollThreshold)
+                        {
+                            _overscrollAccumulator = 0f;
+                            StartTransitionToHoloMap();
+                            return;
+                        }
+                    }
+                    else if (scroll > 0.05f)
+                    {
+                        _overscrollAccumulator = 0f;
+                    }
+                }
+
+                targetDistance -= scroll * zoomSensitivityMouse;
+                targetDistance = Mathf.Clamp(targetDistance, minDistance, maxDistance);
+            }
+
+            // Supporto tastiera ausiliario per test/accessibilità (+/- o tastierino)
+            if (Input.GetKey(KeyCode.KeypadPlus) || Input.GetKey(KeyCode.Plus) || Input.GetKey(KeyCode.Equals))
+            {
+                _lastInputTime = Time.time;
+                targetDistance -= zoomSensitivityMouse * Time.deltaTime * 3.0f;
+                targetDistance = Mathf.Clamp(targetDistance, minDistance, maxDistance);
+            }
+            else if (Input.GetKey(KeyCode.KeypadMinus) || Input.GetKey(KeyCode.Minus))
+            {
+                _lastInputTime = Time.time;
+                targetDistance -= zoomSensitivityMouse * Time.deltaTime * 3.0f;
+                targetDistance = Mathf.Clamp(targetDistance, minDistance, maxDistance);
+            }
+        }
+
         // --- 3. INPUT MOUSE (Desktop / Editor / Simulator) ---
-        else if (Input.GetMouseButton(0))
+        if (Input.GetMouseButton(0))
         {
             _lastInputTime = Time.time;
 
@@ -650,6 +694,12 @@ public class PlanetOrbitCamera : MonoBehaviour
             targetDistance -= deltaY * (zoomSensitivityMouse * 0.5f);
             targetDistance = Mathf.Clamp(targetDistance, minDistance, maxDistance);
         }
+    }
+
+    private bool IsTouchOverUIObject(int fingerId)
+    {
+        if (EventSystem.current == null) return false;
+        return EventSystem.current.IsPointerOverGameObject(fingerId);
     }
 
     private bool IsPointerOverUIObject()
@@ -1039,11 +1089,11 @@ public class PlanetOrbitCamera : MonoBehaviour
                 targetAngleH = yaw;
 
                 float clampedPitch = Mathf.Clamp(pitch, -maxVerticalAngleSouth, maxVerticalAngleNorth);
-                currentAngleV = clampedPitch;
+                currentAngleV = pitch;
                 targetAngleV = clampedPitch;
 
                 float clampedDist = Mathf.Clamp(dist, minDistance, maxDistance);
-                currentDistance = clampedDist;
+                currentDistance = dist;
                 targetDistance = clampedDist;
                 _lastConfiguredDistance = distance;
             }

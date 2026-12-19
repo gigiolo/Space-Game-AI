@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Logistic_01
   theoryName: Logistica di base
-  discoveryLog: Comprensione dell'elettronica circuitale di base.
+  discoveryLog: Ottimizzazione delle rotte sub-orbitali per i droni energetici.
   icon: {fileID: 21300000, guid: 73e93e96c7527ce4ba9915fba434dd8f, type: 3}
   rarity: 0
   dropWeight: 100
   baseDataRequired: 3
   baseIridiumCost: 5
   bonusType: 3
-  baseBonusValue: 0.1
-  bonusPerLevel: 0.05
+  baseBonusValue: 1.5
+  bonusPerLevel: 1.75

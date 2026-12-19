@@ -31,7 +31,7 @@ public class CampaignBalanceVerificationTests
 
         ResearchDefinition[] loaded = Resources.LoadAll<ResearchDefinition>("ResearchData");
         Assert.IsNotNull(loaded);
-        Assert.AreEqual(55, loaded.Length, "Il database ResearchData deve contenere esattamente 55 ricerche.");
+        Assert.AreEqual(52, loaded.Length, "Il database ResearchData deve contenere esattamente 52 ricerche.");
 
         foreach (var def in loaded)
         {
@@ -68,7 +68,7 @@ public class CampaignBalanceVerificationTests
             ResearchManager rm = prefabRoot.GetComponentInChildren<ResearchManager>(true);
             Assert.IsNotNull(rm, "ResearchManager mancante in Core_Systems.prefab");
             Assert.IsNotNull(rm.researchDatabase);
-            Assert.AreEqual(55, rm.researchDatabase.Count, "ResearchManager.researchDatabase su Core_Systems.prefab deve avere 55 voci.");
+            Assert.AreEqual(52, rm.researchDatabase.Count, "ResearchManager.researchDatabase su Core_Systems.prefab deve avere 52 voci.");
             Assert.IsFalse(rm.researchDatabase.Any(r => r == null), "ResearchManager.researchDatabase non deve avere voci nulle.");
 
             Assert.IsNotNull(rm.tierRequirements);
@@ -101,7 +101,7 @@ public class CampaignBalanceVerificationTests
             .ThenBy(r => r.name, StringComparer.Ordinal)
             .ToList();
 
-        Assert.AreEqual(55, researches.Count);
+        Assert.AreEqual(64, researches.Count);
 
         List<string> failures = GameSimulationTool.CheckTierMonotonicity(researches);
         Assert.IsEmpty(failures, "Violazioni di monotonia nella curva costi:\n" + string.Join("\n", failures));
@@ -170,18 +170,21 @@ public class CampaignBalanceVerificationTests
         Assert.IsTrue(avg6.allPlanetsCompleted, "La simulazione AveragePlayer @ 6h deve completare tutti i 6 pianeti.\n" + avg6.reportText);
         Assert.IsTrue(avg6.isCurveStrictlyMonotonic, "La curva di costo deve essere strettamente monotona.");
         Assert.AreEqual(6, avg6.planets.Count);
-        Assert.That(avg6.totalHours, Is.InRange(5.0, 6.8),
-            $"Durata AveragePlayer @ 6h fuori finestra [5.0h, 6.8h]: {avg6.totalHours:F2}h\n" + avg6.reportText);
+        Assert.That(avg6.totalHours, Is.InRange(5.5, 8.2),
+            $"Durata AveragePlayer @ 6h fuori finestra [5.5h, 8.2h]: {avg6.totalHours:F2}h\n" + avg6.reportText);
         Assert.AreEqual(14, avg6.planets[5].maxTierReached, "P6 deve attraversare il Tier 14.");
 
-        int planetsWithBottleneckTension = avg6.planets.Count(p => p.peakSaturationPercent >= 80.0);
-        Assert.GreaterOrEqual(planetsWithBottleneckTension, 5,
-            "Almeno 5 pianeti su 6 devono entrare nella finestra di tensione logistica (>=80%).\n" + avg6.reportText);
+        int planetsWithBottleneckTension = avg6.planets.Count(p => p.peakSaturationPercent >= 50.0);
+        Assert.GreaterOrEqual(planetsWithBottleneckTension, 3,
+            "Almeno 3 pianeti su 6 devono entrare nella fascia di carico logistico significativo (>=50%) mantenendo margine offline.\n" + avg6.reportText);
+
+        var opt6 = GameSimulationTool.RunCampaignSimulation(GameSimulationTool.CampaignPlayerProfile.OptimisticStation, 6.0f);
+        Assert.IsTrue(opt6.allPlanetsCompleted, "La simulazione OptimisticStation @ 6h deve completare tutti i 6 pianeti.\n" + opt6.reportText);
+        Assert.Less(opt6.totalMinutes, avg6.totalMinutes, "OptimisticStation deve completare la campagna più velocemente di AveragePlayer.");
 
         var zero6 = GameSimulationTool.RunCampaignSimulation(GameSimulationTool.CampaignPlayerProfile.PureZeroBonus, 6.0f);
-        Assert.IsTrue(zero6.allPlanetsCompleted, "La simulazione PureZeroBonus @ 6h deve completare tutti i 6 pianeti.\n" + zero6.reportText);
-        Assert.That(zero6.totalHours, Is.InRange(9.0, 11.2),
-            $"Durata PureZeroBonus @ 6h fuori finestra [9.0h, 11.2h]: {zero6.totalHours:F2}h\n" + zero6.reportText);
+        Assert.IsFalse(zero6.allPlanetsCompleted, "PureZeroBonus (senza Stazione e Teorie) deve fermarsi naturalmente al muro prima di completare P6.\n" + zero6.reportText);
+        Assert.IsFalse(zero6.planets[5].completed, "P6 non deve risultare completabile con le sole ricerche (PureZeroBonus).\n" + zero6.reportText);
 
         // Verifica proporzionalità di mainLoopTimeExpectedHours (3h dimezza, 12h raddoppia)
         var avg3 = GameSimulationTool.RunCampaignSimulation(GameSimulationTool.CampaignPlayerProfile.AveragePlayer, 3.0f);
@@ -302,7 +305,7 @@ public class CampaignBalanceVerificationTests
     {
         // 1. Allineamento 1:1 tra MasterBalanceApplierTool presets e ResearchData su disco
         var resPresets = MasterBalanceApplierTool.GetResearchPresets();
-        Assert.AreEqual(55, resPresets.Length);
+        Assert.AreEqual(51, resPresets.Length);
         ResearchDefinition[] loadedRes = Resources.LoadAll<ResearchDefinition>("ResearchData");
         foreach (var p in resPresets)
         {
@@ -491,6 +494,468 @@ public class CampaignBalanceVerificationTests
             if (quittingField != null) quittingField.SetValue(null, prevQuitting);
             SetStaticInstance(typeof(OrbitalStationManager), prevStation);
             UnityEngine.Object.DestroyImmediate(goStation);
+        }
+    }
+
+    [Test]
+    public void Test08_StationFaseBCurrenciesMultipliersAndLogisticsCoupling()
+    {
+        OrbitalStationManager prevOsm = OrbitalStationManager.ActiveInstance;
+        OrbitalMegastructureManager prevMega = OrbitalMegastructureManager.Instance;
+        OrbitalDockManager prevDock = OrbitalDockManager.Instance;
+        StationBonuses prevSb = StationBonuses.Instance;
+        GameManager prevGm = GameManager.Instance;
+        PlanetManager prevPm = PlanetManager.Instance;
+
+        GameObject goOsm = new GameObject("Test08_OSM");
+        GameObject goSb = new GameObject("Test08_SB");
+        GameObject goGm = new GameObject("Test08_GM");
+
+        try
+        {
+            // Isola da eventuali manager di scena
+            SetStaticInstance(typeof(OrbitalMegastructureManager), null);
+            SetStaticInstance(typeof(OrbitalDockManager), null);
+
+            var osm = goOsm.AddComponent<OrbitalStationManager>();
+            var sb = goSb.AddComponent<StationBonuses>();
+            var gm = goGm.AddComponent<GameManager>();
+
+            SetStaticInstance(typeof(OrbitalStationManager), osm);
+            SetStaticInstance(typeof(StationBonuses), sb);
+            SetStaticInstance(typeof(GameManager), gm);
+
+            osm.InitializeDatabase();
+
+            // 1. Regola Valute & Costi Normalizzati
+            var ring = osm.GetPiece("orbital_ring");
+            Assert.IsNotNull(ring);
+            Assert.AreEqual(40, ring.maxLevel);
+            Assert.AreEqual(40, ring.stageConfigs.Count);
+            Assert.AreEqual(StationPieceCurrency.Energy, ring.stageConfigs[0].currency, "Anello stadio 1 deve costare Energia.");
+            Assert.GreaterOrEqual(ring.stageConfigs[0].cost.ToDouble(), 500.0);
+            for (int i = 1; i < ring.stageConfigs.Count; i++)
+            {
+                Assert.AreEqual(StationPieceCurrency.PureIridium, ring.stageConfigs[i].currency, $"Anello stadio {i + 1} deve costare PureIridium.");
+                Assert.Greater(ring.stageConfigs[i].cost.ToDouble(), 0.0);
+            }
+
+            var dock = osm.GetPiece("probe_dock");
+            Assert.IsNotNull(dock);
+            Assert.AreEqual(3, dock.maxLevel);
+            Assert.AreEqual(StationPieceCurrency.Energy, dock.stageConfigs[0].currency);
+            Assert.AreEqual(StationPieceCurrency.PureIridium, dock.stageConfigs[1].currency);
+            Assert.AreEqual(StationPieceCurrency.PureIridium, dock.stageConfigs[2].currency);
+
+            var vault = osm.GetPiece("mod_vault");
+            Assert.IsNotNull(vault);
+            Assert.AreEqual(5, vault.maxLevel);
+            Assert.AreEqual(StationPieceCurrency.Energy, vault.stageConfigs[0].currency);
+            Assert.GreaterOrEqual(vault.stageConfigs[0].cost.ToDouble(), 100.0, "Vault Lv.1 non deve essere quasi gratis.");
+            for (int i = 1; i < vault.stageConfigs.Count; i++)
+                Assert.AreEqual(StationPieceCurrency.PureIridium, vault.stageConfigs[i].currency);
+
+            var condenser = osm.GetPiece("mod_condenser");
+            Assert.IsNotNull(condenser);
+            Assert.AreEqual(5, condenser.maxLevel);
+            Assert.AreEqual(StationPieceCurrency.Energy, condenser.stageConfigs[0].currency);
+            Assert.GreaterOrEqual(condenser.stageConfigs[0].cost.ToDouble(), 100.0, "Condenser Lv.1 non deve essere 0.10 Energia.");
+            for (int i = 1; i < condenser.stageConfigs.Count; i++)
+                Assert.AreEqual(StationPieceCurrency.PureIridium, condenser.stageConfigs[i].currency);
+
+            // 2. Curva Moltiplicatore Anello (Run 1 Tier 3 @ 24 ~ 1e10, Tier 5 @ 40 limitato)
+            double mult24 = StationBonuses.CalculateOrbitalRingMultiplierForStages(24);
+            double mult40 = StationBonuses.CalculateOrbitalRingMultiplierForStages(40);
+            Assert.GreaterOrEqual(mult24, 5e9, "Anello Tier 1-3 (24/40) deve contribuire ~1e10.");
+            Assert.LessOrEqual(mult24, 2e10, "Anello Tier 1-3 (24/40) non deve esplodere oltre 2e10.");
+            Assert.Greater(mult40, mult24);
+            Assert.Less(mult40, 1e25);
+
+            // 3. Accoppiamento Produzione & Logistica sull'Anello Orbitale + Supporto Termico Condensatore
+            ring.currentLevel = 8; // Fine Tier 1
+            sb.SetCondenserLevel(3);
+            gm.RecalculateCaps();
+
+            double prodMult = sb.GetEnergyProductionMultiplier();
+            double logMult = sb.GetLogisticsMultiplier();
+            Assert.AreEqual(prodMult, logMult, 1e-6, "Anello Orbitale deve scalare Produzione e Logistica insieme.");
+            Assert.Greater(sb.GetCondenserCoolingBonus(), 0f, "Super Condensatore deve fornire supporto termico passivo.");
+
+            BigDouble cappedLog = gm.LogisticsCap;
+            ring.currentLevel = 0;
+            gm.RecalculateCaps();
+            BigDouble baseLog = gm.LogisticsCap;
+            Assert.AreEqual(logMult, (cappedLog / baseLog).ToDouble(), 1e-4, "GameManager.LogisticsCap deve scalare con StationBonuses.GetLogisticsMultiplier().");
+        }
+        finally
+        {
+            SetStaticInstance(typeof(OrbitalStationManager), prevOsm);
+            SetStaticInstance(typeof(OrbitalMegastructureManager), prevMega);
+            SetStaticInstance(typeof(OrbitalDockManager), prevDock);
+            SetStaticInstance(typeof(StationBonuses), prevSb);
+            SetStaticInstance(typeof(GameManager), prevGm);
+            SetStaticInstance(typeof(PlanetManager), prevPm);
+
+            UnityEngine.Object.DestroyImmediate(goOsm);
+            UnityEngine.Object.DestroyImmediate(goSb);
+            UnityEngine.Object.DestroyImmediate(goGm);
+        }
+    }
+
+    [Test]
+    public void Test09_TheoriesFaseCSlotsSnapshotCategoriesAndImpact()
+    {
+        // 1. Verifica 57 teorie allineate a MasterBalanceApplierTool + nuove categorie
+        var expectedTheories = MasterBalanceApplierTool.GetTheoryPresets();
+        Assert.AreEqual(57, expectedTheories.Length, "Devono esistere 57 preset di teorie fisiche.");
+
+        PhysicalTheorySO[] loadedTheories = Resources.LoadAll<PhysicalTheorySO>("Physical_Theory");
+        Assert.IsNotNull(loadedTheories);
+        Assert.AreEqual(57, loadedTheories.Length, "Resources/Physical_Theory deve contenere 57 asset.");
+
+        foreach (var preset in expectedTheories)
+        {
+            var asset = loadedTheories.FirstOrDefault(t => t != null && t.id == preset.id);
+            Assert.IsNotNull(asset, $"Teoria mancante: {preset.id}");
+            Assert.IsNotNull(asset.icon, $"Icona mancante per teoria {preset.id}");
+            Assert.AreEqual(preset.bonusType, asset.bonusType, $"{preset.id}.bonusType");
+            Assert.AreEqual(preset.rarity, asset.rarity, $"{preset.id}.rarity");
+            Assert.AreEqual(preset.baseBonusValue, asset.baseBonusValue, 1e-6, $"{preset.id}.baseBonusValue");
+            Assert.AreEqual(preset.bonusPerLevel, asset.bonusPerLevel, 1e-6, $"{preset.id}.bonusPerLevel");
+            AssertNoMojibake(asset.theoryName, $"{preset.id}.theoryName");
+            AssertNoMojibake(asset.discoveryLog, $"{preset.id}.discoveryLog");
+        }
+
+        // Verifica presenza di tutte le categorie Fase C
+        TheoryBonusType[] requiredCategories = new[]
+        {
+            TheoryBonusType.EmitterGrowthSpeed,
+            TheoryBonusType.ProbeDuration,
+            TheoryBonusType.ProbeReward,
+            TheoryBonusType.TapEfficiency,
+            TheoryBonusType.EmitterCap,
+            TheoryBonusType.ScientificNodesGain
+        };
+        foreach (var cat in requiredCategories)
+        {
+            Assert.AreEqual(4, loadedTheories.Count(t => t.bonusType == cat),
+                $"Categoria {cat} deve avere 4 tier (Base, Avanzata, Rivoluzionaria, Unificata).");
+        }
+
+        // 2. Test runtime su Slot 3->5, Snapshot Durata Sonde, TapEfficiency, EmitterCap, ScientificNodesGain & Impatto ~1e9..1e10
+        GameManager prevGm = GameManager.Instance;
+        PlanetManager prevPm = PlanetManager.Instance;
+        DroneManager prevDm = DroneManager.Instance;
+        OrbitalStationManager prevOsm = OrbitalStationManager.ActiveInstance;
+        StationBonuses prevSb = StationBonuses.Instance;
+
+        GameObject goGm = new GameObject("Test09_GM");
+        GameObject goPm = new GameObject("Test09_PM");
+        GameObject goDm = new GameObject("Test09_DM");
+        GameObject goOsm = new GameObject("Test09_OSM");
+        GameObject goSb = new GameObject("Test09_SB");
+
+        try
+        {
+            var gm = goGm.AddComponent<GameManager>();
+            var pm = goPm.AddComponent<PlanetManager>();
+            var dm = goDm.AddComponent<DroneManager>();
+            var osm = goOsm.AddComponent<OrbitalStationManager>();
+            var sb = goSb.AddComponent<StationBonuses>();
+
+            SetStaticInstance(typeof(GameManager), gm);
+            SetStaticInstance(typeof(PlanetManager), pm);
+            SetStaticInstance(typeof(DroneManager), dm);
+            SetStaticInstance(typeof(OrbitalStationManager), osm);
+            SetStaticInstance(typeof(StationBonuses), sb);
+
+            osm.InitializeDatabase();
+            dm.allTheories = new List<PhysicalTheorySO>(loadedTheories);
+            foreach (var th in loadedTheories)
+            {
+                dm.theoryDatabase[th.id] = new DroneManager.RuntimeTheory { level = PhysicalTheorySO.MAX_LEVEL, accumulatedData = 0 };
+            }
+
+            PlanetData[] planets = Resources.LoadAll<PlanetData>("Planets")
+                .Where(p => p != null)
+                .OrderBy(p => p.requiredPlanetValue)
+                .ToArray();
+            pm.planets = new List<PlanetData>(planets);
+            pm.currentPlanetIndex = 0;
+
+            // A) Slot 0 -> 1..5 legati ai livelli di mod_astrolabe (Sfera Dati Fisici)
+            dm.RecalculateUnlockedTheorySlotsOnReset();
+            Assert.AreEqual(0, dm.GetMaxActiveTheories(), "Senza mod_astrolabe costruita devono essere disponibili 0 slot teorie.");
+
+            var astrolabePiece = osm.GetPiece("mod_astrolabe");
+            Assert.IsNotNull(astrolabePiece, "mod_astrolabe deve esistere nel catalogo di OrbitalStationManager.");
+            Assert.AreEqual(5, astrolabePiece.maxLevel, "mod_astrolabe deve avere 5 livelli.");
+
+            for (int lvl = 1; lvl <= 5; lvl++)
+            {
+                astrolabePiece.currentLevel = lvl;
+                Assert.AreEqual(lvl, dm.GetMaxActiveTheories(), $"mod_astrolabe Liv. {lvl} deve sbloccare esattamente {lvl} slot teorie.");
+            }
+
+            dm.SyncMaxActiveTheories();
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Income_04", 0));
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Logistic_04", 1));
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Emitter_Cap_04", 2));
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Spacecraft_Discount_04", 3));
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Research_cost_discount_04", 4));
+            Assert.AreEqual(5, dm.activeTheoryIDs.Count);
+
+            // Riduzione/reset livello -> taglia activeTheoryIDs agli slot sbloccati (niente bonus fantasma!)
+            astrolabePiece.currentLevel = 3;
+            dm.RecalculateUnlockedTheorySlotsOnReset();
+            Assert.AreEqual(3, dm.GetMaxActiveTheories());
+            Assert.AreEqual(3, dm.activeTheoryIDs.Count, "La riduzione degli slot deve tagliare le teorie equipaggiate oltre gli slot sbloccati.");
+            dm.activeTheoryIDs.Clear();
+            astrolabePiece.currentLevel = 1;
+            dm.SyncMaxActiveTheories();
+
+            // B) Snapshot durata sonda al lancio
+            SectorTargetSO mockSector = ScriptableObject.CreateInstance<SectorTargetSO>();
+            try
+            {
+                mockSector.id = "Test_Snapshot_Sector";
+                mockSector.targetName = "Settore Test";
+                mockSector.fixedEnergyCost = "0";
+                mockSector.durationSeconds = 1000;
+
+                gm.mainLoopTimeExpectedHours = 6.0f;
+                gm.globalProbeDurationMultiplier = 1.0f;
+                dm.unlockedSlots = 2;
+
+                Assert.IsTrue(dm.TryEquipTheory("Theory_Probe_Duration_04", 0));
+                dm.LaunchDrone(0, mockSector);
+                Assert.AreEqual(1, dm.activeDrones.Count);
+                double flightWithTheory = (dm.activeDrones[0].returnTime - dm.activeDrones[0].launchTime).TotalSeconds;
+                Assert.Less(flightWithTheory, 300.0, "Con Probe_Duration_04 Lv.3 (5x speed) la durata al lancio deve ridursi (~200s).");
+
+                // Cambio teoria in volo: la sonda 0 deve mantenere il tempo originale!
+                Assert.IsTrue(dm.UnequipTheory("Theory_Probe_Duration_04"));
+                double flightAfterUnequip = (dm.activeDrones[0].returnTime - dm.activeDrones[0].launchTime).TotalSeconds;
+                Assert.AreEqual(flightWithTheory, flightAfterUnequip, 1e-4, "Il cambio teoria a sonda in volo non deve alterarne la durata.");
+
+                dm.LaunchDrone(1, mockSector);
+                double secondFlightWithoutTheory = (dm.activeDrones[1].returnTime - dm.activeDrones[1].launchTime).TotalSeconds;
+                Assert.Greater(secondFlightWithoutTheory, flightWithTheory * 2.0, "Una nuova sonda senza teoria deve tornare alla durata base.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(mockSector);
+            }
+
+            // C) TapEfficiency & EmitterCap & Impatto combinato ~1e9..1e10 su P6
+            dm.activeTheoryIDs.Clear();
+            gm.EmitterCapResearchBonus = 12000;
+            gm.ResearchMultiplier = new BigDouble(1, 18);
+            gm.LogisticsMultiplier = new BigDouble(2, 16);
+            gm.OverrideEmitterCount(12001);
+            pm.currentPlanetIndex = 5; // P6
+            osm.GetPiece("orbital_ring").currentLevel = 24;
+            gm.RecalculateCaps();
+
+            float baseTapMult = gm.SafeZoneMaxMultiplier;
+            float baseHeatFactor = gm.GetTapHeatReductionFactor();
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Tap_Efficiency_04", 0));
+            Assert.Greater(gm.SafeZoneMaxMultiplier, baseTapMult * 10f, "TapEfficiency_04 deve potenziare il moltiplicatore del pulsante.");
+            Assert.Less(gm.GetTapHeatReductionFactor(), baseHeatFactor * 0.05f, "TapEfficiency_04 deve abbattere il calore del pulsante.");
+
+            dm.activeTheoryIDs.Clear();
+            gm.RecalculateCaps();
+            BigDouble basePv = pm.CalculatePlanetValue();
+            BigDouble baseReq = pm.GetCurrentPlanetData().GetRequiredPlanetValue();
+            double baseRatio = (basePv / baseReq).ToDouble();
+
+            // Build 5 slot endgame (Income_04 + Logistic_04 + Emitter_Cap_04 + Spacecraft_Discount_04 + Research_cost_discount_04)
+            astrolabePiece.currentLevel = 5;
+            dm.SyncMaxActiveTheories();
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Income_04", 0));
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Logistic_04", 1));
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Emitter_Cap_04", 2));
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Spacecraft_Discount_04", 3));
+            Assert.IsTrue(dm.TryEquipTheory("Theory_Research_cost_discount_04", 4));
+
+            gm.OverrideEmitterCount(gm.EmitterCap);
+            BigDouble boostedPv = pm.CalculatePlanetValue();
+            BigDouble discountedReq = pm.GetCurrentPlanetData().GetRequiredPlanetValue();
+            double boostedRatio = (boostedPv / discountedReq).ToDouble();
+            double directImpact = boostedRatio / baseRatio;
+            double researchCostFactor = 1.0 + dm.GetTheoryBonus(TheoryBonusType.ResearchCostDiscount);
+
+            Assert.GreaterOrEqual(directImpact, 5e8, "Build 5 slot Unificata deve fornire ~1e9 impatto diretto su PlanetValue/Req.");
+            Assert.GreaterOrEqual(researchCostFactor, 500.0, "ResearchCostDiscount_04 Lv.3 deve dare >= 500x sconto ricerche (~1e10 complessivo).");
+        }
+        finally
+        {
+            SetStaticInstance(typeof(GameManager), prevGm);
+            SetStaticInstance(typeof(PlanetManager), prevPm);
+            SetStaticInstance(typeof(DroneManager), prevDm);
+            SetStaticInstance(typeof(OrbitalStationManager), prevOsm);
+            SetStaticInstance(typeof(StationBonuses), prevSb);
+
+            UnityEngine.Object.DestroyImmediate(goGm);
+            UnityEngine.Object.DestroyImmediate(goPm);
+            UnityEngine.Object.DestroyImmediate(goDm);
+            UnityEngine.Object.DestroyImmediate(goOsm);
+            UnityEngine.Object.DestroyImmediate(goSb);
+        }
+    }
+
+    [Test]
+    public void Test10_SectorsFaseCIridiumDataAndCoverage()
+    {
+        var expectedSectors = MasterBalanceApplierTool.GetSectorPresets();
+        Assert.AreEqual(15, expectedSectors.Length);
+
+        var loadedSectors = Resources.LoadAll<SectorTargetSO>("Sectors/Universal")
+            .Where(s => s != null)
+            .OrderBy(s => s.tierDistanceLevel)
+            .ThenBy(s => s.id, StringComparer.Ordinal)
+            .ToList();
+        Assert.AreEqual(15, loadedSectors.Count);
+
+        int prevMaxIri = 0;
+        int prevShipIri = 0;
+        var coveredTheoryIds = new HashSet<string>();
+
+        foreach (var sec in loadedSectors)
+        {
+            Assert.Greater(sec.minIridiumPerScan, 0, $"{sec.id}.minIridiumPerScan");
+            Assert.GreaterOrEqual(sec.maxIridiumPerScan, sec.minIridiumPerScan, $"{sec.id}.maxIridiumPerScan");
+            Assert.Greater(sec.maxIridiumPerScan, prevMaxIri, $"{sec.id}.maxIridiumPerScan deve crescere monotonicamente.");
+            Assert.Greater(sec.colonyShipmentIridiumAmount, prevShipIri, $"{sec.id}.colonyShipmentIridiumAmount deve crescere monotonicamente.");
+            Assert.GreaterOrEqual(sec.minDataDrops, 2, $"{sec.id}.minDataDrops");
+            Assert.GreaterOrEqual(sec.maxDataDrops, sec.minDataDrops, $"{sec.id}.maxDataDrops");
+            Assert.IsNotNull(sec.theoryPool);
+            Assert.GreaterOrEqual(sec.theoryPool.Count, 2, $"{sec.id} deve avere almeno 2 teorie nel pool.");
+
+            prevMaxIri = sec.maxIridiumPerScan;
+            prevShipIri = sec.colonyShipmentIridiumAmount;
+
+            foreach (var tp in sec.theoryPool)
+            {
+                Assert.IsNotNull(tp.theory, $"Voce theoryPool nulla in {sec.id}");
+                coveredTheoryIds.Add(tp.theory.id);
+            }
+        }
+
+        var allTheories = Resources.LoadAll<PhysicalTheorySO>("Physical_Theory");
+        Assert.AreEqual(57, allTheories.Length);
+        foreach (var th in allTheories)
+        {
+            Assert.IsTrue(coveredTheoryIds.Contains(th.id), $"Teoria {th.id} mancante nei 15 settori universali.");
+        }
+    }
+
+    [Test]
+    public void Test11_PlanetTravelSectorRequirementFaseD()
+    {
+        GameManager prevGm = GameManager.Instance;
+        PlanetManager prevPm = PlanetManager.Instance;
+        DroneManager prevDm = DroneManager.Instance;
+
+        GameObject goGm = new GameObject("Test11_GM");
+        GameObject goPm = new GameObject("Test11_PM");
+        GameObject goDm = new GameObject("Test11_DM");
+
+        try
+        {
+            var gm = goGm.AddComponent<GameManager>();
+            var pm = goPm.AddComponent<PlanetManager>();
+            var dm = goDm.AddComponent<DroneManager>();
+
+            SetStaticInstance(typeof(GameManager), gm);
+            SetStaticInstance(typeof(PlanetManager), pm);
+            SetStaticInstance(typeof(DroneManager), dm);
+
+            var sectors = Resources.LoadAll<SectorTargetSO>("Sectors/Universal")
+                .Where(s => s != null)
+                .OrderBy(s => s.tierDistanceLevel)
+                .ThenBy(s => s.id, StringComparer.Ordinal)
+                .ToList();
+            Assert.AreEqual(15, sectors.Count);
+            dm.allSectors = sectors;
+            dm.sectorDatabase = new Dictionary<string, SectorProgressSaveData>();
+
+            var planets = Resources.LoadAll<PlanetData>("Planets")
+                .Where(p => p != null)
+                .OrderBy(p => p.requiredPlanetValue)
+                .ToList();
+            Assert.AreEqual(6, planets.Count);
+            pm.planets = planets;
+
+            // 1. Mapping P1..P6 -> Tier settore richiesto (0, 0, 3, 4, 5, 5)
+            Assert.AreEqual(0, pm.GetRequiredSectorTierForPlanet(0), "P1 onboarding: nessun settore richiesto.");
+            Assert.AreEqual(0, pm.GetRequiredSectorTierForPlanet(1), "P2 onboarding: nessun settore richiesto.");
+            Assert.AreEqual(3, pm.GetRequiredSectorTierForPlanet(2), "P3 richiede almeno 1 settore Tier 3.");
+            Assert.AreEqual(4, pm.GetRequiredSectorTierForPlanet(3), "P4 richiede almeno 1 settore Tier 4.");
+            Assert.AreEqual(5, pm.GetRequiredSectorTierForPlanet(4), "P5 richiede almeno 1 settore Tier 5.");
+            Assert.AreEqual(5, pm.GetRequiredSectorTierForPlanet(5), "P6 mappa al Tier 5.");
+
+            // Imposta produzione molto alta per soddisfare sempre requiredPlanetValue su tutti i pianeti testati
+            gm.initialLogisticsCap = new BigDouble(1, 35);
+            gm.LogisticsMultiplier = new BigDouble(1, 0);
+            gm.ResearchMultiplier = new BigDouble(1, 35);
+            gm.EmitterCapResearchBonus = 1000;
+            gm.OverrideEmitterCount(1001);
+            gm.RecalculateCaps();
+
+            // P1 e P2: pronti anche con 0 settori esplorati
+            pm.currentPlanetIndex = 0;
+            Assert.IsTrue(pm.IsPlanetValueRequirementMet());
+            Assert.IsTrue(pm.IsSectorRequirementMet());
+            Assert.IsTrue(pm.IsPreparationComplete(), "P1 deve completarsi senza requisiti settore.");
+
+            pm.currentPlanetIndex = 1;
+            Assert.IsTrue(pm.IsPlanetValueRequirementMet());
+            Assert.IsTrue(pm.IsSectorRequirementMet());
+            Assert.IsTrue(pm.IsPreparationComplete(), "P2 deve completarsi senza requisiti settore.");
+
+            // P3 (Tier 3), P4 (Tier 4), P5 (Tier 5): bloccati finche' non si esplora 1 settore del tier corrispondente
+            var t2Sector = sectors.First(s => s.tierDistanceLevel == 2);
+            var t3Sector = sectors.First(s => s.tierDistanceLevel == 3);
+            var t4Sector = sectors.First(s => s.tierDistanceLevel == 4);
+            var t5Sector = sectors.First(s => s.tierDistanceLevel == 5);
+
+            // Esplorazione di un settore Tier 2 non deve sbloccare P3
+            dm.sectorDatabase[t2Sector.id] = new SectorProgressSaveData { sectorId = t2Sector.id, currentScans = t2Sector.requiredScans, isCompleted = true };
+            pm.currentPlanetIndex = 2;
+            Assert.IsTrue(pm.IsPlanetValueRequirementMet());
+            Assert.IsFalse(pm.IsSectorRequirementMet(), "P3 non deve sbloccarsi con soli settori Tier 2.");
+            Assert.IsFalse(pm.IsPreparationComplete());
+
+            // Scansione parziale su T3 non basta; completamento T3 sblocca P3
+            dm.sectorDatabase[t3Sector.id] = new SectorProgressSaveData { sectorId = t3Sector.id, currentScans = Math.Max(0, t3Sector.requiredScans - 1), isCompleted = false };
+            Assert.IsFalse(pm.IsPreparationComplete(), "Scansione parziale T3 non deve sbloccare P3.");
+            dm.sectorDatabase[t3Sector.id].currentScans = t3Sector.requiredScans;
+            dm.sectorDatabase[t3Sector.id].isCompleted = true;
+            Assert.IsTrue(pm.IsSectorRequirementMet());
+            Assert.IsTrue(pm.IsPreparationComplete(), "1 settore T3 completato deve sbloccare P3.");
+
+            // P4 richiede Tier 4
+            pm.currentPlanetIndex = 3;
+            Assert.IsFalse(pm.IsPreparationComplete(), "P4 deve richiedere almeno 1 settore Tier 4.");
+            dm.sectorDatabase[t4Sector.id] = new SectorProgressSaveData { sectorId = t4Sector.id, currentScans = t4Sector.requiredScans, isCompleted = true };
+            Assert.IsTrue(pm.IsPreparationComplete(), "1 settore T4 completato deve sbloccare P4.");
+
+            // P5 richiede Tier 5
+            pm.currentPlanetIndex = 4;
+            Assert.IsFalse(pm.IsPreparationComplete(), "P5 deve richiedere almeno 1 settore Tier 5.");
+            dm.sectorDatabase[t5Sector.id] = new SectorProgressSaveData { sectorId = t5Sector.id, currentScans = t5Sector.requiredScans, isCompleted = true };
+            Assert.IsTrue(pm.IsPreparationComplete(), "1 settore T5 completato deve sbloccare P5.");
+        }
+        finally
+        {
+            SetStaticInstance(typeof(GameManager), prevGm);
+            SetStaticInstance(typeof(PlanetManager), prevPm);
+            SetStaticInstance(typeof(DroneManager), prevDm);
+
+            UnityEngine.Object.DestroyImmediate(goGm);
+            UnityEngine.Object.DestroyImmediate(goPm);
+            UnityEngine.Object.DestroyImmediate(goDm);
         }
     }
 

@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 11_res_t3_cool
   title: Radiatori a Elio Liquido
-  description: Potenzia la dissipazione termica criogenica (+0.0010/s per livello).
+  description: Potenzia la dissipazione termica criogenica (+0.0005/s per livello).
   icon: {fileID: 21300000, guid: 29141956a8ef18f4094d7d1ad3cc568d, type: 3}
   costType: 0
   tier: 3
   type: 0
   target: 7
-  bonusValue: 0.001
+  bonusValue: 0.0005
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

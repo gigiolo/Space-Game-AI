@@ -9,6 +9,10 @@ public class IridiumCargoHUDManager : MonoBehaviour
 {
     public static IridiumCargoHUDManager Instance { get; private set; }
 
+    [Header("Abilitazione Indicatore HUD")]
+    [Tooltip("Disattivato di default: il countdown dei convogli è ora gestito nel pannello Iridium_state_panel.")]
+    [SerializeField] private bool enableHudCountdownIndicator = false;
+
     [Header("Configurazione UI")]
     [Tooltip("Contenitore verticale delle notifiche a sinistra (LeftNotificationContainer)")]
     public Transform container;
@@ -36,12 +40,45 @@ public class IridiumCargoHUDManager : MonoBehaviour
 
     private void Start()
     {
+        if (!enableHudCountdownIndicator)
+        {
+            HideOrRemoveIndicator();
+            return;
+        }
         EnsureHierarchy();
     }
 
     private void OnEnable()
     {
+        if (!enableHudCountdownIndicator)
+        {
+            HideOrRemoveIndicator();
+            return;
+        }
         EnsureHierarchy();
+    }
+
+    public void HideOrRemoveIndicator()
+    {
+        if (activeIndicatorItem != null)
+        {
+            activeIndicatorItem.gameObject.SetActive(false);
+        }
+
+        if (container == null)
+        {
+            GameObject leftObj = GameObject.Find("LeftNotificationContainer");
+            if (leftObj != null) container = leftObj.transform;
+        }
+
+        if (container != null)
+        {
+            Transform legacy = container.Find("IridiumCargo_Notification") ?? container.Find("Cargo_Notification");
+            if (legacy != null)
+            {
+                legacy.gameObject.SetActive(false);
+            }
+        }
     }
 
     private void OnDestroy()
@@ -78,6 +115,12 @@ public class IridiumCargoHUDManager : MonoBehaviour
     /// </summary>
     public void EnsureHierarchy()
     {
+        if (!enableHudCountdownIndicator)
+        {
+            HideOrRemoveIndicator();
+            return;
+        }
+
         // 1. Cerca il container se non assegnato
         if (container == null)
         {
@@ -210,6 +253,8 @@ public class IridiumCargoHUDManager : MonoBehaviour
 
     private void Update()
     {
+        if (!enableHudCountdownIndicator) return;
+
         if (activeIndicatorItem == null)
         {
             EnsureHierarchy();

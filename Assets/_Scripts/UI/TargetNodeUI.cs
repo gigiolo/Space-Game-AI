@@ -121,12 +121,12 @@ public class TargetNodeUI : MonoBehaviour
             float maxTierDist = 0.10f;
             switch (data.tierDistanceLevel)
             {
-                case 1: minTierDist = 0.01f; maxTierDist = 0.10f; break;
-                case 2: minTierDist = 0.10f; maxTierDist = 0.50f; break;
-                case 3: minTierDist = 0.50f; maxTierDist = 2.00f; break;
-                case 4: minTierDist = 2.00f; maxTierDist = 5.00f; break;
-                case 5: minTierDist = 5.00f; maxTierDist = 40.0f; break;
-                default: minTierDist = 0.01f; maxTierDist = Mathf.Max(40.0f, data.distanceLightYears * 1.2f); break;
+                case 1: minTierDist = 0.40f; maxTierDist = 1.20f; break;
+                case 2: minTierDist = 1.50f; maxTierDist = 4.50f; break;
+                case 3: minTierDist = 4.50f; maxTierDist = 8.50f; break;
+                case 4: minTierDist = 8.50f; maxTierDist = 12.0f; break;
+                case 5: minTierDist = 12.0f; maxTierDist = 40.0f; break;
+                default: minTierDist = 0.40f; maxTierDist = Mathf.Max(40.0f, data.distanceLightYears * 1.2f); break;
             }
 
             float t = Mathf.InverseLerp(minTierDist, maxTierDist, data.distanceLightYears);
@@ -185,7 +185,7 @@ public class TargetNodeUI : MonoBehaviour
                 if (progress != null && progress.isWormholeOpen)
                 {
                     nodeColor = new Color(0f, 1f, 1f, 1f); // Ciano Elettrico / Wormhole
-                    statusText = "WORMHOLE";
+                    statusText = "VARCO";
                 }
                 else
                 {

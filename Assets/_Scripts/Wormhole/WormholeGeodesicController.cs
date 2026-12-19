@@ -12,7 +12,9 @@ using UnityEngine.Rendering;
 public class WormholeGeodesicController : MonoBehaviour
 {
     public const string DEFAULT_PORTAL_MAT_RESOURCES_PATH = "Wormhole/Mat_WormholeGeodesicPortal";
+    public const string DEFAULT_OUTER_LENS_MAT_RESOURCES_PATH = "Wormhole/Mat_WormholeGeodesicOuterLens";
     public const string DEFAULT_SKY_MAT_RESOURCES_PATH = "Wormhole/Mat_WormholeGeodesicSky";
+    public const float OuterLensScaleMultiplier = 3.0f;
 
     private static readonly int GeodesicLutProp = Shader.PropertyToID("_GeodesicLUT");
     private static readonly int CubeAProp = Shader.PropertyToID("_CubeUniverseA");
@@ -27,7 +29,11 @@ public class WormholeGeodesicController : MonoBehaviour
 
     private Texture2D _geodesicLut;
     private Material _portalMatInstance;
+    private Material _outerLensMatInstance;
     private Material _skyMatInstance;
+    private GameObject _outerLensObj;
+    private Mesh _outerLensMesh;
+    private GameObject _attachedSphereObj;
     private GameObject _skyDomeObj;
     private Mesh _skyDomeMesh;
     private MeshRenderer _skyDomeRenderer;
@@ -43,6 +49,7 @@ public class WormholeGeodesicController : MonoBehaviour
     private bool _prevSunLensFlareEnabled = true;
 
     public Material PortalMaterialInstance => _portalMatInstance;
+    public Material OuterLensMaterialInstance => _outerLensMatInstance;
     public Material SkyMaterialInstance => _skyMatInstance;
     public bool IsGeodesicSkyActive => _skyDomeObj != null && _skyDomeObj.activeSelf;
 
@@ -55,6 +62,7 @@ public class WormholeGeodesicController : MonoBehaviour
         _geodesicLut = WormholeGeodesicLutGenerator.LoadOrCreateRuntimeLut(neckHalfLengthRatio, transitionWidthRatio);
 
         EnsurePortalMaterial(cubeA, cubeB);
+        EnsureOuterLensMaterial(cubeA, cubeB);
         EnsureSkyDome(cubeA, cubeB);
         SetGeodesicSkyActive(false);
     }
@@ -66,6 +74,8 @@ public class WormholeGeodesicController : MonoBehaviour
         Transform sphereT = wormholeInstance.transform.Find("Wormhole_Sphere");
         if (sphereT == null) return;
 
+        _attachedSphereObj = sphereT.gameObject;
+
         MeshRenderer mr = sphereT.GetComponent<MeshRenderer>();
         if (mr != null)
         {
@@ -74,6 +84,27 @@ public class WormholeGeodesicController : MonoBehaviour
             mr.receiveShadows = false;
             mr.lightProbeUsage = LightProbeUsage.Off;
             mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        }
+
+        // Disattiva sull'istanza runtime il quad screen-space fittizio: la lente esterna usa la LUT geodetica reale
+        Transform legacyRing = wormholeInstance.transform.Find("Einstein's_Ring");
+        if (legacyRing != null)
+        {
+            legacyRing.gameObject.SetActive(false);
+        }
+
+        AttachOuterLensShell(wormholeInstance.transform, sphereT);
+    }
+
+    public void SetPortalAndOuterLensActive(bool active)
+    {
+        if (_attachedSphereObj != null)
+        {
+            _attachedSphereObj.SetActive(active);
+        }
+        if (_outerLensObj != null)
+        {
+            _outerLensObj.SetActive(active);
         }
     }
 
@@ -100,10 +131,10 @@ public class WormholeGeodesicController : MonoBehaviour
         Vector3 cameraWorldPos,
         float neckHalfLengthRatio = WormholeGeodesicLutGenerator.DefaultNeckHalfLengthRatio,
         float transitionWidthRatio = WormholeGeodesicLutGenerator.DefaultTransitionWidthRatio,
-        float chromaticAberration = 0.015f,
-        float photonRingGlow = 0.85f,
-        float edgePsiFactor = 1.06f,
-        float rimIntensity = 1.1f)
+        float chromaticAberration = 0.009f,
+        float photonRingGlow = 0.22f,
+        float edgePsiFactor = 1.0f,
+        float rimIntensity = 0.0f)
     {
         float camLU = WormholeGeodesicLutGenerator.CameraLToLutU(lCam);
         float critPsiNorm = WormholeGeodesicLutGenerator.ComputeCriticalPsiNormalized(
@@ -111,17 +142,26 @@ public class WormholeGeodesicController : MonoBehaviour
             WormholeGeodesicLutGenerator.DefaultThroatRadiusRatio,
             neckHalfLengthRatio,
             transitionWidthRatio);
+        float clampedCritPsi = Mathf.Clamp(critPsiNorm, 0.005f, 0.495f);
 
         Vector3 fwd = wormholeForwardWS.sqrMagnitude > 0.0001f ? wormholeForwardWS.normalized : Vector3.forward;
 
         if (_portalMatInstance != null)
         {
             _portalMatInstance.SetFloat(CamLUProp, camLU);
-            _portalMatInstance.SetFloat(CritPsiNormProp, Mathf.Clamp(critPsiNorm, 0.005f, 0.495f));
+            _portalMatInstance.SetFloat(CritPsiNormProp, clampedCritPsi);
             _portalMatInstance.SetFloat(ChromaticProp, chromaticAberration);
             _portalMatInstance.SetFloat(PhotonGlowProp, photonRingGlow);
-            _portalMatInstance.SetFloat(EdgePsiFactorProp, Mathf.Clamp(edgePsiFactor, 1.0f, 1.35f));
+            _portalMatInstance.SetFloat(EdgePsiFactorProp, Mathf.Clamp(edgePsiFactor, 0.95f, 1.35f));
             _portalMatInstance.SetFloat(RimIntensityProp, Mathf.Max(0f, rimIntensity));
+        }
+
+        if (_outerLensMatInstance != null)
+        {
+            _outerLensMatInstance.SetFloat(CamLUProp, camLU);
+            _outerLensMatInstance.SetFloat(CritPsiNormProp, clampedCritPsi);
+            _outerLensMatInstance.SetFloat(ChromaticProp, chromaticAberration);
+            _outerLensMatInstance.SetFloat(PhotonGlowProp, photonRingGlow);
         }
 
         if (_skyMatInstance != null)
@@ -163,6 +203,64 @@ public class WormholeGeodesicController : MonoBehaviour
             if (cubeA != null) _portalMatInstance.SetTexture(CubeAProp, cubeA);
             if (cubeB != null) _portalMatInstance.SetTexture(CubeBProp, cubeB);
         }
+    }
+
+    private void EnsureOuterLensMaterial(Texture cubeA, Texture cubeB)
+    {
+        if (_outerLensMatInstance == null)
+        {
+            Material template = Resources.Load<Material>(DEFAULT_OUTER_LENS_MAT_RESOURCES_PATH);
+            if (template != null)
+            {
+                _outerLensMatInstance = new Material(template);
+            }
+            else
+            {
+                Shader s = Shader.Find("SpaceGame/WormholeGeodesicOuterLens");
+                if (s != null)
+                {
+                    _outerLensMatInstance = new Material(s);
+                }
+            }
+        }
+
+        if (_outerLensMatInstance != null)
+        {
+            if (_geodesicLut != null) _outerLensMatInstance.SetTexture(GeodesicLutProp, _geodesicLut);
+            if (cubeA != null) _outerLensMatInstance.SetTexture(CubeAProp, cubeA);
+            if (cubeB != null) _outerLensMatInstance.SetTexture(CubeBProp, cubeB);
+        }
+    }
+
+    private void AttachOuterLensShell(Transform wormholeRoot, Transform sphereT)
+    {
+        if (wormholeRoot == null || sphereT == null || _outerLensMatInstance == null) return;
+
+        if (_outerLensObj != null)
+        {
+            if (Application.isPlaying) Destroy(_outerLensObj); else DestroyImmediate(_outerLensObj);
+            _outerLensObj = null;
+        }
+
+        _outerLensObj = new GameObject("Wormhole_OuterLens");
+        _outerLensObj.transform.SetParent(wormholeRoot, false);
+        _outerLensObj.transform.localPosition = sphereT.localPosition;
+        _outerLensObj.transform.localRotation = sphereT.localRotation;
+        _outerLensObj.transform.localScale = sphereT.localScale * OuterLensScaleMultiplier;
+
+        MeshFilter mf = _outerLensObj.AddComponent<MeshFilter>();
+        if (_outerLensMesh == null)
+        {
+            _outerLensMesh = ProceduralSphereBuilder.CreateIcosphere(4, 0.5f, "WormholeOuterLens_Mesh");
+        }
+        mf.sharedMesh = _outerLensMesh;
+
+        MeshRenderer mr = _outerLensObj.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = _outerLensMatInstance;
+        mr.shadowCastingMode = ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+        mr.lightProbeUsage = LightProbeUsage.Off;
+        mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
     }
 
     private void EnsureSkyDome(Texture cubeA, Texture cubeB)
@@ -297,10 +395,20 @@ public class WormholeGeodesicController : MonoBehaviour
             if (Application.isPlaying) Destroy(_skyDomeMesh); else DestroyImmediate(_skyDomeMesh);
             _skyDomeMesh = null;
         }
+        if (_outerLensMesh != null)
+        {
+            if (Application.isPlaying) Destroy(_outerLensMesh); else DestroyImmediate(_outerLensMesh);
+            _outerLensMesh = null;
+        }
         if (_portalMatInstance != null)
         {
             if (Application.isPlaying) Destroy(_portalMatInstance); else DestroyImmediate(_portalMatInstance);
             _portalMatInstance = null;
+        }
+        if (_outerLensMatInstance != null)
+        {
+            if (Application.isPlaying) Destroy(_outerLensMatInstance); else DestroyImmediate(_outerLensMatInstance);
+            _outerLensMatInstance = null;
         }
         if (_skyMatInstance != null)
         {

@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 23_res_t6_cool
   title: Scambiatori Criogenici
-  description: Dissipazione criogenica ad alta portata (+0.0015/s per livello).
+  description: Dissipazione criogenica ad alta portata (+0.00075/s per livello).
   icon: {fileID: 21300000, guid: a5ae4756114100c479a18c29b148bb04, type: 3}
   costType: 0
   tier: 6
   type: 0
   target: 7
-  bonusValue: 0.0015
+  bonusValue: 0.00075
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

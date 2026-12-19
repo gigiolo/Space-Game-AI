@@ -14684,7 +14684,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.25
+  m_Radius: 0.48
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &7816408800258132216
 MonoBehaviour:
@@ -14716,6 +14716,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RealisticAsteroidVisuals
   sizeMultiplier: 0.08
+  clickAreaRadius: 0.48
   targetMeshFilter: {fileID: 684587019459435584}
   targetMeshRenderer: {fileID: 4817303134827852365}
   meshVariations: []
@@ -19665,7 +19666,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.08, y: 0.08, z: 0.08}
+  m_LocalScale: {x: 0.0755624, y: 0.08391736, z: 0.081303954}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3272190543696957436}

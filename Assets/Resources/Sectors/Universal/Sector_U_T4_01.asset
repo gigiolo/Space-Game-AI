@@ -13,20 +13,20 @@ MonoBehaviour:
   m_Name: Sector_U_T4_01
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T4_01
-  targetName: 'Soglia dell''Eliopausa'
-  description: Il confine estremo dove il vento stellare si arresta e inizia il vuoto cosmico incontaminato.
+  targetName: Cimitero Stellare Remoto
+  description: Ammasso silenzioso di nane bianche e resti stellari nel vuoto profondo, ricco di leghe pesanti e dati cosmologici.
   icon: {fileID: 21300000, guid: 608b5b4865b0aff4aa18423c91949c66, type: 3}
   celestialType: 0
-  kinematicType: 0
+  kinematicType: 3
   heliocentricOrbitRelation: 0
   isExternalOrbit: 0
-  enableSelfRotation: 0
-  selfRotationSpeed: 0
+  enableSelfRotation: 1
+  selfRotationSpeed: 17
   associatedPlanetIndex: -1
   tierDistanceLevel: 4
-  distanceLightYears: 2.85
+  distanceLightYears: 9
   orbitAngleDegrees: 95
-  hasEllipticalOrbit: 1
+  hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
@@ -34,29 +34,29 @@ MonoBehaviour:
   fixedEnergyCost: 5e17
   durationSeconds: 600
   requiredScans: 4
-  minDataDrops: 2
-  maxDataDrops: 3
+  minDataDrops: 3
+  maxDataDrops: 5
   theoryPool:
-  - theory: {fileID: 11400000, guid: 7ce07b31864b35a4b8cde59a70d26725, type: 2}
-    dropWeight: 40
   - theory: {fileID: 11400000, guid: 17c2e117e39e1fa4a92a023a63816211, type: 2}
     dropWeight: 35
   - theory: {fileID: 11400000, guid: 69ce1e7454111b548b3405e3f0a42830, type: 2}
-    dropWeight: 25
+    dropWeight: 35
+  - theory: {fileID: 11400000, guid: fc67225440b6cdc03ec0af94c11b9f75, type: 2}
+    dropWeight: 30
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 110
-  maxIridiumPerScan: 210
-  passiveIridiumPerHour: 135
+  minIridiumPerScan: 380
+  maxIridiumPerScan: 600
+  passiveIridiumPerHour: 1920
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 0}
   requiredColonizationProbes: 4
   colonizationEnergyCost: 1.5e18
-  colonizationIridiumCost: 40
+  colonizationIridiumCost: 120
   localEnergyPerSec: 5e15
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 38
+  colonyShipmentIridiumAmount: 320
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

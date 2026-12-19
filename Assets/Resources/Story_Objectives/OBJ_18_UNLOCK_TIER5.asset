@@ -15,8 +15,8 @@ MonoBehaviour:
   objectiveId: OBJ_18_UNLOCK_TIER5
   orderIndex: 18
   storyPhase: 5
-  title: Sblocca il Tier 5 (Spazio Profondo)
-  description: Completa i settori del Tier 4 per aprire l'accesso allo Spazio Profondo.
+  title: Sblocca la Fascia 5 (Spazio Profondo)
+  description: Completa i settori della Fascia 4 per aprire l'accesso allo Spazio Profondo.
   objectiveType: 12
   targetIntValue: 5
   targetBigDoubleValue: 0

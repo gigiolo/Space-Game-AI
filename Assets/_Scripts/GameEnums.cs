@@ -31,7 +31,8 @@ public enum ResearchTarget
     EmitterProductionSpeed,
     ClickProductionPercent, // Aggiunto per futuri usi
     StorageCapacity,        // <--- AGGIUNTO (Fix Errore CS0117)
-    CoolingCapacity         // Dissipazione termica / Radiatori
+    CoolingCapacity,        // Dissipazione termica / Radiatori
+    ProductionAndLogistics  // Ricerche ibride (Produzione Globale + Capacità Logistica)
 }
 
 public enum DroneMissionType

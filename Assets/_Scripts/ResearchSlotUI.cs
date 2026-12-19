@@ -296,7 +296,7 @@ public class ResearchSlotUI : MonoBehaviour
         if (levelText != null && _myData.currentLevel != _lastLevel)
         {
             _lastLevel = _myData.currentLevel;
-            levelText.text = $"Level <color=white>{_myData.currentLevel}</color>/{_myData.maxLevel}";
+            levelText.text = $"Liv. <color=white>{_myData.currentLevel}</color>/{_myData.maxLevel}";
         }
     }
 
@@ -337,67 +337,16 @@ public class ResearchSlotUI : MonoBehaviour
         }
     }
 
-    private static readonly string[] Suffixes = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" };
-
     /// <summary>
-    /// Formatta il numero garantendo sempre 3 cifre significative (es. 1.23K, 12.3K, 123K).
+    /// Formatta il numero secondo la nomenclatura unificata (3 cifre significative).
     /// </summary>
     public static string FormatNumber(BigDouble number)
     {
-        if (number <= 0) return "0";
-
-        // Numeri inferiori a 1 (es. costi iniziali: 0.03, 0.12, 0.31, 0.63)
-        if (number < 1)
-        {
-            if (number < 0.01) return number.ToString("F3");
-            return number.ToString("F2");
-        }
-
-        // Numeri tra 1 e 999.5 (senza suffisso) con 3 cifre significative
-        if (number < 999.5)
-        {
-            return FormatThreeDigits(number);
-        }
-
-        // Numeri con suffisso (K, M, B, T...) a 3 cifre significative
-        long exp = (long)BigDouble.Log10(number);
-        int tier = (int)(exp / 3);
-
-        if (tier < Suffixes.Length)
-        {
-            BigDouble divisor = BigDouble.Pow(10, tier * 3);
-            BigDouble scaled = number / divisor;
-
-            // Arrotondamento verso il tier successivo se il valore scala a >= 999.5
-            if (scaled >= 999.5)
-            {
-                scaled /= 1000;
-                tier++;
-                if (tier < Suffixes.Length)
-                {
-                    return FormatThreeDigits(scaled) + Suffixes[tier];
-                }
-            }
-            else
-            {
-                return FormatThreeDigits(scaled) + Suffixes[tier];
-            }
-        }
-
-        // Notazione scientifica a 3 cifre significative per numeri oltre i suffissi (es. 1.23e36)
-        if (number.Mantissa >= 9.995)
-        {
-            return $"1.00e{number.Exponent + 1}";
-        }
-        return $"{number.Mantissa:F2}e{number.Exponent}";
+        return NumberFormatter.Format(number);
     }
 
     public static string FormatThreeDigits(BigDouble val)
     {
-        if (val < 9.995)
-            return val.ToString("F2");
-        if (val < 99.95)
-            return val.ToString("F1");
-        return val.ToString("F0");
+        return NumberFormatter.FormatThreeDigits(val.ToDouble());
     }
 }

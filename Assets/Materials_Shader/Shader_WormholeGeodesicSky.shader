@@ -12,8 +12,8 @@ Shader "SpaceGame/WormholeGeodesicSky"
         _CamLU ("Normalized Camera Axial L (LUT U)", Range(0.0, 1.0)) = 0.5
 
         [Header(Relativistic Optics)]
-        _ChromaticAberration ("Chromatic Dispersion", Range(0.0, 0.08)) = 0.016
-        _PhotonRingGlow ("Photon Sphere Caustic Glow", Range(0.0, 2.5)) = 0.75
+        _ChromaticAberration ("Chromatic Dispersion", Range(0.0, 0.08)) = 0.009
+        _PhotonRingGlow ("Photon Sphere Caustic Glow", Range(0.0, 2.5)) = 0.22
         _Exposure ("Master Exposure", Range(0.1, 4.0)) = 1.0
         _DitherStrength ("Anti-Banding Dither", Range(0.0, 1.0)) = 0.65
     }
@@ -140,7 +140,7 @@ Shader "SpaceGame/WormholeGeodesicSky"
                 float caustic = saturate(lut.b);
                 float redshift = max(0.25, lut.a);
 
-                float mipLod = saturate(caustic * 1.35) * 1.45;
+                float mipLod = 0.0;
 
                 half3 colA = half3(0.0, 0.0, 0.0);
                 half3 colB = half3(0.0, 0.0, 0.0);

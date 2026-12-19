@@ -264,7 +264,9 @@ public static class BlackHoleSetupTool
         volumeGO.name = "BlackHole_Raymarched_Volume";
         volumeGO.transform.SetParent(root.transform, false);
         volumeGO.transform.localPosition = Vector3.zero;
-        volumeGO.transform.localScale = Vector3.one;
+        float initBoundRadius = controller.GetBoundingRadius();
+        float initVolScale = (initBoundRadius * 1.08f) / 6.0f;
+        volumeGO.transform.localScale = Vector3.one * initVolScale;
 
         Collider colVol = volumeGO.GetComponent<Collider>();
         if (colVol != null) Object.DestroyImmediate(colVol);
@@ -346,7 +348,8 @@ public static class BlackHoleSetupTool
         lensGO.name = "Einstein_GravitationalLens";
         lensGO.transform.SetParent(modGroup.transform, false);
         lensGO.transform.localPosition = Vector3.zero;
-        lensGO.transform.localScale = new Vector3(12f, 12f, 1f);
+        float lensDiameter = initBoundRadius * 2.2f;
+        lensGO.transform.localScale = new Vector3(lensDiameter, lensDiameter, 1f);
 
         Collider colLens = lensGO.GetComponent<Collider>();
         if (colLens != null) Object.DestroyImmediate(colLens);

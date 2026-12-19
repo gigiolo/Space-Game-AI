@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_SuperCondenserShell
+  m_Shader: {fileID: 4800000, guid: acc1bdf912243094da62664b550fb36b, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 013a9f9810754ee2ab27bb4fadaf201b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: 133954dd399841a481f8434813270b2f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 4ae61de8353b4addaed1eca3549dc165, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BumpScale: 0.8
+    - _ChargeFill01: 0
+    - _ChargeRingIntensity: 2.2
+    - _DarkMetallic: 0.28
+    - _DarkSmoothness: 0.3
+    - _DeepSpaceAmbient: 0.07
+    - _FadeAlpha: 1
+    - _FadeGlowIntensity: 0
+    - _FunnelGlowIntensity: 1.6
+    - _HologramBlend: 0
+    - _InnerCoreBounce: 1.15
+    - _LightMetallic: 0.56
+    - _LightSmoothness: 0.58
+    - _MultiplierFactor: 0
+    - _OcclusionStrength: 1
+    - _PlanetBounceIntensity: 0.22
+    - _PowerProgress: 1
+    - _RadialWaveAmp: 0.0085
+    - _VerticalWaveAmp: 0.0095
+    - _WaveSpeed: 2.6
+    - _WaveStepPhase: 0.72
+    m_Colors:
+    - _ChargeRingColor: {r: 0.55, g: 1.8, b: 2.6, a: 1}
+    - _CoreFlowColor: {r: 0.25, g: 0.85, b: 1, a: 1}
+    - _DarkPlateColor: {r: 0.68, g: 0.72, b: 0.78, a: 1}
+    - _FadeGlowColor: {r: 0, g: 0.85, b: 1, a: 1}
+    - _FullCrownColor: {r: 2.6, g: 2, b: 0.8, a: 1}
+    - _HologramColor: {r: 0, g: 0.85, b: 1, a: 1}
+    - _LightPlateColor: {r: 1.52, g: 1.58, b: 1.66, a: 1}
+    - _PlanetBounceColor: {r: 0.19999996, g: 0.27999997, b: 0.35999998, a: 1}
+    - _PlanetDirection: {r: 0, g: -1, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

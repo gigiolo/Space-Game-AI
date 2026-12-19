@@ -12,6 +12,7 @@ public static class WormholeGeodesicLutAssetTool
     public const string RESOURCES_WORMHOLE_DIR = "Assets/Resources/Wormhole";
     public const string LUT_ASSET_PATH = RESOURCES_WORMHOLE_DIR + "/WormholeGeodesicLUT.asset";
     public const string PORTAL_MAT_PATH = RESOURCES_WORMHOLE_DIR + "/Mat_WormholeGeodesicPortal.mat";
+    public const string OUTER_LENS_MAT_PATH = RESOURCES_WORMHOLE_DIR + "/Mat_WormholeGeodesicOuterLens.mat";
     public const string SKY_MAT_PATH = RESOURCES_WORMHOLE_DIR + "/Mat_WormholeGeodesicSky.mat";
 
     static WormholeGeodesicLutAssetTool()
@@ -92,6 +93,26 @@ public static class WormholeGeodesicLutAssetTool
             else if (mat.shader != portalShader || (lut != null && mat.GetTexture("_GeodesicLUT") != lut))
             {
                 mat.shader = portalShader;
+                if (lut != null) mat.SetTexture("_GeodesicLUT", lut);
+                EditorUtility.SetDirty(mat);
+                dirty = true;
+            }
+        }
+
+        Shader outerLensShader = Shader.Find("SpaceGame/WormholeGeodesicOuterLens");
+        if (outerLensShader != null)
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(OUTER_LENS_MAT_PATH);
+            if (mat == null)
+            {
+                mat = new Material(outerLensShader);
+                if (lut != null) mat.SetTexture("_GeodesicLUT", lut);
+                AssetDatabase.CreateAsset(mat, OUTER_LENS_MAT_PATH);
+                dirty = true;
+            }
+            else if (mat.shader != outerLensShader || (lut != null && mat.GetTexture("_GeodesicLUT") != lut))
+            {
+                mat.shader = outerLensShader;
                 if (lut != null) mat.SetTexture("_GeodesicLUT", lut);
                 EditorUtility.SetDirty(mat);
                 dirty = true;

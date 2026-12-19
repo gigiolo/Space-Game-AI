@@ -108,7 +108,7 @@ public class HoloProbeCardUI : MonoBehaviour
         int tier = drone.targetData != null ? drone.targetData.tierDistanceLevel : 1;
 
         if (tierBadgeRoot != null) tierBadgeRoot.SetActive(true);
-        if (tierText != null) tierText.text = $"T{tier}";
+        if (tierText != null) tierText.text = $"F{tier}";
         if (targetNameText != null) targetNameText.text = targetName;
         if (freeGroup != null) freeGroup.SetActive(false);
 
@@ -129,22 +129,6 @@ public class HoloProbeCardUI : MonoBehaviour
             {
                 openLogButtonText.text = "APRI LOG";
             }
-        }
-        else if (drone.isPreLaunch)
-        {
-            if (stateText != null) stateText.text = "FINESTRA";
-            if (applyStateColors)
-            {
-                if (cardBackground != null) cardBackground.color = preLaunchBgColor;
-                if (cardOutline != null) cardOutline.effectColor = preLaunchOutlineColor;
-                if (stateText != null) stateText.color = preLaunchStateColor;
-                if (tierBadgeBackground != null) tierBadgeBackground.color = new Color(0.65f, 0.48f, 0.12f, 0.90f);
-            }
-
-            if (flightGroup != null) flightGroup.SetActive(true);
-            if (readyGroup != null) readyGroup.SetActive(false);
-            SetProgress(0f);
-            if (timerText != null) timerText.text = FormatDuration(drone.launchTime - nowUtc);
         }
         else
         {

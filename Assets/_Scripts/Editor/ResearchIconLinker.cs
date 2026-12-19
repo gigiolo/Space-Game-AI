@@ -33,6 +33,7 @@ public class ResearchIconLinker : Editor
             string id = !string.IsNullOrEmpty(def.id) ? def.id : baseName;
             string pngPath = $"{iconFolder}/{id}.png";
             if (!File.Exists(pngPath)) pngPath = $"{iconFolder}/{baseName}.png";
+            if (!File.Exists(pngPath)) pngPath = GetFallbackIconPath(iconFolder, def.target);
 
             if (File.Exists(pngPath))
             {
@@ -104,5 +105,24 @@ public class ResearchIconLinker : Editor
         log.AppendLine($"Completato: {linked}/{guids.Length} collegate!");
         File.WriteAllText("research_linker_result.txt", log.ToString());
         Debug.Log($"<color=green>[ResearchIconLinker] SUCCESSO!</color> Collegate {linked}/{guids.Length} icone alle ricerche!");
+    }
+
+    public static string GetFallbackIconPath(string iconFolder, ResearchTarget target)
+    {
+        switch (target)
+        {
+            case ResearchTarget.LogisticsCapacity:
+                return $"{iconFolder}/Icona Spin.png";
+            case ResearchTarget.ProductionAndLogistics:
+                return $"{iconFolder}/Icona Atomo (3).png";
+            case ResearchTarget.GlobalProduction:
+                return $"{iconFolder}/electric-factory.png";
+            case ResearchTarget.CoolingCapacity:
+                return $"{iconFolder}/energy-saving.png";
+            case ResearchTarget.ClickPower:
+                return $"{iconFolder}/robot-hand.png";
+            default:
+                return $"{iconFolder}/electric.png";
+        }
     }
 }

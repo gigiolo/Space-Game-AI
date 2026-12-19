@@ -66,7 +66,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'You were away for: ...'
+  m_text: 'Tempo offline: ...'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 54b1d5fb33cf8cd46be58c19d3af12ab, type: 2}
   m_sharedMaterial: {fileID: 2403652158332447865, guid: 54b1d5fb33cf8cd46be58c19d3af12ab, type: 2}
@@ -217,7 +217,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Storage Full!
+  m_text: 'Deposito pieno!
 
 '
   m_isRightToLeft: 0
@@ -370,7 +370,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'You earned: ...'
+  m_text: 'Guadagno: ...'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 54b1d5fb33cf8cd46be58c19d3af12ab, type: 2}
   m_sharedMaterial: {fileID: 2403652158332447865, guid: 54b1d5fb33cf8cd46be58c19d3af12ab, type: 2}
@@ -661,7 +661,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6591436832388150569, guid: c26843823b18a3943a0e148e2f1dbef8, type: 3}
       propertyPath: m_text
-      value: Offline Report
+      value: Rapporto Offline
       objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 7672364818120634117, guid: c26843823b18a3943a0e148e2f1dbef8, type: 3}

@@ -7,6 +7,8 @@
 [Ll]ogs/
 [Mm]emoryCaptures/
 /[Uu]ser[Ss]ettings/
+/Assets/_Recovery/
+/Assets/_Recovery.meta
 
 # --- IDE (Visual Studio / VS Code / Rider) ---
 .vscode/

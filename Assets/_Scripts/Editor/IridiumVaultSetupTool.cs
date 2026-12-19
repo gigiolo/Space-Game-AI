@@ -6,6 +6,7 @@ public static class IridiumVaultSetupTool
 {
     private const string PATH_SPHERE_MAT = "Assets/Materials_Shader/Space_Structures_Materials_Shaders/Mat_IridiumVaultSphere.mat";
     private const string PATH_CORE_MAT = "Assets/Materials_Shader/Space_Structures_Materials_Shaders/Mat_IridiumCorePlasma.mat";
+    private const string PATH_OCCLUSION_MAT = "Assets/Materials_Shader/Space_Structures_Materials_Shaders/Mat_IridiumInnerOcclusion.mat";
     private const string PATH_BEAM_MAT = "Assets/Materials_Shader/Space_Structures_Materials_Shaders/Mat_IridiumApertureBeam.mat";
     private const string PATH_SURFACE_MAT = "Assets/Materials_Shader/Space_Structures_Materials_Shaders/Space_Structures_Surface.mat";
     private const string PATH_PREFAB_AAA = "Assets/Prefabs_UI/Space_Structures_Prefabs/AAA_Orbital_Structures.prefab";
@@ -49,10 +50,34 @@ public static class IridiumVaultSetupTool
             if (baseMat.HasProperty("_RimColor")) sphereMat.SetColor("_RimColor", baseMat.GetColor("_RimColor"));
         }
 
+        sphereMat.SetColor("_BaseColor", new Color(1.55f, 1.58f, 1.65f, 1f));
+        sphereMat.SetFloat("_BumpScale", 0.85f);
+        sphereMat.SetFloat("_Metallic", 0.30f);
+        sphereMat.SetFloat("_Smoothness", 0.38f);
+        sphereMat.SetFloat("_DeepSpaceAmbient", 0.06f);
+        sphereMat.SetColor("_PlanetBounceColor", new Color(0.22f, 0.22f, 0.26f, 1f));
+        sphereMat.SetFloat("_PlanetBounceIntensity", 0.15f);
+        sphereMat.SetColor("_RimColor", new Color(0.80f, 0.84f, 0.92f, 1f));
+        sphereMat.SetFloat("_RimPower", 4.2f);
+        sphereMat.SetFloat("_RimIntensity", 0.0f);
+        sphereMat.SetColor("_NightRimColor", new Color(0.55f, 0.35f, 0.95f, 1f));
+        sphereMat.SetFloat("_NightRimPower", 3.2f);
+        sphereMat.SetFloat("_NightRimIntensity", 0.0f);
+        sphereMat.SetFloat("_NightRimFloor", 0.45f);
+
         sphereMat.SetColor("_PlasmaBorderColor", new Color(2.5f, 0.45f, 3.2f, 1f));
-        sphereMat.SetFloat("_PlasmaBorderWidth", 0.05f);
         sphereMat.SetFloat("_PlasmaBorderIntensity", 6.5f);
+        sphereMat.SetFloat("_ApertureOuterHaloIntensity", 1.4f);
+        sphereMat.SetFloat("_TileBorderWidth", 0.042f);
+        sphereMat.SetFloat("_TilePileMargin", 0.065f);
+        sphereMat.SetFloat("_TileLiftAmount", 0.072f);
+        sphereMat.SetFloat("_TileEdgeEmissionBoost", 0.0f);
+        sphereMat.SetFloat("_TileFloatAmplitude", 0.15f);
+        sphereMat.SetFloat("_TileFloatSpeed", 1.25f);
         sphereMat.SetColor("_InteriorTint", new Color(0.18f, 0.14f, 0.24f, 1f));
+
+        sphereMat.SetTexture("_EmissionMap", null);
+        sphereMat.SetColor("_EmissionColor", new Color(0.735f, 0.196f, 1.155f, 1f));
         EditorUtility.SetDirty(sphereMat);
 
         // 2. Assicura Mat_IridiumCorePlasma.mat
@@ -70,12 +95,30 @@ public static class IridiumVaultSetupTool
                 coreMat.shader = coreShader;
             }
 
-            coreMat.SetColor("_CoreColor", new Color(2.5f, 0.45f, 3.2f, 1f));
-            coreMat.SetColor("_RimGlowColor", new Color(3.2f, 0.55f, 4.2f, 1f));
+            coreMat.SetColor("_CoreColor", new Color(3.6f, 0.75f, 4.8f, 1f));
+            coreMat.SetColor("_RimGlowColor", new Color(4.8f, 1.0f, 6.4f, 1f));
             coreMat.SetFloat("_RimPower", 2.0f);
-            coreMat.SetFloat("_EmissionBoost", 1.6f);
-            coreMat.SetColor("_FlashColor", new Color(4.0f, 1.0f, 5.5f, 1f));
+            coreMat.SetFloat("_EmissionBoost", 3.4f);
+            coreMat.SetColor("_FlashColor", new Color(6.5f, 2.2f, 8.5f, 1f));
             EditorUtility.SetDirty(coreMat);
+        }
+
+        // 2b. Assicura Mat_IridiumInnerOcclusion.mat
+        Material occMat = AssetDatabase.LoadAssetAtPath<Material>(PATH_OCCLUSION_MAT);
+        Shader occShader = Shader.Find("Aetheris/IridiumInnerOcclusion");
+        if (occShader != null)
+        {
+            if (occMat == null)
+            {
+                occMat = new Material(occShader);
+                AssetDatabase.CreateAsset(occMat, PATH_OCCLUSION_MAT);
+            }
+            else
+            {
+                occMat.shader = occShader;
+            }
+            occMat.SetColor("_Color", new Color(0.025f, 0.015f, 0.045f, 1f));
+            EditorUtility.SetDirty(occMat);
         }
 
         // 3. Rimuovi eventuali trattini/beam dal prefab AAA_Orbital_Structures se presente

@@ -1,0 +1,170 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4109283746510293847
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4109283746510293848}
+  - component: {fileID: 4109283746510293849}
+  - component: {fileID: 4109283746510293850}
+  - component: {fileID: 4109283746510293851}
+  m_Layer: 0
+  m_Name: OpticalGlowRing
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4109283746510293848
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4109283746510293847}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 12, y: 12, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &4109283746510293849
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4109283746510293847}
+  m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &4109283746510293850
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4109283746510293847}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 2
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 26b2772ffeac4d6db68f5634283191ff, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 0
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &4109283746510293851
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4109283746510293847}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2fc8f611ce234302abb652f925cf180d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OpticalGlowRingController
+  colorPreset: 0
+  targetLight: {fileID: 0}
+  scaleIntensityWithLight: 1
+  referenceLightIntensity: 1.5
+  fadeWithLightEnabled: 1
+  innerColor: {r: 0.14, g: 0.32, b: 1.25, a: 1}
+  coreColor: {r: 0.2, g: 0.4, b: 1.4, a: 1}
+  outerColor: {r: 0.06, g: 0.14, b: 0.9, a: 1}
+  chromaticShift: 0.16
+  ringWorldDiameter: 12
+  ringRadius: 0.76
+  ringThickness: 0.056
+  aspectRatio: 1
+  edgeSharpness: 2.45
+  apronStrength: 0.18
+  innerAmbientGlow: 0
+  striationDensity: 300
+  striationStrength: 0.52
+  striationLengthVar: 0.25
+  microRingStrength: 0
+  angleOffset: 0
+  overallIntensity: 1.05
+  directionalBias: 0.15
+  directionalAngle: 0
+  visibility: 1
+  framingDamping: 0.18
+  maxOutputLuma: 8
+  rotationSpeed: 0.02
+  shimmerSpeed: 0.35
+  pulseSpeed: 0.6
+  pulseStrength: 0.04
+  orientationMode: 2
+  depthTestMode: 8
+  maintainAngularSize: 0
+  referenceDistance: 20
+  screenHaloScale: 0.42
+  offAxisRampEnd: 0.72
+  offAxisParallax: 0.24
+  ellipseDeformStrength: 0.34
+  radialChromaticAberration: 0.35
+  offAxisRadiusVar: 0.08
+  offAxisSoftnessVar: 0.3
+  edgeFadeStart: 0.85
+  edgeFadeEnd: 1.25
+  arcSign: 1
+  arcStartDist: 0.04
+  arcEndDist: 0.35
+  arcMaxCutoff: 0.25
+  arcFeather: 0.2
+  apertureClipStrength: 0.5
+  apertureRadius: 0.42
+  apertureFeather: 0.12
+  ghostIntensity: 0.22
+  ghostScale: 1
+  ghostFactors: {x: 0.35, y: 0.72, z: 1.18, w: 1.65}
+  distanceFadeEnabled: 0
+  nearFadeEnd: 1.5
+  nearFadeStart: 6
+  farFadeStart: 150
+  farFadeEnd: 400
+  proximityScaleMin: 0.25
+  occluderEnabled: 0
+  occluderTransform: {fileID: 0}
+  occluderRadius: 1
+  ringRenderer: {fileID: 4109283746510293850}

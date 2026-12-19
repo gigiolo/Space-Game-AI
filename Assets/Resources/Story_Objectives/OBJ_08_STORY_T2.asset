@@ -16,7 +16,7 @@ MonoBehaviour:
   orderIndex: 8
   storyPhase: 2
   title: Esplora Gigante Gassoso Kelvin
-  description: Completa le scansioni del settore Storia nel Tier 2 per sbloccare
+  description: Completa le scansioni del settore Storia nella Fascia 2 per sbloccare
     il Capitolo 3.
   objectiveType: 8
   targetIntValue: 4

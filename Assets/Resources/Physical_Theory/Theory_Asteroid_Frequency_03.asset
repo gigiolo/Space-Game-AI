@@ -14,13 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Asteroid_Frequency_03
   theoryName: Meccanica spaziale rivoluzionaria
-  discoveryLog: "Permette di sfruttare i campi gravitazionali dei corpi celesti pi\xF9
-    grandi"
+  discoveryLog: Deflessione orbitale selettiva per convogliare sciami asteroidali ricchi.
   icon: {fileID: 21300000, guid: b95d0725b0143374d8617e052185d4f2, type: 3}
   rarity: 2
-  dropWeight: 10
+  dropWeight: 100
   baseDataRequired: 8
   baseIridiumCost: 40
   bonusType: 6
-  baseBonusValue: 1
-  bonusPerLevel: 0.25
+  baseBonusValue: 1.2
+  bonusPerLevel: 0.65000000000000002

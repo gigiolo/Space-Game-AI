@@ -140,7 +140,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: New Text
+  m_text: Nuovo Testo
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -306,7 +306,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5595692647141344005, guid: 6a419a0232a7e344eb4dddd49f57b8d4, type: 3}
       propertyPath: m_text
-      value: Claim
+      value: Riscuoti
       objectReference: {fileID: 0}
     - target: {fileID: 5595692647141344005, guid: 6a419a0232a7e344eb4dddd49f57b8d4, type: 3}
       propertyPath: m_fontColor32.rgba

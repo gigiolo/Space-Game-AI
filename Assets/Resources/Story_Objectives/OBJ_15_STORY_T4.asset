@@ -16,7 +16,7 @@ MonoBehaviour:
   orderIndex: 15
   storyPhase: 4
   title: Esplora Stella Remota Helios Prime
-  description: Completa le scansioni di Helios Prime nel Tier 4 per sbloccare il
+  description: Completa le scansioni di Helios Prime nella Fascia 4 per sbloccare il
     Capitolo 5.
   objectiveType: 8
   targetIntValue: 6

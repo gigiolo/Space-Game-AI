@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using BreakInfinity;
@@ -92,7 +93,7 @@ public class InterplanetaryTransitManager : MonoBehaviour
     [SerializeField] private float phase4ExitDockDuration = 2.4f;
 
     [Header("--- OTTICA RELATIVISTICA JAMES–THORNE (WORMHOLE) ---")]
-    [Tooltip("Semi-lunghezza normalizzata del collo cilindrico (a / rho). Valori > 0 generano gli anelli concentrici 360° stile Interstellar.")]
+    [Tooltip("Semi-lunghezza normalizzata del collo cilindrico (a / rho). 0 = porta sferica pura stile Ellis/SpaceEngine senza parte cilindrica.")]
     [Range(0.0f, 3.5f)]
     [SerializeField] private float wormholeNeckHalfLengthRatio = WormholeGeodesicLutGenerator.DefaultNeckHalfLengthRatio;
 
@@ -102,11 +103,11 @@ public class InterplanetaryTransitManager : MonoBehaviour
 
     [Tooltip("Dispersione cromatica RGB lungo la caustica della sfera di fotoni.")]
     [Range(0.0f, 0.06f)]
-    [SerializeField] private float wormholeChromaticAberration = 0.015f;
+    [SerializeField] private float wormholeChromaticAberration = 0.009f;
 
     [Tooltip("Intensità del bagliore relativistico lungo gli anelli di Einstein sulla caustica.")]
     [Range(0.0f, 2.5f)]
-    [SerializeField] private float wormholePhotonRingGlow = 0.85f;
+    [SerializeField] private float wormholePhotonRingGlow = 0.22f;
 
     [Tooltip("Risoluzione delle Cubemap dinamiche per la cattura dei due universi (Universo A / B).")]
     [SerializeField] private int wormholeCubemapResolution = WormholeUniverseCapture.DefaultCubemapResolution;
@@ -136,8 +137,41 @@ public class InterplanetaryTransitManager : MonoBehaviour
     [SerializeField] private float verticalOffsetDistance = 5.0f;
     [SerializeField] private bool invertTangentialDirection = false;
 
+    [Header("--- CAMERA LIBERA DURANTE IL VIAGGIO WORMHOLE ---")]
+    [Tooltip("Consente al giocatore di ruotare e zoomare la camera durante l'animazione del Wormhole.")]
+    [SerializeField] private bool allowFreeCameraDuringTransit = true;
+
+    [Tooltip("Inclinazione verticale massima (gradi) rispetto alla traiettoria base durante il viaggio.")]
+    [Range(15f, 85f)]
+    [SerializeField] private float transitCamMaxPitchOffset = 80f;
+
+    [Tooltip("Distanza minima della camera dalla stazione durante la rotazione libera nel viaggio.")]
+    [SerializeField] private float transitCamMinDistance = 2.4f;
+
+    [Tooltip("Fattore minimo di zoom rispetto alla distanza cinematica corrente.")]
+    [Range(0.35f, 1.0f)]
+    [SerializeField] private float transitCamZoomScaleMin = 0.55f;
+
+    [Tooltip("Fattore massimo di zoom rispetto alla distanza cinematica corrente.")]
+    [Range(1.0f, 3.5f)]
+    [SerializeField] private float transitCamZoomScaleMax = 2.2f;
+
+    [Tooltip("Fluidità (damping) della rotazione e zoom manuale durante il viaggio.")]
+    [SerializeField] private float transitCamDamping = 7.0f;
+
+    [Tooltip("Margine minimo di sicurezza attorno alla sfera del pianeta (atmosfera/anelli inclusi).")]
+    [SerializeField] private float transitCamPlanetPadding = 1.4f;
+
     private bool _isLaunchSequenceInProgress = false;
     private bool _arrivalCommittedForCurrentJump = false;
+    private float _transitCamTargetYaw = 0f;
+    private float _transitCamCurrentYaw = 0f;
+    private float _transitCamTargetPitch = 0f;
+    private float _transitCamCurrentPitch = 0f;
+    private float _transitCamTargetZoomScale = 1f;
+    private float _transitCamCurrentZoomScale = 1f;
+    private bool _transitCamTouchBlockedByUI = false;
+    private bool _transitCamMouseBlockedByUI = false;
     private GameObject _departurePlanetObj;
     private GameObject _activeWormholeInstance;
     private GameObject _activeExitWormholeInstance;
@@ -292,9 +326,7 @@ public class InterplanetaryTransitManager : MonoBehaviour
         {
             if (PlanetManager.Instance != null && PlanetManager.Instance.planets != null && PlanetManager.Instance.planets.Count > 0)
             {
-                int targetIdx = !string.IsNullOrEmpty(data.targetPlanetId)
-                    ? PlanetManager.Instance.planets.FindIndex(p => p != null && p.planetName.Equals(data.targetPlanetId, StringComparison.OrdinalIgnoreCase))
-                    : -1;
+                int targetIdx = ResolvePlanetIndexById(PlanetManager.Instance.planets, data.targetPlanetId);
 
                 if (targetIdx >= 0)
                 {
@@ -343,6 +375,24 @@ public class InterplanetaryTransitManager : MonoBehaviour
         SaveManager.Save(data);
     }
 
+    private static int ResolvePlanetIndexById(List<PlanetData> planets, string planetId)
+    {
+        if (planets == null || planets.Count == 0 || string.IsNullOrEmpty(planetId)) return -1;
+
+        int directMatch = planets.FindIndex(p => p != null && p.planetName.Equals(planetId, StringComparison.OrdinalIgnoreCase));
+        if (directMatch >= 0) return directMatch;
+
+        string normalized = planetId.Trim().ToLowerInvariant();
+        if (normalized == "earth" && planets.Count > 0) return 0;
+        if (normalized == "mars" && planets.Count > 1) return 1;
+        if (normalized.StartsWith("planet_") && int.TryParse(normalized.Substring("planet_".Length), out int legacyNum))
+        {
+            int idx = legacyNum - 1;
+            if (idx >= 0 && idx < planets.Count) return idx;
+        }
+        return -1;
+    }
+
     public bool IsPropulsionModuleComplete()
     {
         if (debugOverridePropulsionComplete) return true;
@@ -361,7 +411,10 @@ public class InterplanetaryTransitManager : MonoBehaviour
 
         if (!IsPropulsionModuleComplete())
         {
-            Debug.LogWarning("[InterplanetaryTransitManager] Impossibile attivare il Wormhole: Energy Production Value insufficiente.");
+            string reason = (PlanetManager.Instance != null && PlanetManager.Instance.IsPlanetValueRequirementMet() && !PlanetManager.Instance.IsSectorRequirementMet())
+                ? $"Esplora almeno 1 Settore Sonda Tier {PlanetManager.Instance.GetRequiredSectorTierForCurrentPlanet()}."
+                : "Energy Production Value insufficiente.";
+            Debug.LogWarning($"[InterplanetaryTransitManager] Impossibile attivare il Wormhole: {reason}");
             return false;
         }
 
@@ -690,11 +743,427 @@ public class InterplanetaryTransitManager : MonoBehaviour
 
         return pos;
     }
+
+    /// <summary>
+    /// Verifica se il segmento [start, end] interseca o entra nella sfera (center, radius).
+    /// </summary>
+    public static bool SegmentIntersectsSphere(Vector3 start, Vector3 end, Vector3 center, float radius)
+    {
+        float rSq = radius * radius;
+        Vector3 seg = end - start;
+        float segLenSq = seg.sqrMagnitude;
+        if (segLenSq < 1e-8f)
+        {
+            return (start - center).sqrMagnitude < rSq;
+        }
+
+        float t = Mathf.Clamp01(Vector3.Dot(center - start, seg) / segLenSq);
+        Vector3 closest = start + seg * t;
+        return (closest - center).sqrMagnitude < rSq;
+    }
+
+    /// <summary>
+    /// Applica un offset orbitale libero (yaw 360°, pitch, zoom) sopra la posa cinematica base.
+    /// Con yaw=0, pitch=0, zoomScale=1 restituisce esattamente baseCamPos e l'up ortonormale.
+    /// </summary>
+    public static Vector3 ComputeFreeOrbitCameraPosition(
+        Vector3 baseCamPos,
+        Vector3 lookTarget,
+        Vector3 baseUp,
+        float yawDeg,
+        float pitchDeg,
+        float zoomScale,
+        float minDistance,
+        float maxZoomScale,
+        Vector3 fallbackRight,
+        out Vector3 orbitedUp)
+    {
+        Vector3 baseOffset = baseCamPos - lookTarget;
+        float baseDist = baseOffset.magnitude;
+        Vector3 baseBackDir = baseDist > 0.0001f ? (baseOffset / baseDist) : Vector3.back;
+        Vector3 baseFwd = -baseBackDir;
+
+        Vector3 safeUp = baseUp.sqrMagnitude > 0.0001f ? baseUp.normalized : Vector3.up;
+        Vector3 right = Vector3.Cross(safeUp, baseFwd);
+        if (right.sqrMagnitude < 0.0001f)
+        {
+            right = fallbackRight.sqrMagnitude > 0.0001f ? fallbackRight.normalized : Vector3.right;
+        }
+        right.Normalize();
+        Vector3 orthoUp = Vector3.Cross(baseFwd, right).normalized;
+
+        if (Mathf.Abs(yawDeg) < 0.0001f && Mathf.Abs(pitchDeg) < 0.0001f && Mathf.Abs(zoomScale - 1f) < 0.0001f)
+        {
+            orbitedUp = orthoUp;
+            return baseCamPos;
+        }
+
+        Quaternion yawRot = Quaternion.AngleAxis(yawDeg, orthoUp);
+        Vector3 pitchAxis = yawRot * right;
+        Quaternion pitchRot = Quaternion.AngleAxis(pitchDeg, pitchAxis);
+
+        Vector3 orbitedBackDir = (pitchRot * (yawRot * baseBackDir)).normalized;
+        orbitedUp = (pitchRot * (yawRot * orthoUp)).normalized;
+
+        float safeBaseDist = Mathf.Max(minDistance, baseDist);
+        float maxDist = Mathf.Max(minDistance, safeBaseDist * Mathf.Max(1f, maxZoomScale));
+        float desiredDist = Mathf.Clamp(baseDist * Mathf.Max(0.1f, zoomScale), minDistance, maxDist);
+
+        return lookTarget + (orbitedBackDir * desiredDist);
+    }
+
+    /// <summary>
+    /// Impedisce alla camera di penetrare o attraversare (anti-tunneling) la sfera di sicurezza del pianeta.
+    /// Quando la stazione si è allontanata dal pianeta, un eventuale passaggio attraverso il centro viene deviato
+    /// fluidamente sul lato esterno (preferredSideDir) evitando ribaltamenti improvvisi o passaggi attraverso il pianeta.
+    /// </summary>
+    public static Vector3 ResolvePlanetCollision(
+        Vector3 desiredPos,
+        Vector3 prevPos,
+        Vector3 planetPos,
+        float minClearance,
+        Vector3 fallbackSideAxis,
+        Vector3? stationPos = null)
+    {
+        float safeRadius = Mathf.Max(0.1f, minClearance);
+        Vector3 sideAxis = fallbackSideAxis.sqrMagnitude > 1e-6f ? fallbackSideAxis.normalized : Vector3.right;
+
+        bool hasStationSep = false;
+        Vector3 preferredSideDir = sideAxis;
+        if (stationPos.HasValue)
+        {
+            Vector3 toStation = stationPos.Value - planetPos;
+            float sep = toStation.magnitude;
+            if (sep > 0.25f)
+            {
+                hasStationSep = true;
+                Vector3 planetToStationDir = toStation / sep;
+                Vector3 prevLateral = Vector3.ProjectOnPlane(prevPos - planetPos, planetToStationDir);
+                if (prevLateral.sqrMagnitude > 0.0025f)
+                {
+                    preferredSideDir = prevLateral.normalized;
+                }
+                else
+                {
+                    Vector3 fallbackLat = Vector3.ProjectOnPlane(sideAxis, planetToStationDir);
+                    preferredSideDir = fallbackLat.sqrMagnitude > 1e-6f ? fallbackLat.normalized : sideAxis;
+                }
+            }
+        }
+
+        // 1. Endpoint anti-penetration
+        Vector3 resolvedPos = desiredPos;
+        Vector3 fromPlanet = resolvedPos - planetPos;
+        float distFromPlanet = fromPlanet.magnitude;
+        if (distFromPlanet < safeRadius)
+        {
+            Vector3 pushDir;
+            if (distFromPlanet < 0.001f)
+            {
+                pushDir = preferredSideDir;
+            }
+            else
+            {
+                Vector3 radialDir = fromPlanet / distFromPlanet;
+                if (hasStationSep && distFromPlanet < safeRadius * 0.55f)
+                {
+                    float blend = Mathf.InverseLerp(safeRadius * 0.55f, 0f, distFromPlanet);
+                    Vector3 blended = Vector3.Slerp(radialDir, preferredSideDir, blend * 0.85f);
+                    pushDir = blended.sqrMagnitude > 1e-6f ? blended.normalized : preferredSideDir;
+                }
+                else
+                {
+                    pushDir = radialDir;
+                }
+            }
+            resolvedPos = planetPos + pushDir * safeRadius;
+        }
+
+        // 2. Protezione anti-tunneling sul segmento [prevPos, resolvedPos]
+        Vector3 prevFromPlanet = prevPos - planetPos;
+        float prevDist = prevFromPlanet.magnitude;
+        if (prevDist < safeRadius)
+        {
+            return resolvedPos;
+        }
+
+        if (SegmentIntersectsSphere(prevPos, resolvedPos, planetPos, safeRadius - 0.001f))
+        {
+            Vector3 prevNormal = prevFromPlanet / prevDist;
+            Vector3 move = resolvedPos - prevPos;
+            float radialComp = Vector3.Dot(move, prevNormal);
+            Vector3 tangentMove = move - prevNormal * radialComp;
+
+            if (tangentMove.sqrMagnitude < 0.0001f)
+            {
+                // Movimento radiale/antipodale attraverso il centro: scorri lateralmente attorno al pianeta
+                Vector3 sideTangent = Vector3.ProjectOnPlane(preferredSideDir, prevNormal);
+                if (sideTangent.sqrMagnitude < 1e-6f)
+                {
+                    Vector3 alt = Mathf.Abs(Vector3.Dot(prevNormal, Vector3.up)) < 0.9f ? Vector3.up : Vector3.right;
+                    sideTangent = Vector3.ProjectOnPlane(alt, prevNormal);
+                }
+                float slideLen = Mathf.Clamp(move.magnitude, 0f, safeRadius * 0.35f);
+                tangentMove = sideTangent.normalized * slideLen;
+            }
+            else if (move.magnitude > tangentMove.magnitude * 1.001f)
+            {
+                float targetStepLen = Mathf.Min(move.magnitude, Mathf.Max(tangentMove.magnitude, safeRadius * 0.45f));
+                tangentMove = tangentMove.normalized * targetStepLen;
+            }
+
+            Vector3 candidate = prevPos + tangentMove + prevNormal * Mathf.Max(0f, radialComp);
+            Vector3 candFromPlanet = candidate - planetPos;
+            float candDist = candFromPlanet.magnitude;
+            if (candDist < safeRadius)
+            {
+                candidate = planetPos + (candDist > 1e-6f ? candFromPlanet.normalized : prevNormal) * safeRadius;
+            }
+            resolvedPos = candidate;
+        }
+
+        return resolvedPos;
+    }
+    #endregion
+
+    #region Camera Libera Durante il Viaggio Wormhole
+    private void ResetTransitCameraOffset()
+    {
+        _transitCamTargetYaw = 0f;
+        _transitCamCurrentYaw = 0f;
+        _transitCamTargetPitch = 0f;
+        _transitCamCurrentPitch = 0f;
+        _transitCamTargetZoomScale = 1f;
+        _transitCamCurrentZoomScale = 1f;
+        _transitCamTouchBlockedByUI = false;
+        _transitCamMouseBlockedByUI = false;
+    }
+
+    private void HandleTransitCameraInput(float dt)
+    {
+        if (!allowFreeCameraDuringTransit) return;
+
+        PlanetOrbitCamera orbitCam = PlanetOrbitCamera.Instance;
+        float hSens = orbitCam != null ? orbitCam.sensitivity : 0.2f;
+        float vSens = orbitCam != null && orbitCam.verticalSensitivity > 0f ? orbitCam.verticalSensitivity : hSens;
+        bool invertV = orbitCam != null && orbitCam.invertVertical;
+        bool allowZoom = orbitCam == null || orbitCam.enableZoom;
+        float zoomMouseSens = orbitCam != null ? orbitCam.zoomSensitivityMouse * 0.25f : 0.75f;
+        float zoomTouchSens = orbitCam != null ? orbitCam.zoomSensitivityTouch * 0.28f : 0.0022f;
+
+        if (Input.touchCount == 0)
+        {
+            _transitCamTouchBlockedByUI = false;
+        }
+        if (!Input.GetMouseButton(0) && !Input.GetMouseButton(1))
+        {
+            _transitCamMouseBlockedByUI = false;
+        }
+
+        if (Input.touchCount > 0)
+        {
+            bool anyTouchOverUI = EnergyHoldButtonHandler.IsAnyHeld;
+            if (!anyTouchOverUI && UnityEngine.EventSystems.EventSystem.current != null)
+            {
+                for (int i = 0; i < Input.touchCount; i++)
+                {
+                    if (UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject(Input.GetTouch(i).fingerId))
+                    {
+                        anyTouchOverUI = true;
+                        break;
+                    }
+                }
+            }
+
+            if (Input.GetTouch(0).phase == TouchPhase.Began && anyTouchOverUI)
+            {
+                _transitCamTouchBlockedByUI = true;
+            }
+
+            if (!_transitCamTouchBlockedByUI && !anyTouchOverUI)
+            {
+                if (Input.touchCount == 1)
+                {
+                    Touch touch = Input.GetTouch(0);
+                    if (touch.phase == TouchPhase.Moved)
+                    {
+                        _transitCamTargetYaw += touch.deltaPosition.x * hSens;
+                        float vDelta = touch.deltaPosition.y * vSens;
+                        _transitCamTargetPitch += invertV ? vDelta : -vDelta;
+                        _transitCamTargetPitch = Mathf.Clamp(_transitCamTargetPitch, -transitCamMaxPitchOffset, transitCamMaxPitchOffset);
+                    }
+                }
+                else if (Input.touchCount >= 2 && allowZoom)
+                {
+                    Touch t0 = Input.GetTouch(0);
+                    Touch t1 = Input.GetTouch(1);
+                    if (t0.phase == TouchPhase.Moved || t1.phase == TouchPhase.Moved)
+                    {
+                        Vector2 prev0 = t0.position - t0.deltaPosition;
+                        Vector2 prev1 = t1.position - t1.deltaPosition;
+                        float deltaDist = Vector2.Distance(t0.position, t1.position) - Vector2.Distance(prev0, prev1);
+                        _transitCamTargetZoomScale = Mathf.Clamp(
+                            _transitCamTargetZoomScale - deltaDist * zoomTouchSens,
+                            transitCamZoomScaleMin,
+                            transitCamZoomScaleMax);
+                    }
+                }
+            }
+        }
+        else
+        {
+            bool isPointerOverUI = EnergyHoldButtonHandler.IsAnyHeld ||
+                (UnityEngine.EventSystems.EventSystem.current != null &&
+                 UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject());
+
+            if ((Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1)) && isPointerOverUI)
+            {
+                _transitCamMouseBlockedByUI = true;
+            }
+
+            if (!_transitCamMouseBlockedByUI && !isPointerOverUI)
+            {
+                if (allowZoom)
+                {
+                    float rawScroll = Input.mouseScrollDelta.y;
+                    float axisScroll = Input.GetAxis("Mouse ScrollWheel");
+                    float scroll = Mathf.Abs(rawScroll) > 0.01f ? (rawScroll * 0.2f) : axisScroll;
+                    if (Mathf.Abs(scroll) > 0.0001f)
+                    {
+                        _transitCamTargetZoomScale = Mathf.Clamp(
+                            _transitCamTargetZoomScale - scroll * zoomMouseSens,
+                            transitCamZoomScaleMin,
+                            transitCamZoomScaleMax);
+                    }
+                }
+
+                if (Input.GetMouseButton(0))
+                {
+                    bool isShiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                    if (isShiftHeld && allowZoom)
+                    {
+                        float deltaY = Input.GetAxis("Mouse Y");
+                        _transitCamTargetZoomScale = Mathf.Clamp(
+                            _transitCamTargetZoomScale - deltaY * (zoomMouseSens * 0.5f),
+                            transitCamZoomScaleMin,
+                            transitCamZoomScaleMax);
+                    }
+                    else
+                    {
+                        _transitCamTargetYaw += Input.GetAxis("Mouse X") * hSens * 5.0f;
+                        float vDelta = Input.GetAxis("Mouse Y") * vSens * 5.0f;
+                        _transitCamTargetPitch += invertV ? vDelta : -vDelta;
+                        _transitCamTargetPitch = Mathf.Clamp(_transitCamTargetPitch, -transitCamMaxPitchOffset, transitCamMaxPitchOffset);
+                    }
+                }
+                else if (Input.GetMouseButton(1) && allowZoom)
+                {
+                    float deltaY = Input.GetAxis("Mouse Y");
+                    _transitCamTargetZoomScale = Mathf.Clamp(
+                        _transitCamTargetZoomScale - deltaY * (zoomMouseSens * 0.5f),
+                        transitCamZoomScaleMin,
+                        transitCamZoomScaleMax);
+                }
+            }
+        }
+
+        float damp = Mathf.Clamp01(dt * Mathf.Max(0.5f, transitCamDamping));
+        _transitCamCurrentYaw = Mathf.Lerp(_transitCamCurrentYaw, _transitCamTargetYaw, damp);
+        _transitCamCurrentPitch = Mathf.Lerp(_transitCamCurrentPitch, _transitCamTargetPitch, damp);
+        _transitCamCurrentZoomScale = Mathf.Lerp(_transitCamCurrentZoomScale, _transitCamTargetZoomScale, damp);
+    }
+
+    private void ApplyTransitCameraPose(
+        Camera mainCam,
+        Vector3 baseCamPos,
+        Vector3 baseLookTarget,
+        Vector3 baseUp,
+        Vector3 lateralAxis,
+        float minOrbitDist,
+        ref Vector3 prevCamPos,
+        bool enforcePlanetAvoidance,
+        Vector3 planetPos,
+        float planetMinClearance,
+        Vector3? stationPos,
+        bool enforcePortalAvoidance,
+        Vector3 portalCenter,
+        float portalMinClearance,
+        out Vector3 finalCamPos,
+        out Quaternion finalCamRot)
+    {
+        Vector3 orbitedUp;
+        if (allowFreeCameraDuringTransit)
+        {
+            finalCamPos = ComputeFreeOrbitCameraPosition(
+                baseCamPos,
+                baseLookTarget,
+                baseUp,
+                _transitCamCurrentYaw,
+                _transitCamCurrentPitch,
+                _transitCamCurrentZoomScale,
+                minOrbitDist,
+                transitCamZoomScaleMax,
+                lateralAxis,
+                out orbitedUp);
+        }
+        else
+        {
+            finalCamPos = baseCamPos;
+            orbitedUp = baseUp.sqrMagnitude > 0.0001f ? baseUp.normalized : Vector3.up;
+        }
+
+        // Evita di entrare dentro la sfera opaca del portale prima dell'attivazione della cupola geodetica
+        if (enforcePortalAvoidance && portalMinClearance > 0.05f)
+        {
+            Vector3 fromPortal = finalCamPos - portalCenter;
+            float distPortal = fromPortal.magnitude;
+            if (distPortal < portalMinClearance)
+            {
+                Vector3 pushDir = distPortal > 0.0001f ? (fromPortal / distPortal) : -lateralAxis;
+                finalCamPos = portalCenter + pushDir * portalMinClearance;
+            }
+        }
+
+        // Garanzia finale anti-attraversamento del pianeta (vecchio pianeta in Fase 1/2, nuovo pianeta in Fase 4)
+        if (enforcePlanetAvoidance)
+        {
+            finalCamPos = ResolvePlanetCollision(
+                finalCamPos,
+                prevCamPos,
+                planetPos,
+                planetMinClearance,
+                lateralAxis,
+                stationPos);
+        }
+
+        Vector3 lookDir = (baseLookTarget - finalCamPos).sqrMagnitude > 0.0001f
+            ? (baseLookTarget - finalCamPos).normalized
+            : (baseLookTarget - baseCamPos).normalized;
+        if (lookDir.sqrMagnitude < 0.0001f) lookDir = Vector3.forward;
+
+        Vector3 safeUp = Vector3.ProjectOnPlane(orbitedUp, lookDir);
+        if (safeUp.sqrMagnitude < 0.0001f)
+        {
+            safeUp = Vector3.ProjectOnPlane(baseUp, lookDir);
+        }
+        if (safeUp.sqrMagnitude < 0.0001f) safeUp = Vector3.up;
+
+        finalCamRot = Quaternion.LookRotation(lookDir, safeUp.normalized);
+
+        if (mainCam != null)
+        {
+            mainCam.transform.position = finalCamPos;
+            mainCam.transform.rotation = finalCamRot;
+        }
+
+        prevCamPos = finalCamPos;
+    }
     #endregion
 
     private IEnumerator WormholeJumpSequenceRoutine()
     {
         _arrivalCommittedForCurrentJump = false;
+        ResetTransitCameraOffset();
         EnsureDeparturePlanetReference();
         OrbitalStructure station = FindFirstObjectByType<OrbitalStructure>();
         Camera mainCam = PlanetOrbitCamera.Instance != null
@@ -789,7 +1258,6 @@ public class InterplanetaryTransitManager : MonoBehaviour
         float camPerpDist = Mathf.Max(5.8f, stationRadius * 4.0f, departurePlanetRadius * 4.6f);
 
         Vector3 camPerpPos = stationStartPos - (travelAxis * camPerpDist);
-        Quaternion camPerpRot = Quaternion.LookRotation(travelAxis, upAxis);
 
         // Posizione imboccatura Wormhole davanti lungo l'asse normale (nessuna collisione col pianeta)
         float effectiveMouthDist = Mathf.Max(wormholeMouthDistance, departurePlanetRadius * 3.0f + tunnelRadius * 1.25f);
@@ -864,16 +1332,23 @@ public class InterplanetaryTransitManager : MonoBehaviour
         Vector3 camStartLookTarget = camStartPos + (camStartRot * Vector3.forward) * camStartDist;
 
         float dur1 = Mathf.Max(0.4f, phase1OpenDuration);
+        float minStationCamDist = Mathf.Max(transitCamMinDistance, stationRadius * 1.25f);
+        float phase1PlanetClearance = departurePlanetRadius + Mathf.Max(1.0f, transitCamPlanetPadding);
+        Vector3 prevCamPos = camStartPos;
         float elapsed = 0f;
         while (elapsed < dur1)
         {
-            elapsed += Time.deltaTime;
+            float dt = Time.deltaTime;
+            elapsed += dt;
             float u = Mathf.Clamp01(elapsed / dur1);
+
+            HandleTransitCameraInput(dt);
 
             // Il Wormhole cresce nella prima parte della fase, ben visibile a fianco al pianeta
             float whT = Mathf.Clamp01(u / 0.72f);
             float whEase = 1f - Mathf.Pow(1f - whT, 3f);
             float currentWormholeScale = Mathf.Lerp(0.05f, wormholeScale, whEase);
+            float currentSphereRadius = Mathf.Max(0.1f, currentWormholeScale * 0.5f);
             if (entranceWormhole != null)
             {
                 entranceWormhole.transform.localScale = Vector3.one * currentWormholeScale;
@@ -883,34 +1358,42 @@ public class InterplanetaryTransitManager : MonoBehaviour
                 entranceDistortion.fixedDistortion = Mathf.Lerp(0.05f, wormholePeakDistortion * 0.65f, whEase);
             }
 
-            // La camera si porta sul piano perpendicolare all'anello (con il pianeta al centro)
+            // La camera si porta sul piano perpendicolare all'anello (con offset libero controllabile dal giocatore)
             float camT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((u - 0.15f) / 0.85f));
-            Vector3 camPos = camPerpPos;
-            if (mainCam != null)
+            Vector3 dir = Vector3.Slerp(camStartDir, -travelAxis, camT).normalized;
+            float dist = Mathf.Lerp(camStartDist, camPerpDist, camT);
+            Vector3 baseCamPos = stationStartPos + dir * dist;
+
+            // Sicurezza base per non intersecare il pianeta durante l'orbita della camera
+            Vector3 baseFromPlanet = baseCamPos - planetStartPos;
+            if (baseFromPlanet.magnitude < phase1PlanetClearance)
             {
-                Vector3 dir = Vector3.Slerp(camStartDir, -travelAxis, camT).normalized;
-                float dist = Mathf.Lerp(camStartDist, camPerpDist, camT);
-                camPos = stationStartPos + dir * dist;
-
-                // Sicurezza per non intersecare il pianeta durante l'orbita della camera
-                float minSafeDist = departurePlanetRadius + 1.4f;
-                Vector3 fromPlanet = camPos - planetStartPos;
-                if (fromPlanet.magnitude < minSafeDist)
-                {
-                    camPos = planetStartPos + (fromPlanet.sqrMagnitude > 0.001f ? fromPlanet.normalized : lateralAxis) * minSafeDist;
-                }
-
-                Vector3 lookTarget = Vector3.Lerp(camStartLookTarget, stationStartPos, camT);
-                Vector3 lookFwd = (lookTarget - camPos).sqrMagnitude > 0.0001f ? (lookTarget - camPos).normalized : travelAxis;
-                Quaternion rot = Quaternion.LookRotation(lookFwd, Vector3.Slerp(camStartRot * Vector3.up, upAxis, camT));
-
-                mainCam.transform.position = camPos;
-                mainCam.transform.rotation = rot;
+                baseCamPos = planetStartPos + (baseFromPlanet.sqrMagnitude > 0.001f ? baseFromPlanet.normalized : lateralAxis) * phase1PlanetClearance;
             }
+
+            Vector3 lookTarget = Vector3.Lerp(camStartLookTarget, stationStartPos, camT);
+            Vector3 baseUp = Vector3.Slerp(camStartRot * Vector3.up, upAxis, camT);
+
+            ApplyTransitCameraPose(
+                mainCam,
+                baseCamPos,
+                lookTarget,
+                baseUp,
+                lateralAxis,
+                minStationCamDist,
+                ref prevCamPos,
+                enforcePlanetAvoidance: true,
+                planetPos: planetStartPos,
+                planetMinClearance: phase1PlanetClearance,
+                stationPos: stationStartPos,
+                enforcePortalAvoidance: true,
+                portalCenter: wormholeSphereCenter,
+                portalMinClearance: currentSphereRadius * 1.15f,
+                out Vector3 camPos,
+                out _);
 
             if (_activeGeodesicController != null)
             {
-                float currentSphereRadius = Mathf.Max(0.1f, currentWormholeScale * 0.5f);
                 float distToSphere = Vector3.Distance(camPos, wormholeSphereCenter);
                 float rRatio = Mathf.Max(1.0f, distToSphere / currentSphereRadius);
                 float lCam = WormholeGeodesicLutGenerator.RadiusToNegativeCameraL(
@@ -930,11 +1413,6 @@ public class InterplanetaryTransitManager : MonoBehaviour
             yield return null;
         }
 
-        if (mainCam != null)
-        {
-            mainCam.transform.position = camPerpPos;
-            mainCam.transform.rotation = camPerpRot;
-        }
         if (entranceWormhole != null)
         {
             entranceWormhole.transform.localScale = Vector3.one * wormholeScale;
@@ -950,7 +1428,7 @@ public class InterplanetaryTransitManager : MonoBehaviour
         Vector3 camPhase2End = stationPhase2End - (travelAxis * camTunnelFollowDist) + obliqueOffset;
 
         float sidestepClearance = Mathf.Max(departurePlanetRadius + 2.5f, 3.6f);
-        float minPlanetClearance = departurePlanetRadius + 1.6f;
+        float minPlanetClearance = departurePlanetRadius + Mathf.Max(1.6f, transitCamPlanetPadding);
 
         bool geodesicSkyActivated = false;
         Vector3 handoffStartForward = travelAxis;
@@ -966,36 +1444,14 @@ public class InterplanetaryTransitManager : MonoBehaviour
             elapsed += dt;
             float u = Mathf.Clamp01(elapsed / dur2);
 
+            HandleTransitCameraInput(dt);
+
             // L'anello accelera dolcemente lungo l'asse normale (velocità continua verso la gola)
             float sCurve = u * u * (1.5f - 0.5f * u);
             Vector3 stationPos = Vector3.Lerp(stationStartPos, stationPhase2End, sCurve);
             if (station != null)
             {
                 station.transform.position = stationPos;
-            }
-
-            // La camera aggira lateralmente il pianeta, inquadra sempre la stazione, poi si avvicina obliquamente
-            Vector3 camPos = camPerpPos;
-            if (mainCam != null)
-            {
-                camPos = ComputePhase2CameraPosition(
-                    u,
-                    camPerpPos,
-                    camPhase2End,
-                    planetStartPos,
-                    travelAxis,
-                    lateralAxis,
-                    upAxis,
-                    sidestepClearance,
-                    effectiveMouthDist,
-                    minPlanetClearance);
-
-                float lookU = Mathf.SmoothStep(0.45f, 1.0f, u);
-                Vector3 lookTarget = stationPos + (travelAxis * Mathf.Lerp(0f, 0.25f, lookU)) - (lateralAxis * (tunnelRadius * 0.08f * lookU));
-                Vector3 lookDir = (lookTarget - camPos).sqrMagnitude > 0.0001f ? (lookTarget - camPos).normalized : travelAxis;
-
-                mainCam.transform.position = camPos;
-                mainCam.transform.rotation = Quaternion.LookRotation(lookDir, upAxis);
             }
 
             // Prima che la stazione entri dentro Wormhole_Sphere, passiamo senza stacco alla Cupola Geodetica 360°
@@ -1005,10 +1461,15 @@ public class InterplanetaryTransitManager : MonoBehaviour
             {
                 geodesicSkyActivated = true;
                 handoffStartU = Mathf.Min(0.95f, u);
-                Vector3 dirToSphere = wormholeSphereCenter - camPos;
+                Vector3 dirToSphere = wormholeSphereCenter - prevCamPos;
                 handoffStartForward = dirToSphere.sqrMagnitude > 0.0001f ? dirToSphere.normalized : travelAxis;
 
-                if (entranceWormhole != null)
+                if (_activeGeodesicController != null)
+                {
+                    _activeGeodesicController.SetPortalAndOuterLensActive(false);
+                    _activeGeodesicController.SetGeodesicSkyActive(true);
+                }
+                else if (entranceWormhole != null)
                 {
                     Transform sphereChild = entranceWormhole.transform.Find("Wormhole_Sphere");
                     if (sphereChild != null) sphereChild.gameObject.SetActive(false);
@@ -1018,11 +1479,42 @@ public class InterplanetaryTransitManager : MonoBehaviour
                 {
                     entranceDistortion.fixedDistortion = wormholePeakDistortion;
                 }
-                if (_activeGeodesicController != null)
-                {
-                    _activeGeodesicController.SetGeodesicSkyActive(true);
-                }
             }
+
+            // La camera aggira lateralmente il pianeta, inquadra sempre la stazione, poi si avvicina obliquamente
+            // (mantenendo sempre il controllo libero dell'utente e la collisione sicura col vecchio pianeta)
+            Vector3 baseCamPos = ComputePhase2CameraPosition(
+                u,
+                camPerpPos,
+                camPhase2End,
+                planetStartPos,
+                travelAxis,
+                lateralAxis,
+                upAxis,
+                sidestepClearance,
+                effectiveMouthDist,
+                minPlanetClearance);
+
+            float lookU = Mathf.SmoothStep(0.45f, 1.0f, u);
+            Vector3 lookTarget = stationPos + (travelAxis * Mathf.Lerp(0f, 0.25f, lookU)) - (lateralAxis * (tunnelRadius * 0.08f * lookU));
+
+            ApplyTransitCameraPose(
+                mainCam,
+                baseCamPos,
+                lookTarget,
+                upAxis,
+                lateralAxis,
+                minStationCamDist,
+                ref prevCamPos,
+                enforcePlanetAvoidance: true,
+                planetPos: planetStartPos,
+                planetMinClearance: minPlanetClearance,
+                stationPos: stationPos,
+                enforcePortalAvoidance: !geodesicSkyActivated,
+                portalCenter: wormholeSphereCenter,
+                portalMinClearance: tunnelRadius * 1.15f,
+                out Vector3 camPos,
+                out _);
 
             if (geodesicSkyActivated && entranceWormhole != null)
             {
@@ -1041,6 +1533,7 @@ public class InterplanetaryTransitManager : MonoBehaviour
             if (_activeGeodesicController != null)
             {
                 float camAxialFromCenter = Vector3.Dot(camPos - wormholeSphereCenter, travelAxis);
+                float minPhase2EndL = -Mathf.Max(0.45f, wormholeNeckHalfLengthRatio * 0.65f, wormholeTransitionWidthRatio * 0.70f);
                 float lCam;
                 if (camAxialFromCenter < -tunnelRadius)
                 {
@@ -1051,11 +1544,13 @@ public class InterplanetaryTransitManager : MonoBehaviour
                         WormholeGeodesicLutGenerator.DefaultThroatRadiusRatio,
                         wormholeNeckHalfLengthRatio,
                         wormholeTransitionWidthRatio);
+                    lCam = Mathf.Min(lCam, minPhase2EndL);
                 }
                 else
                 {
                     float insideT = Mathf.InverseLerp(-tunnelRadius, 0f, camAxialFromCenter);
-                    lCam = Mathf.Lerp(-wormholeNeckHalfLengthRatio, -wormholeNeckHalfLengthRatio * 0.65f, insideT);
+                    float edgeL = -Mathf.Max(wormholeNeckHalfLengthRatio, wormholeTransitionWidthRatio);
+                    lCam = Mathf.Lerp(edgeL, minPhase2EndL, insideT);
                 }
                 lastPhase2LCam = lCam;
 
@@ -1071,17 +1566,12 @@ public class InterplanetaryTransitManager : MonoBehaviour
                     whForward = Vector3.Slerp(handoffStartForward, travelAxis, alignFwdT).normalized;
                 }
 
-                // Rampa fluida pre-ingresso su Wormhole_Sphere: allinea il raggio di Universe B a psi_crit (1.0)
-                // e azzera il rim Fresnel prima dello switch alla Cupola 360° per eliminare ogni stacco visivo.
-                float preHandoffBlend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(handoffTriggerDist - 3.2f, handoffTriggerDist, distPastMouth));
-                float edgePsiFactor = Mathf.Lerp(1.06f, 1.0f, preHandoffBlend);
-                float rimIntensity = Mathf.Lerp(1.1f, 0.0f, preHandoffBlend);
-
+                // Allineamento ottico esatto al raggio critico (nessun Fresnel finto sul guscio sferico)
                 _activeGeodesicController.UpdateOpticalState(
                     lCam, whForward, camPos,
                     wormholeNeckHalfLengthRatio, wormholeTransitionWidthRatio,
                     wormholeChromaticAberration, wormholePhotonRingGlow,
-                    edgePsiFactor, rimIntensity);
+                    edgePsiFactor: 1.0f, rimIntensity: 0.0f);
             }
 
             yield return null;
@@ -1113,17 +1603,32 @@ public class InterplanetaryTransitManager : MonoBehaviour
         {
             station.transform.position = stationPhase3Start;
         }
-        if (mainCam != null)
         {
             Vector3 cStart = stationPhase3Start - (travelAxis * camTunnelFollowDist) + obliqueOffset;
             Vector3 lStart = stationPhase3Start + (travelAxis * 0.25f) - (lateralAxis * (tunnelRadius * 0.08f));
-            mainCam.transform.position = cStart;
-            mainCam.transform.rotation = Quaternion.LookRotation((lStart - cStart).normalized, upAxis);
+            prevCamPos = cStart;
+            ApplyTransitCameraPose(
+                mainCam,
+                cStart,
+                lStart,
+                upAxis,
+                lateralAxis,
+                minStationCamDist,
+                ref prevCamPos,
+                enforcePlanetAvoidance: false,
+                planetPos: planetStartPos,
+                planetMinClearance: 0f,
+                stationPos: stationPhase3Start,
+                enforcePortalAvoidance: false,
+                portalCenter: Vector3.zero,
+                portalMinClearance: 0f,
+                out _,
+                out _);
         }
 
         float dur3 = Mathf.Max(0.8f, phase3TunnelDuration);
 
-        float phase3StartL = Mathf.Min(lastPhase2LCam, -wormholeNeckHalfLengthRatio * 0.5f);
+        float phase3StartL = Mathf.Min(lastPhase2LCam, -Mathf.Max(0.45f, wormholeNeckHalfLengthRatio * 0.5f, wormholeTransitionWidthRatio * 0.70f));
         float phase3MidL = wormholeNeckHalfLengthRatio;
         float phase3EndL = Mathf.Max(14.0f, wormholeNeckHalfLengthRatio + 12.0f);
         bool arrivalCommitted = false;
@@ -1135,10 +1640,34 @@ public class InterplanetaryTransitManager : MonoBehaviour
             elapsed += dt;
             float u = Mathf.Clamp01(elapsed / dur3);
 
-            // Progressione fluida lungo il collo cilindrico (70% nel collo per ammirare anelli 360° e crescita Pianeta B,
-            // poi accelerazione fluida nella svasatura di uscita verso lo spazio piatto di Universo B)
+            HandleTransitCameraInput(dt);
+
+            // Senza parte cilindrica (a ~ 0): attraversamento C1 rallentato attorno alla soglia l = 0
+            // per far apprezzare il ribaltamento a 360° dei due universi prima dell'uscita in Universo B.
             float lCam;
-            if (u < 0.70f)
+            if (wormholeNeckHalfLengthRatio <= 0.05f)
+            {
+                const float uCross = 0.42f;
+                float negSpan = Mathf.Max(0.05f, -phase3StartL);
+                float slowSlope = Mathf.Min(1.2f, (negSpan / uCross) * 0.75f);
+
+                if (u <= uCross)
+                {
+                    float t = (uCross - u) / uCross;
+                    float linearTerm = slowSlope * uCross;
+                    float cubicTerm = Mathf.Max(0f, negSpan - linearTerm);
+                    lCam = -(linearTerm * t + cubicTerm * t * t * t);
+                }
+                else
+                {
+                    float remU = 1.0f - uCross;
+                    float t = (u - uCross) / remU;
+                    float linearTerm = slowSlope * remU;
+                    float cubicTerm = Mathf.Max(0f, phase3EndL - linearTerm);
+                    lCam = linearTerm * t + cubicTerm * t * t * t;
+                }
+            }
+            else if (u < 0.70f)
             {
                 float neckU = u / 0.70f;
                 lCam = Mathf.Lerp(phase3StartL, phase3MidL, neckU);
@@ -1165,21 +1694,32 @@ public class InterplanetaryTransitManager : MonoBehaviour
                 station.transform.position = stationPos;
             }
 
-            // Nell'ultimo quarto della traversata, la camera si riallinea sull'asse esatto di capturePosB
+            // Nell'ultimo quarto della traversata, la camera base si riallinea sull'asse esatto di capturePosB
             float centerAlignT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.70f, 1.0f, u));
             Vector3 currentOblique = Vector3.Lerp(obliqueOffset, Vector3.zero, centerAlignT);
 
-            Vector3 camPos = stationPos - (travelAxis * camTunnelFollowDist) + currentOblique;
-            if (mainCam != null)
-            {
-                Vector3 obliqueLook = stationPos + (travelAxis * 0.25f) - (lateralAxis * (tunnelRadius * 0.08f));
-                Vector3 alignedLook = planetStartPos;
-                Vector3 lookTarget = Vector3.Lerp(obliqueLook, alignedLook, centerAlignT);
-                Vector3 lookDir = (lookTarget - camPos).sqrMagnitude > 0.0001f ? (lookTarget - camPos).normalized : travelAxis;
+            Vector3 baseCamPos = stationPos - (travelAxis * camTunnelFollowDist) + currentOblique;
+            Vector3 obliqueLook = stationPos + (travelAxis * 0.25f) - (lateralAxis * (tunnelRadius * 0.08f));
+            Vector3 alignedLook = planetStartPos;
+            Vector3 lookTarget = Vector3.Lerp(obliqueLook, alignedLook, centerAlignT);
 
-                mainCam.transform.position = camPos;
-                mainCam.transform.rotation = Quaternion.LookRotation(lookDir, upAxis);
-            }
+            ApplyTransitCameraPose(
+                mainCam,
+                baseCamPos,
+                lookTarget,
+                upAxis,
+                lateralAxis,
+                minStationCamDist,
+                ref prevCamPos,
+                enforcePlanetAvoidance: false,
+                planetPos: planetStartPos,
+                planetMinClearance: 0f,
+                stationPos: stationPos,
+                enforcePortalAvoidance: false,
+                portalCenter: Vector3.zero,
+                portalMinClearance: 0f,
+                out Vector3 camPos,
+                out _);
 
             if (_activeGeodesicController != null)
             {
@@ -1212,9 +1752,9 @@ public class InterplanetaryTransitManager : MonoBehaviour
 
         Vector3 stationPhase4Start = stationPhase3End;
         float finalOrbitDist = GetFinalOrbitCameraDistance(stationRadius, arrivalPlanetRadius);
-        Vector3 camPhase4End = dockTargetPos - (travelAxis * finalOrbitDist);
         float camStartAxial = Vector3.Dot(camPhase3End - dockTargetPos, travelAxis);
         float camEndAxial = -finalOrbitDist;
+        float arrivalPlanetClearance = arrivalPlanetRadius + Mathf.Max(1.0f, transitCamPlanetPadding);
 
         bool geodesicSkyClosed = false;
         float dur4 = Mathf.Max(0.4f, phase4ExitDockDuration);
@@ -1222,8 +1762,11 @@ public class InterplanetaryTransitManager : MonoBehaviour
 
         while (elapsed < dur4)
         {
-            elapsed += Time.deltaTime;
+            float dt = Time.deltaTime;
+            elapsed += dt;
             float u = Mathf.Clamp01(elapsed / dur4);
+
+            HandleTransitCameraInput(dt);
 
             // La stazione avanza dolcemente fino ad ancorarsi al nuovo pianeta (completa al ~92% della fase)
             float dockT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.92f));
@@ -1236,16 +1779,28 @@ public class InterplanetaryTransitManager : MonoBehaviour
             }
 
             // La camera avanza perpendicolare dietro la stazione fino alla distanza orbitale finale
+            // (con rotazione libera e anti-attraversamento del nuovo pianeta)
             float camAxialT = Mathf.SmoothStep(0f, 1f, u);
             float camAxial = Mathf.Lerp(camStartAxial, camEndAxial, camAxialT);
-            Vector3 camPos = dockTargetPos + (travelAxis * camAxial);
+            Vector3 baseCamPos = dockTargetPos + (travelAxis * camAxial);
 
-            if (mainCam != null)
-            {
-                Vector3 lookDir = (dockTargetPos - camPos).sqrMagnitude > 0.0001f ? (dockTargetPos - camPos).normalized : travelAxis;
-                mainCam.transform.position = camPos;
-                mainCam.transform.rotation = Quaternion.LookRotation(lookDir, upAxis);
-            }
+            ApplyTransitCameraPose(
+                mainCam,
+                baseCamPos,
+                dockTargetPos,
+                upAxis,
+                lateralAxis,
+                minStationCamDist,
+                ref prevCamPos,
+                enforcePlanetAvoidance: true,
+                planetPos: planetStartPos,
+                planetMinClearance: arrivalPlanetClearance,
+                stationPos: stationPos,
+                enforcePortalAvoidance: false,
+                portalCenter: Vector3.zero,
+                portalMinClearance: 0f,
+                out Vector3 camPos,
+                out _);
 
             if (!geodesicSkyClosed)
             {
@@ -1269,12 +1824,6 @@ public class InterplanetaryTransitManager : MonoBehaviour
         }
 
         CleanupGeodesicSystem();
-
-        if (mainCam != null)
-        {
-            mainCam.transform.position = camPhase4End;
-            mainCam.transform.rotation = Quaternion.LookRotation(travelAxis, upAxis);
-        }
 
         FinalizeArrivalAndResumeOrbit(station, dockTargetPos, dockTargetRot, restoreImmediateCamera: false);
     }
@@ -1341,6 +1890,10 @@ public class InterplanetaryTransitManager : MonoBehaviour
         if (StationBonuses.Instance != null)
         {
             StationBonuses.Instance.ApplyAllBonuses();
+        }
+        if (DroneManager.Instance != null)
+        {
+            DroneManager.Instance.SyncMaxActiveTheories();
         }
 
         if (GameManager.Instance != null)
