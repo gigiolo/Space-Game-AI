@@ -36,6 +36,9 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
     [Tooltip("Luce opzionale del nucleo del condensatore.")]
     [SerializeField] private Light condenserLight = null;
 
+    [Tooltip("Crea automaticamente una Point Light leggera (no ombre, spenta su Low Quality) se non assegnata nel prefab.")]
+    [SerializeField] private bool autoCreateCoreLight = true;
+
     [Header("Guscio Geodesico Olografico (Esagoni & Pentagoni)")]
     [Tooltip("Abilita il guscio esterno arancione olografico semitrasparente a rete di esagoni e pentagoni.")]
     [SerializeField] private bool enableHexHoloShell = true;
@@ -73,12 +76,13 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
     [Tooltip("Intensità olografica del guscio al picco del moltiplicatore (arancione fisso).")]
     [SerializeField] private float hexShellBoostIntensity = 1.75f;
 
+    [Tooltip("Intensità del riflesso interno del nucleo sul guscio geodetico (a riposo -> boost).")]
+    [SerializeField] private float hexShellCoreBounceBase = 0.26f;
+    [SerializeField] private float hexShellCoreBounceBoost = 0.58f;
+
     [Header("Posizionamento Orbitale")]
     [Tooltip("Quota extra sopra il raggio superficiale al Polo Nord del pianeta.")]
     [SerializeField] private float northPoleClearance = 0.72f;
-
-    [Tooltip("Offset locale rispetto alla stazione durante la crociera interplanetaria.")]
-    [SerializeField] private Vector3 cruiseStationLocalOffset = new Vector3(0f, 0.55f, 0f);
 
     [Tooltip("Velocità base di rotazione del condensatore attorno al proprio asse (gradi/sec).")]
     [SerializeField] private float idleSpinSpeed = 24f;
@@ -194,8 +198,8 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
     [Tooltip("Moltiplicatore velocità di dissolvenza (opacità e dimensione) durante la deriva.")]
     [Range(0.5f, 4.0f)] [SerializeField] private float rejectFadeSpeed = 1.35f;
 
-    [Header("Nastri Elicoidali Continui (Opzionale / Disabilitabile)")]
-    [Tooltip("Abilita o disabilita i nastri elicoidali continui (spento di default in attesa della sostituzione con effetto più originale).")]
+    [Header("Nastri Elicoidali Continui (Legacy / Sostituito)")]
+    [Tooltip("Legacy: sostituito da EnergyConvergenceVFXController (scariche convergenti + flusso vorticoso concentrato). Lasciare spento salvo test.")]
     [SerializeField] private bool enableSpiralRibbons = false;
 
     [Tooltip("MeshRenderer dedicato ai nastri elicoidali continui (1 sola Draw Call).")]
@@ -223,6 +227,10 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
     [SerializeField] private float coronaEarlyScale = 0.35f;
     [SerializeField] private float coronaEndgameScale = 1.65f;
     [SerializeField] private float coronaBoostScaleAdd = 0.45f;
+
+    [Header("Scariche Convergenti & Flusso Concentrato")]
+    [Tooltip("Controller delle onde di plasma lungo le connessioni degli emitter e del fascio di comete concatenate verso il condensatore (creato automaticamente se non assegnato).")]
+    [SerializeField] private EnergyConvergenceVFXController convergenceVfx = null;
 
     private OrbitalStructure _orbitalStructure;
     private PlanetPopulationVisuals _populationVisuals;
@@ -271,11 +279,33 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
     public Vector3 GetSphereWorldCenter() => visualRoot != null ? visualRoot.transform.position : transform.position;
     public bool IsPlayingIntroReveal => _isPlayingIntroReveal;
     private float _ribbonSpinPhase = 0f;
+    private float _flowWavePhase = 0f;
+    private float _absorptionPulse = 0f;
+    private float _coreYawAngle = 0f;
+    private float _hexShellRelativeYaw = 0f;
+
+    // Ultimi parametri shader calcolati da UpdateFlowVfx, condivisi con EnergyConvergenceVFXController
+    private float _lastFlowMasterBrightness = 1.6f;
+    private float _lastFlowCoreSize = 0.25f;
+    private float _lastFlowCoreIntensity = 2.0f;
+    private float _lastFlowHaloFalloff = 1.8f;
+    private float _lastFlowCometStretch = 1.6f;
+    private float _lastFlowSwirlTurns = 0.425f;
+    private float _lastFlowTravelLife = 8.0f;
+    private float _lastFlowParticleSize = 0.045f;
 
     public float GlobalProgress01 => _currentGlobalProgress01;
 
     private static readonly int PropEmissionColor = Shader.PropertyToID("_EmissionColor");
     private static readonly int PropBaseColor = Shader.PropertyToID("_BaseColor");
+    private static readonly int PropCoreHotColor = Shader.PropertyToID("_CoreHotColor");
+    private static readonly int PropEnergyLevel = Shader.PropertyToID("_EnergyLevel");
+    private static readonly int PropFlowWavePhase = Shader.PropertyToID("_FlowWavePhase");
+    private static readonly int PropAbsorptionPulse = Shader.PropertyToID("_AbsorptionPulse");
+    private static readonly int PropPlanetDirection = Shader.PropertyToID("_PlanetDirection");
+    private static readonly int PropPlanetBounceColor = Shader.PropertyToID("_PlanetBounceColor");
+    private static readonly int PropCoreBounceColor = Shader.PropertyToID("_CoreBounceColor");
+    private static readonly int PropCoreBounceStrength = Shader.PropertyToID("_CoreBounceStrength");
     private static readonly int PropPowerProgress = Shader.PropertyToID("_PowerProgress");
     private static readonly int PropHologramBlend = Shader.PropertyToID("_HologramBlend");
     private static readonly int PropFadeAlpha = Shader.PropertyToID("_FadeAlpha");
@@ -350,6 +380,7 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
         InitializeFlowParticleSystem();
         InitializeSpiralRibbons();
         InitializeCondenserCorona();
+        InitializeConvergenceVfx();
         ApplyVisualRootStageScale();
         ApplyHexShellScaleProperties();
     }
@@ -482,12 +513,16 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
                 }
                 else
                 {
-                    Shader emissiveShader = Shader.Find("Aetheris/SpaceStationEmissive");
-                    if (emissiveShader != null)
+                    Shader coreShader = Shader.Find("Aetheris/SuperCondenserCore");
+                    if (coreShader == null)
                     {
-                        _runtimeInnerCoreMaterial = new Material(emissiveShader);
+                        coreShader = Shader.Find("Aetheris/SpaceStationEmissive");
+                    }
+                    if (coreShader != null)
+                    {
+                        _runtimeInnerCoreMaterial = new Material(coreShader);
                         _runtimeInnerCoreMaterial.name = "Mat_SuperCondenser_Runtime";
-                        _runtimeInnerCoreMaterial.SetColor("_BaseColor", new Color(0.20f, 0.26f, 0.34f, 1f));
+                        _runtimeInnerCoreMaterial.SetColor("_BaseColor", new Color(0.08f, 0.14f, 0.22f, 1f));
                         _runtimeInnerCoreMaterial.SetColor("_EmissionColor", new Color(0.25f, 0.85f, 1.0f, 1f) * 1.4f);
                         _runtimeInnerCoreMaterial.SetFloat("_PowerProgress", 0.5f);
                         coreMr.sharedMaterial = _runtimeInnerCoreMaterial;
@@ -496,7 +531,35 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
             }
         }
 
+        EnsureCoreLight();
         EnsureGeodesicHexShell();
+    }
+
+    private void EnsureCoreLight()
+    {
+        if (!autoCreateCoreLight) return;
+
+        if (condenserLight == null)
+        {
+            Transform existing = transform.Find("Condenser_CoreLight");
+            if (existing != null)
+            {
+                condenserLight = existing.GetComponent<Light>();
+            }
+            if (condenserLight == null)
+            {
+                GameObject lightGo = new GameObject("Condenser_CoreLight");
+                lightGo.transform.SetParent(transform, false);
+                lightGo.transform.localPosition = Vector3.zero;
+                condenserLight = lightGo.AddComponent<Light>();
+            }
+        }
+
+        condenserLight.type = LightType.Point;
+        condenserLight.shadows = LightShadows.None;
+        condenserLight.renderMode = LightRenderMode.ForcePixel;
+        condenserLight.range = 3.2f;
+        condenserLight.enabled = _isVisible && _isBuilt && !QualityManager.IsLowQuality;
     }
 
     private void EnsureGeodesicHexShell()
@@ -1041,7 +1104,7 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
 
         if (condenserLight != null)
         {
-            condenserLight.enabled = visible && isBuilt;
+            condenserLight.enabled = visible && isBuilt && !QualityManager.IsLowQuality;
         }
 
         if ((!visible || !isBuilt) && !_isPlayingIntroReveal && energyFlowPS != null)
@@ -1054,6 +1117,7 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
         {
             if (spiralRibbonsRenderer != null) spiralRibbonsRenderer.enabled = false;
             if (condenserCoronaRenderer != null) condenserCoronaRenderer.enabled = false;
+            if (convergenceVfx != null) convergenceVfx.ClearAll();
         }
     }
 
@@ -1113,7 +1177,7 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
         }
 
         bool isCruising = _orbitalStructure != null && _orbitalStructure.IsCruising;
-        UpdateAdaptiveTransform(isCruising, out Vector3 planetCenter, out float safeRadius);
+        UpdateAdaptiveTransform(isCruising, out Vector3 planetCenter, out _, out float safeRadius);
 
         Vector3 startWorld = planetCenter + Vector3.forward * (safeRadius * 0.96f);
         if (_populationVisuals != null)
@@ -1190,7 +1254,7 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
             if (_populationLookupCooldown <= 0f)
             {
                 _populationLookupCooldown = 0.5f;
-                _populationVisuals = FindFirstObjectByType<PlanetPopulationVisuals>();
+                _populationVisuals = FindFirstObjectByType<PlanetPopulationVisuals>(FindObjectsInactive.Include);
             }
         }
 
@@ -1208,7 +1272,7 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
         }
 
         bool isCruising = _orbitalStructure != null && _orbitalStructure.IsCruising;
-        UpdateAdaptiveTransform(isCruising, out Vector3 planetCenter, out float safeRadius);
+        UpdateAdaptiveTransform(isCruising, out Vector3 planetCenter, out Vector3 anchorCenter, out float safeRadius);
 
         ComputeLiveEnergyVisualState(
             out Color flowColor,
@@ -1223,20 +1287,48 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
         bool isPoweringUp = StationConstructionVisualController.Instance != null &&
                             StationConstructionVisualController.Instance.IsPiecePoweringUp("mod_condenser");
 
+        float activity = Mathf.Max(tMult, incomeFactor * 0.55f);
+        float waveSpeed = Mathf.Lerp(2.2f, 6.8f, activity) * Mathf.Lerp(0.38f, 1.0f, effNorm);
+        _flowWavePhase = (_flowWavePhase + waveSpeed * Time.deltaTime) % 62.831853f;
+        _absorptionPulse = Mathf.MoveTowards(_absorptionPulse, 0f, Time.deltaTime * Mathf.Lerp(1.6f, 3.2f, tMult));
+
+        Vector3 planetDir = (anchorCenter - transform.position).sqrMagnitude > 0.0001f
+            ? (anchorCenter - transform.position).normalized
+            : Vector3.down;
+
         if (_isBuilt && !isUnderConstruction && !isPoweringUp)
         {
-            ApplyCondenserPlaceholderGlow(flowColor, tMult, incomeFactor, glowIntensity, effNorm);
-            UpdateHexShellVisuals(tMult, incomeFactor, isCruising);
+            ApplyCondenserPlaceholderGlow(flowColor, tMult, incomeFactor, glowIntensity, effNorm, planetDir, safeRadius);
+            UpdateHexShellVisuals(flowColor, tMult, incomeFactor, effNorm, planetDir, isCruising);
         }
 
         bool pauseCondenserEffects = isCruising || !_isBuilt || isUnderConstruction;
         bool pauseFlowEmission = isCruising || ((!_isBuilt || isUnderConstruction) && !_introStreamActive);
         UpdateFlowVfx(planetCenter, safeRadius, flowColor, tMult, incomeFactor, thermalEfficiency, effNorm, pauseFlowEmission, out float rejectRatio);
+        UpdateConvergenceVfx(planetCenter, safeRadius, flowColor, tMult, effNorm, rejectRatio, pauseCondenserEffects);
         UpdateSpiralRibbonsVfx(planetCenter, safeRadius, flowColor, tMult, effNorm, rejectRatio, pauseCondenserEffects);
         UpdateCondenserCoronaVfx(safeRadius, flowColor, tMult, effNorm, !_isBuilt || isUnderConstruction || isPoweringUp, isCruising);
     }
 
-    private void UpdateAdaptiveTransform(bool isCruising, out Vector3 planetCenter, out float safeRadius)
+    /// <summary>
+    /// Sincronizza immediatamente posizione, orientamento e scala del condensatore rispetto al pianeta o alla stazione in crociera.
+    /// </summary>
+    public void SyncAdaptiveTransformImmediate()
+    {
+        if (_orbitalStructure == null)
+        {
+            _orbitalStructure = GetComponentInParent<OrbitalStructure>();
+        }
+        if (_populationVisuals == null)
+        {
+            _populationVisuals = FindFirstObjectByType<PlanetPopulationVisuals>(FindObjectsInactive.Include);
+        }
+
+        bool isCruising = _orbitalStructure != null && _orbitalStructure.IsCruising;
+        UpdateAdaptiveTransform(isCruising, out _, out _, out _);
+    }
+
+    private void UpdateAdaptiveTransform(bool isCruising, out Vector3 planetCenter, out Vector3 anchorCenter, out float safeRadius)
     {
         planetCenter = Vector3.zero;
         if (_orbitalStructure != null && _orbitalStructure.planetTarget != null)
@@ -1257,22 +1349,17 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
             _capturedBaseScale = true;
         }
 
-        if (isCruising)
-        {
-            transform.localPosition = cruiseStationLocalOffset;
-            if (visualRoot != null && visualRoot != gameObject)
-            {
-                visualRoot.transform.localScale = useStandardStageScale
-                    ? Vector3.one * ComputeVisualRootScaleForWorldRadius(_currentWorldRadius)
-                    : _baseVisualScale;
-            }
-            return;
-        }
+        // Durante la crociera interplanetaria resta ancorato al centro della stazione in movimento
+        // mantenendo esattamente la stessa posizione relativa tra sfera dell'iridio e astrolabio.
+        anchorCenter = isCruising && _orbitalStructure != null
+            ? _orbitalStructure.transform.position
+            : planetCenter;
 
-        // Sempre centrato sopra il Polo Nord del pianeta
+        // Sempre centrato sopra il Polo Nord del pianeta/stazione e allineato all'asse verticale world (ignora il tilt del parent orbitale)
         float radiusScale = Mathf.Max(0.85f, surfaceRadius / 1.6f);
         float polarDistance = surfaceRadius + (northPoleClearance * radiusScale);
-        transform.position = planetCenter + Vector3.up * polarDistance;
+        transform.position = anchorCenter + Vector3.up * polarDistance;
+        transform.rotation = Quaternion.identity;
 
         if (visualRoot != null && visualRoot != gameObject)
         {
@@ -1284,8 +1371,9 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
         float multSpinBoost = GameManager.Instance != null && GameManager.Instance.EffectiveMaxMultiplier > 1f
             ? Mathf.Clamp01((GameManager.Instance.CurrentEnergyMultiplier - 1f) / (GameManager.Instance.EffectiveMaxMultiplier - 1f))
             : 0f;
+        _coreYawAngle = (_coreYawAngle + idleSpinSpeed * (1f + multSpinBoost * 2.5f) * Time.deltaTime) % 360f;
         Transform spinTarget = (visualRoot != null && visualRoot != gameObject) ? visualRoot.transform : transform;
-        spinTarget.Rotate(Vector3.up, idleSpinSpeed * (1f + multSpinBoost * 2.5f) * Time.deltaTime, Space.Self);
+        spinTarget.rotation = Quaternion.Euler(0f, _coreYawAngle, 0f);
     }
 
     private void ComputeLiveEnergyVisualState(
@@ -1343,7 +1431,9 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
         Color boostTargetColor = Color.Lerp(maxPowerColor, attenuatedThermal, lossFactor);
         flowColor = Color.Lerp(attenuatedThermal, boostTargetColor, tMult);
 
-        float pulse = 0.92f + 0.08f * Mathf.Sin(Time.time * (2.6f + tMult * 8.0f));
+        float pulsePrimary = Mathf.Sin(Time.time * (2.3f + tMult * 7.2f));
+        float pulseSecondary = Mathf.Sin(Time.time * (5.1f + tMult * 11.5f) + 1.37f);
+        float pulse = 0.90f + 0.065f * pulsePrimary + 0.035f * pulseSecondary;
         float levelBoost = OrbitalStationManager.Instance != null
             ? 1f + 0.12f * Mathf.Max(0, OrbitalStationManager.Instance.GetPieceLevel("mod_condenser") - 1)
             : 1f;
@@ -1352,14 +1442,25 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
         glowIntensity = Mathf.Lerp(minCondenserEmissionIntensity, maxCondenserEmissionIntensity, Mathf.Max(tMult, incomeFactor * 0.45f)) * pulse * levelBoost * effGlowScale;
     }
 
-    private void ApplyCondenserPlaceholderGlow(Color flowColor, float tMult, float incomeFactor, float glowIntensity, float effNorm)
+    private void ApplyCondenserPlaceholderGlow(
+        Color flowColor,
+        float tMult,
+        float incomeFactor,
+        float glowIntensity,
+        float effNorm,
+        Vector3 planetDir,
+        float safeRadius)
     {
         EnsureRendererListPopulated();
         if (condenserRenderers == null || condenserRenderers.Count == 0) return;
 
-        float powerProgress = Mathf.Lerp(0.38f, 1.0f, Mathf.Max(tMult, incomeFactor * 0.65f));
+        float energyLevel = Mathf.Clamp01(Mathf.Max(tMult, incomeFactor * 0.65f));
+        float powerProgress = Mathf.Lerp(0.48f, 1.0f, energyLevel);
         Color hdrEmission = flowColor * glowIntensity;
-        Color baseTint = Color.Lerp(new Color(0.18f, 0.22f, 0.28f, 1f), flowColor * 0.6f, 0.35f + 0.45f * tMult);
+        Color hotCoreColor = Color.Lerp(flowColor * 1.45f, new Color(2.15f, 2.45f, 2.85f, 1f), effNorm * 0.58f + tMult * 0.22f) * Mathf.Lerp(0.65f, 1.25f, effNorm);
+        Color baseTint = Color.Lerp(new Color(0.07f, 0.11f, 0.18f, 1f), flowColor * 0.34f, 0.25f + 0.45f * tMult);
+        Color planetBounceTint = Color.Lerp(new Color(0.24f, 0.44f, 0.64f, 1f), flowColor * 0.72f, 0.45f);
+        float pulseClamped = Mathf.Clamp(_absorptionPulse, 0f, 1.5f);
 
         for (int i = 0; i < condenserRenderers.Count; i++)
         {
@@ -1367,7 +1468,14 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
             if (r == null) continue;
             r.GetPropertyBlock(_condenserMpb);
             _condenserMpb.SetColor(PropEmissionColor, hdrEmission);
+            _condenserMpb.SetColor(PropCoreHotColor, hotCoreColor);
             _condenserMpb.SetColor(PropBaseColor, baseTint);
+            _condenserMpb.SetColor(PropPlanetBounceColor, planetBounceTint);
+            _condenserMpb.SetVector(PropPlanetDirection, planetDir);
+            _condenserMpb.SetFloat(PropEnergyLevel, energyLevel);
+            _condenserMpb.SetFloat(PropEfficiencyFactor, effNorm);
+            _condenserMpb.SetFloat(PropFlowWavePhase, _flowWavePhase);
+            _condenserMpb.SetFloat(PropAbsorptionPulse, pulseClamped);
             _condenserMpb.SetFloat(PropPowerProgress, powerProgress);
             _condenserMpb.SetFloat(PropHologramBlend, 0f);
             _condenserMpb.SetFloat(PropFadeAlpha, 1f);
@@ -1376,13 +1484,28 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
 
         if (condenserLight != null)
         {
-            condenserLight.enabled = true;
-            condenserLight.color = flowColor;
-            condenserLight.intensity = Mathf.Lerp(0.6f, maxLightIntensity, Mathf.Max(tMult, incomeFactor * 0.4f)) * Mathf.Lerp(0.30f, 1.0f, effNorm);
+            bool allowLight = !QualityManager.IsLowQuality;
+            condenserLight.enabled = allowLight;
+            if (allowLight)
+            {
+                condenserLight.color = Color.Lerp(flowColor, Color.white, 0.15f * effNorm);
+                float lightRange = Mathf.Max(2.4f, safeRadius * 2.1f);
+                condenserLight.range = lightRange;
+                float pulseBoost = 1f + pulseClamped * 0.22f;
+                condenserLight.intensity = Mathf.Lerp(0.85f, maxLightIntensity, Mathf.Max(tMult, incomeFactor * 0.45f))
+                                         * Mathf.Lerp(0.32f, 1.0f, effNorm)
+                                         * pulseBoost;
+            }
         }
     }
 
-    private void UpdateHexShellVisuals(float tMult, float incomeFactor, bool isCruising)
+    private void UpdateHexShellVisuals(
+        Color flowColor,
+        float tMult,
+        float incomeFactor,
+        float effNorm,
+        Vector3 planetDir,
+        bool isCruising)
     {
         if (!enableHexHoloShell || hexShellRenderer == null) return;
 
@@ -1391,23 +1514,30 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
             hexShellRenderer.enabled = true;
         }
 
-        if (!isCruising && Mathf.Abs(hexShellRelativeSpinSpeed) > 0.01f)
+        if (!isCruising)
         {
-            hexShellRenderer.transform.Rotate(
-                Vector3.up,
-                hexShellRelativeSpinSpeed * (1f + tMult * 1.5f) * Time.deltaTime,
-                Space.Self);
+            if (Mathf.Abs(hexShellRelativeSpinSpeed) > 0.01f)
+            {
+                _hexShellRelativeYaw = (_hexShellRelativeYaw + hexShellRelativeSpinSpeed * (1f + tMult * 1.5f) * Time.deltaTime) % 360f;
+            }
+            hexShellRenderer.transform.localRotation = Quaternion.Euler(0f, _hexShellRelativeYaw, 0f);
         }
 
-        float pulse = 0.94f + 0.06f * Mathf.Sin(Time.time * (2.2f + tMult * 5.0f));
+        float pulse = 0.93f + 0.045f * Mathf.Sin(Time.time * (2.2f + tMult * 5.0f)) + 0.025f * Mathf.Sin(Time.time * (4.9f + tMult * 8.0f) + 0.8f);
         float activity = Mathf.Max(tMult, incomeFactor * 0.45f);
         float holoIntensity = Mathf.Lerp(hexShellIdleIntensity, hexShellBoostIntensity, activity) * pulse;
         float pulseSpeed = Mathf.Lerp(1.8f, 4.6f, tMult);
+        float coreBounceStrength = Mathf.Lerp(hexShellCoreBounceBase, hexShellCoreBounceBoost, activity) * Mathf.Lerp(0.45f, 1.0f, effNorm);
 
         if (_hexShellMpb == null) _hexShellMpb = new MaterialPropertyBlock();
         hexShellRenderer.GetPropertyBlock(_hexShellMpb);
         _hexShellMpb.SetFloat(PropHoloIntensity, holoIntensity);
         _hexShellMpb.SetFloat(PropPulseSpeed, pulseSpeed);
+        _hexShellMpb.SetColor(PropCoreBounceColor, flowColor);
+        _hexShellMpb.SetFloat(PropCoreBounceStrength, coreBounceStrength);
+        _hexShellMpb.SetVector(PropPlanetDirection, planetDir);
+        _hexShellMpb.SetFloat(PropFlowWavePhase, _flowWavePhase);
+        _hexShellMpb.SetFloat(PropAbsorptionPulse, Mathf.Clamp(_absorptionPulse, 0f, 1.5f));
         _hexShellMpb.SetFloat(PropPowerProgress, 1f);
         _hexShellMpb.SetFloat(PropHologramBlend, 0f);
         _hexShellMpb.SetFloat(PropFadeAlpha, 1f);
@@ -1451,6 +1581,13 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
             float cometStretch = Mathf.Lerp(1.0f, rawCometStretch, Mathf.Lerp(0.12f, 1.0f, effNorm));
             float swirlTurns = Mathf.Lerp(earlySwirlTurns, endgameSwirlTurns, progress01) + 0.14f * tMult * effNorm;
 
+            _lastFlowMasterBrightness = masterBrightness;
+            _lastFlowCoreSize = coreSize;
+            _lastFlowCoreIntensity = coreIntensity;
+            _lastFlowHaloFalloff = haloFalloff;
+            _lastFlowCometStretch = cometStretch;
+            _lastFlowSwirlTurns = swirlTurns;
+
             _runtimeFlowMaterial.SetVector(PropPlanetCenter, planetCenter);
             _runtimeFlowMaterial.SetVector(PropTargetPos, targetWorldPos);
             _runtimeFlowMaterial.SetFloat(PropPlanetSafeRadius, safeRadius);
@@ -1487,6 +1624,7 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
         float dynamicBaseTravel = Mathf.Max(0.5f, Mathf.Lerp(baseTravelDuration, endgameBaseTravelDuration, speedCurve01));
         float dynamicBoostTravel = Mathf.Max(0.5f, Mathf.Lerp(boostTravelDuration, endgameBoostTravelDuration, speedCurve01));
         float travelLife = Mathf.Lerp(dynamicBaseTravel, dynamicBoostTravel, tMult);
+        _lastFlowTravelLife = travelLife;
 
         float idleFillFactor = Mathf.Lerp(0.12f, 0.88f, Mathf.Pow(plateau01, 0.90f));
         float idlePoolCeiling = (desiredCap * idleFillFactor) / dynamicBaseTravel;
@@ -1523,6 +1661,7 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
             float dynamicBoostSize = Mathf.Lerp(boostParticleSize, Mathf.Max(boostParticleSize, endgameBoostParticleSize), progress01);
             float pSize = baseScaledSize + Mathf.Max(0f, dynamicBoostSize - baseScaledSize) * boostSizeGrowthScale * tMult;
             if (isLow) pSize *= 1.15f;
+            _lastFlowParticleSize = pSize;
 
             float boostColorIntensity = Mathf.Lerp(1.0f, 1.85f, effNorm);
             Color particleColor = flowColor * Mathf.Lerp(1.0f, boostColorIntensity, tMult);
@@ -1559,6 +1698,9 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
                 energyFlowPS.Emit(ep, 1);
                 _populationVisuals.TriggerEmitterPulse(idx, emitterPulseColor);
             }
+
+            float emitBoost = Mathf.Clamp01(clampedEmit / 6f) * Mathf.Lerp(0.28f, 0.82f, Mathf.Max(tMult, progress01 * 0.65f)) * Mathf.Lerp(0.45f, 1.0f, effNorm);
+            _absorptionPulse = Mathf.Min(1.25f, Mathf.Max(_absorptionPulse, _absorptionPulse * 0.65f + emitBoost));
         }
 
         // Particella ancora invisibile (size 0) sul bersaglio: mantiene i bounds del ParticleSystem estesi
@@ -1577,6 +1719,62 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
             };
             energyFlowPS.Emit(anchor, 1);
         }
+    }
+
+    private void InitializeConvergenceVfx()
+    {
+        if (convergenceVfx == null)
+        {
+            convergenceVfx = GetComponent<EnergyConvergenceVFXController>();
+            if (convergenceVfx == null)
+            {
+                convergenceVfx = gameObject.AddComponent<EnergyConvergenceVFXController>();
+            }
+        }
+        convergenceVfx.Initialize(flowMaterialAsset);
+    }
+
+    private void UpdateConvergenceVfx(
+        Vector3 planetCenter,
+        float safeRadius,
+        Color flowColor,
+        float tMult,
+        float effNorm,
+        float rejectRatio,
+        bool pauseFlow)
+    {
+        if (convergenceVfx == null) return;
+
+        bool noIncome = GameManager.Instance == null || GameManager.Instance.EffectiveIncomePerSec <= 0;
+        var updateParams = new EnergyConvergenceVFXController.ConvergenceUpdateParams
+        {
+            population = _populationVisuals,
+            planetCenter = planetCenter,
+            targetWorldPos = transform.position,
+            safeRadius = safeRadius,
+            flowColor = flowColor,
+            globalProgress01 = _currentGlobalProgress01,
+            tMult = tMult,
+            effNorm = effNorm,
+            rejectRatio = rejectRatio,
+            swirlTurns = _lastFlowSwirlTurns,
+            baseTravelLife = _lastFlowTravelLife,
+            baseParticleSize = _lastFlowParticleSize,
+            masterBrightness = _lastFlowMasterBrightness,
+            coreSize = _lastFlowCoreSize,
+            coreIntensity = _lastFlowCoreIntensity,
+            haloFalloff = _lastFlowHaloFalloff,
+            cometStretch = _lastFlowCometStretch,
+            paused = pauseFlow || noIncome,
+            onCondenserImpact = HandleConvergenceImpact
+        };
+        convergenceVfx.Tick(in updateParams);
+    }
+
+    private void HandleConvergenceImpact(float impactStrength)
+    {
+        float pulseAdd = Mathf.Lerp(0.45f, 0.92f, Mathf.Clamp01(impactStrength));
+        _absorptionPulse = Mathf.Min(1.45f, Mathf.Max(_absorptionPulse, _absorptionPulse * 0.5f + pulseAdd));
     }
 
     private void UpdateSpiralRibbonsVfx(Vector3 planetCenter, float safeRadius, Color flowColor, float tMult, float effNorm, float rejectRatio, bool pauseFlow)
@@ -1668,13 +1866,16 @@ public class SuperCondenserController : MonoBehaviour, IOrbitalSphereStageTarget
 
         float effectiveBoost = isCruising ? 0f : tMult;
         float progress01 = _currentGlobalProgress01;
-        float pulse = 0.90f + 0.10f * Mathf.Sin(Time.time * (2.2f + effectiveBoost * 7.5f));
+        float pulse = 0.90f + 0.065f * Mathf.Sin(Time.time * (2.0f + effectiveBoost * 6.8f))
+                    + 0.035f * Mathf.Sin(Time.time * (4.7f + effectiveBoost * 10.5f) + 1.1f);
         float radiusScale = Mathf.Clamp(safeRadius / 1.65f, 0.85f, 1.35f);
 
         // La scala della corona (quad additivo attorno al condensatore) cresce con l'energia globale,
-        // senza modificare la scala fisica della mesh strutturale del condensatore in visualRoot.
-        float scale = Mathf.Lerp(coronaEarlyScale, coronaEndgameScale, progress01) + coronaBoostScaleAdd * effectiveBoost * effNorm;
-        scale *= radiusScale * (0.94f + 0.06f * pulse) * Mathf.Lerp(0.68f, 1.0f, effNorm);
+        // garantendo comunque che avvolga almeno il guscio fisico anche a livello 1.
+        float minWrapScale = Mathf.Max(0.55f, _currentWorldRadius * 3.1f);
+        float rawScale = Mathf.Lerp(coronaEarlyScale, coronaEndgameScale, progress01) + coronaBoostScaleAdd * effectiveBoost * effNorm;
+        float scale = Mathf.Max(minWrapScale, rawScale * radiusScale);
+        scale *= (0.94f + 0.06f * pulse) * Mathf.Lerp(0.68f, 1.0f, effNorm) * (1f + Mathf.Clamp01(_absorptionPulse) * 0.12f);
         coronaTf.localScale = new Vector3(scale, scale, 1f);
 
         Color baseCorona = flowColor;

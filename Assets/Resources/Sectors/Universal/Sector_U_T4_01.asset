@@ -14,8 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T4_01
   targetName: Cimitero Stellare Remoto
-  description: Ammasso silenzioso di nane bianche e resti stellari nel vuoto profondo, ricco di leghe pesanti e dati cosmologici.
+  description: Ammasso silenzioso di nane bianche e resti stellari nel vuoto profondo,
+    ricco di leghe pesanti e dati cosmologici.
   icon: {fileID: 21300000, guid: 608b5b4865b0aff4aa18423c91949c66, type: 3}
+  detailPhoto: {fileID: 0}
+  mapVisualStyle: 0
+  model3DFallbackKind: 0
+  custom3DModelPrefab: {fileID: 0}
+  model3DScale: 1
+  emissiveGlowIntensity: 1.6
   celestialType: 0
   kinematicType: 3
   heliocentricOrbitRelation: 0
@@ -25,38 +32,38 @@ MonoBehaviour:
   associatedPlanetIndex: -1
   tierDistanceLevel: 4
   distanceLightYears: 9
+  mapDistanceMultiplier: 1
   orbitAngleDegrees: 95
+  mapHeightOffset: 0
   hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
   customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
-  fixedEnergyCost: 5e17
-  durationSeconds: 600
+  fixedEnergyCost: 5e15
+  durationSeconds: 540
   requiredScans: 4
   minDataDrops: 3
   maxDataDrops: 5
   theoryPool:
   - theory: {fileID: 11400000, guid: 17c2e117e39e1fa4a92a023a63816211, type: 2}
-    dropWeight: 35
+    dropWeight: 50
   - theory: {fileID: 11400000, guid: 69ce1e7454111b548b3405e3f0a42830, type: 2}
-    dropWeight: 35
-  - theory: {fileID: 11400000, guid: fc67225440b6cdc03ec0af94c11b9f75, type: 2}
-    dropWeight: 30
+    dropWeight: 50
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 380
-  maxIridiumPerScan: 600
-  passiveIridiumPerHour: 1920
+  minIridiumPerScan: 450
+  maxIridiumPerScan: 700
+  passiveIridiumPerHour: 3900
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 0}
   requiredColonizationProbes: 4
-  colonizationEnergyCost: 1.5e18
+  colonizationEnergyCost: 1.5e16
   colonizationIridiumCost: 120
-  localEnergyPerSec: 5e15
+  localEnergyPerSec: 5e13
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 320
+  colonyShipmentIridiumAmount: 650
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 0

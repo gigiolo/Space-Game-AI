@@ -981,7 +981,7 @@ public class OrbitalStationManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Restituisce quanti segmenti dell'anello sono stati costruiti (da 0 a 8).
+    /// Restituisce quanti segmenti dell'anello sono stati costruiti (da 0 a 40).
     /// </summary>
     public int GetBuiltRingSegmentsCount()
     {
@@ -1008,7 +1008,7 @@ public class OrbitalStationManager : MonoBehaviour
         var ring = GetPiece("orbital_ring");
         if (ring != null && ring.currentLevel > 0)
         {
-            return ring.currentLevel - 1; // 0..7
+            return ring.currentLevel - 1; // 0..39
         }
         return -1;
     }

@@ -272,6 +272,34 @@ public class OrbitalDockManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Attiva il lieve impulso luminoso interno sul pad al lancio della sonda.
+    /// </summary>
+    public void NotifyPadLaunch(Transform pad, float duration = 2.4f)
+    {
+        if (pad == null) return;
+        ProbeDockBayController bay = pad.GetComponent<ProbeDockBayController>();
+        if (bay == null) bay = pad.GetComponentInChildren<ProbeDockBayController>();
+        if (bay != null)
+        {
+            bay.TriggerTransitPulse(duration);
+        }
+    }
+
+    /// <summary>
+    /// Attiva il lieve impulso luminoso interno sul pad durante l'arrivo della sonda.
+    /// </summary>
+    public void NotifyPadLanding(Transform pad, float duration = 4.0f)
+    {
+        if (pad == null) return;
+        ProbeDockBayController bay = pad.GetComponent<ProbeDockBayController>();
+        if (bay == null) bay = pad.GetComponentInChildren<ProbeDockBayController>();
+        if (bay != null)
+        {
+            bay.TriggerTransitPulse(duration);
+        }
+    }
+
+    /// <summary>
     /// Calcola il vettore di inerzia (velocità tangenziale) della stazione spaziale
     /// sul pad specificato, per trasferire la spinta orbitale al decollo.
     /// </summary>

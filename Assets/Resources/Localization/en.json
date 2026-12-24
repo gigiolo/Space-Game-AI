@@ -1,0 +1,48 @@
+{
+  "entries": [
+    {
+      "key": "ui.common.cancel",
+      "value": "Cancel"
+    },
+    {
+      "key": "ui.common.close",
+      "value": "Close"
+    },
+    {
+      "key": "ui.common.confirm",
+      "value": "Confirm"
+    },
+    {
+      "key": "ui.settings.language",
+      "value": "Language"
+    },
+    {
+      "key": "ui.settings.language_name",
+      "value": "English"
+    },
+    {
+      "key": "ui.settings.low_quality",
+      "value": "Low Quality"
+    },
+    {
+      "key": "ui.settings.music",
+      "value": "Music"
+    },
+    {
+      "key": "ui.settings.notifications",
+      "value": "Notifications"
+    },
+    {
+      "key": "ui.settings.reset_tutorial",
+      "value": "Reset Hints"
+    },
+    {
+      "key": "ui.settings.sfx",
+      "value": "Sound Effects"
+    },
+    {
+      "key": "ui.settings.tutorial_hints",
+      "value": "Tutorial Hints"
+    }
+  ]
+}

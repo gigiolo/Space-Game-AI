@@ -49,13 +49,13 @@ MonoBehaviour:
   - theory: {fileID: 11400000, guid: 547b133d819a932428de7c4f64e8d181, type: 2}
     dropWeight: 25
   - theory: {fileID: 11400000, guid: 614a976faa5c11e409c60acffad08ec8, type: 2}
-    dropWeight: 20
+    dropWeight: 18
   - theory: {fileID: 11400000, guid: e4001189b1638977efcb297a77300c0b, type: 2}
-    dropWeight: 20
+    dropWeight: 18
   - theory: {fileID: 11400000, guid: 06a852b861930924f85f742d15fa7c86, type: 2}
-    dropWeight: 20
-  - theory: {fileID: 11400000, guid: 732918b8e0f230d21f7c209729777780, type: 2}
-    dropWeight: 15
+    dropWeight: 22
+  - theory: {fileID: 11400000, guid: 25aaeb1efdeb7a3872f5c922235d56e1, type: 2}
+    dropWeight: 17
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
   minIridiumPerScan: 10

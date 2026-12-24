@@ -18,6 +18,12 @@ public class PlanetManager : MonoBehaviour
     [Header("Audio Settings")]
     [Tooltip("Se attivo (default), riproduce la colonna sonora specifica del pianeta assegnata nei dati del pianeta (PlanetData).")]
     [SerializeField] private bool playPlanetThemeMusic = true;
+    public bool PlayPlanetThemeMusic => playPlanetThemeMusic;
+
+    public AudioClip GetPlanetThemeMusic(PlanetData data)
+    {
+        return playPlanetThemeMusic && data != null ? data.planetThemeMusic : null;
+    }
 
     [HideInInspector] public int currentPlanetIndex = 0;
 
@@ -200,6 +206,24 @@ public class PlanetManager : MonoBehaviour
     {
         if (isTraveling || (InterplanetaryTransitManager.Instance != null && InterplanetaryTransitManager.Instance.InTransit)) return false;
         return IsPlanetValueRequirementMet() && IsSectorRequirementMet() && IsStationLaunchPrerequisiteMet();
+    }
+
+    /// <summary>
+    /// Raggiunto solo alla fine del sesto/ultimo pianeta (Endgame): richiede di trovarsi
+    /// sull'ultimo pianeta configurato, averne soddisfatto la soglia Planet Value e il requisito settore.
+    /// Usato per abilitare il Reset Quantistico esclusivamente nel post-endgame.
+    /// </summary>
+    public bool IsEndgameReached()
+    {
+        if (planets == null || planets.Count == 0) return false;
+        if (currentPlanetIndex < planets.Count - 1) return false;
+
+        PlanetData lastPlanet = GetCurrentPlanetData();
+        if (lastPlanet == null) return false;
+
+        BigDouble req = lastPlanet.GetRequiredPlanetValue();
+        bool valueMet = req > 0 && CalculatePlanetValue() >= req;
+        return valueMet && IsSectorRequirementMet();
     }
 
     public void StartLaunchPreparation()

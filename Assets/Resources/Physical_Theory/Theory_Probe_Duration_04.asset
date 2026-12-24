@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Probe_Duration_04
   theoryName: Telemetria FTL Unificata
-  discoveryLog: 'Navigazione metrica istantanea: comprime al minimo la durata di ogni missione sonda.'
+  discoveryLog: 'Navigazione metrica istantanea: comprime al minimo la durata di
+    ogni missione sonda.'
   icon: {fileID: 21300000, guid: 326c457f5e53f254caa60b15d3934c15, type: 3}
   rarity: 3
   dropWeight: 100
-  baseDataRequired: 12
-  baseIridiumCost: 150
+  baseDataRequired: 16
+  baseIridiumCost: 800
   bonusType: 12
   baseBonusValue: 2
   bonusPerLevel: 1

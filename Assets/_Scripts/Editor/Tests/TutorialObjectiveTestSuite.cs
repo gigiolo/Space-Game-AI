@@ -101,9 +101,9 @@ public class TutorialObjectiveTestSuite
         Assert.AreEqual(1, logDef.tier);
         Assert.AreEqual(ResearchType.Additive, logDef.type);
         Assert.AreEqual(ResearchTarget.LogisticsCapacity, logDef.target);
-        Assert.AreEqual(4.0, logDef.bonusValue, 0.0001);
-        Assert.AreEqual(1.5, logDef.baseCost.ToDouble(), 0.0001);
-        Assert.AreEqual(1.35f, logDef.costFactor, 0.001f);
+        Assert.AreEqual(0.50, logDef.bonusValue, 0.0001);
+        Assert.AreEqual(0.45, logDef.baseCost.ToDouble(), 0.0001);
+        Assert.AreEqual(1.29f, logDef.costFactor, 0.001f);
         Assert.AreEqual(15, logDef.maxLevel);
         Assert.IsNotNull(logDef.icon, "Icona mancante per 03c_res_t1_log.");
 
@@ -125,10 +125,10 @@ public class TutorialObjectiveTestSuite
             SetStaticInstance(typeof(DroneManager), null);
             SetStaticInstance(typeof(StationBonuses), null);
 
-            gm.initialLogisticsCap = new BigDouble(4, 0);
+            gm.initialLogisticsCap = new BigDouble(7, -2);
             gm.RecalculateCaps();
             double baseCap = gm.LogisticsCap.ToDouble();
-            Assert.AreEqual(4.0, baseCap, 0.01);
+            Assert.AreEqual(0.07, baseCap, 0.001);
 
             rm.researchDatabase = new List<ResearchDefinition>(loaded);
             rm.InitializeDatabase();
@@ -138,8 +138,8 @@ public class TutorialObjectiveTestSuite
             logItem.currentLevel = 1;
             rm.RecalculateAllResearches();
 
-            Assert.AreEqual(4.0, gm.LogisticsResearchBonus.ToDouble(), 0.01);
-            Assert.AreEqual(8.0, gm.LogisticsCap.ToDouble(), 0.01, "Livello 1 di 03c_res_t1_log deve portare LogisticsCap da 4 a 8.");
+            Assert.AreEqual(0.50, gm.LogisticsResearchBonus.ToDouble(), 0.001);
+            Assert.AreEqual(0.57, gm.LogisticsCap.ToDouble(), 0.001, "Livello 1 di 03c_res_t1_log deve portare LogisticsCap da 0.07 a 0.57.");
         }
         finally
         {

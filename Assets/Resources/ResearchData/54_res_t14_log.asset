@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 54_res_t14_log
   title: "Singolarit\xE0 Perfetta"
-  description: Moltiplica ESPONENZIALMENTE la logistica (x1.60 per livello).
+  description: Moltiplica ESPONENZIALMENTE la logistica (x1.32 per livello).
   icon: {fileID: 21300000, guid: 0e2bb3609c4b59660bc365b7f97e275f, type: 3}
   costType: 0
   tier: 14
   type: 1
   target: 3
-  bonusValue: 1.6
+  bonusValue: 1.32
   isExponentialBonus: 1
   costCurve: 1
   baseCost:
     mantissa: 4.1
     exponent: 36
-  costFactor: 3.1
+  costFactor: 3.2
   maxLevel: 5
   manualCosts: []

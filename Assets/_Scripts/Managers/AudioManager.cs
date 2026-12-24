@@ -50,21 +50,21 @@ public class AudioManager : MonoBehaviour
 
     [Header("Bilanciamento Volumi SFX (Master Multipliers)")]
     [Tooltip("Volume globale per tutti i click semplici di menu e bottoni interni.")]
-    [Range(0f, 1.5f)] [SerializeField] private float menuClickVolume = 0.85f;
-    [Tooltip("Volume del gong tibetano pentatonico (tasti navigazione pannelli).")]
-    [Range(0f, 1.5f)] [SerializeField] private float windChimeVolume = 0.62f;
+    [Range(0f, 1.5f)] [SerializeField] private float menuClickVolume = 0.55f;
+    [Tooltip("Volume del gong tibetano / campana pentatonica (tasti navigazione pannelli).")]
+    [Range(0f, 1.5f)] [SerializeField] private float windChimeVolume = 0.22f;
     [Tooltip("Volume del tintinnio breve per ricerche e potenziamenti.")]
-    [Range(0f, 1.5f)] [SerializeField] private float researchTintinnioVolume = 0.60f;
+    [Range(0f, 1.5f)] [SerializeField] private float researchTintinnioVolume = 0.90f;
     [Tooltip("Volume del Sub-Thump sordo all'impatto di un asteroide.")]
-    [Range(0f, 1.5f)] [SerializeField] private float asteroidSubThumpVolume = 1.00f;
+    [Range(0f, 1.5f)] [SerializeField] private float asteroidSubThumpVolume = 0.75f;
     [Tooltip("Volume del suono di click/tap per la generazione manuale di energia.")]
-    [Range(0f, 1.5f)] [SerializeField] private float energyTapVolume = 1.00f;
+    [Range(0f, 1.5f)] [SerializeField] private float energyTapVolume = 0.60f;
     [Tooltip("Volume degli effetti di avvio e completamento costruzione stazione orbitale.")]
-    [Range(0f, 1.5f)] [SerializeField] private float stationConstructionVolume = 1.00f;
+    [Range(0f, 1.5f)] [SerializeField] private float stationConstructionVolume = 0.75f;
     [Tooltip("Volume della campana al completamento degli obiettivi tutorial.")]
-    [Range(0f, 1.5f)] [SerializeField] private float objectiveBellVolume = 0.90f;
+    [Range(0f, 1.5f)] [SerializeField] private float objectiveBellVolume = 0.65f;
     [Tooltip("Volume degli effetti di sistema, lancio razzo e popup offline.")]
-    [Range(0f, 1.5f)] [SerializeField] private float launchAndSystemVolume = 1.00f;
+    [Range(0f, 1.5f)] [SerializeField] private float launchAndSystemVolume = 0.80f;
 
     [Header("UI Zen Audio (Navigazione Gong & Ricerche)")]
     [Tooltip("Se attivo, sui tasti di navigazione pannelli c'è una probabilità di attivare il gong tibetano pentatonico rispettando un cooldown minimo.")]
@@ -96,22 +96,60 @@ public class AudioManager : MonoBehaviour
     [Tooltip("Abilita il feedback aptico su dispositivi mobili.")]
     [SerializeField] private bool enableHaptics = true;
 
+    [Header("Wormhole Transit Audio")]
+    [Tooltip("Snapshot normale del MainMixer (se vuoto cerca 'Snapshot').")]
+    [SerializeField] private AudioMixerSnapshot normalSnapshot;
+    [Tooltip("Snapshot Wormhole con Lowpass sul bus Music (se vuoto cerca 'Wormhole').")]
+    [SerializeField] private AudioMixerSnapshot wormholeSnapshot;
+    [Tooltip("Se attivo, applica il filtro Lowpass sul bus Music tramite snapshot durante il passaggio nel Wormhole.")]
+    [SerializeField] private bool enableWormholeLowpass = true;
+    [Tooltip("Clip opzionale per il drone/letto sonoro durante la Fase 3 nel tunnel (se vuoto usa sintesi procedurale).")]
+    [SerializeField] private AudioClip wormholeDroneClip;
+    [Tooltip("Volume massimo del drone del Wormhole (mantenuto sottile sotto agli effetti).")]
+    [Range(0f, 1f)] [SerializeField] private float wormholeDroneMaxVolume = 0.28f;
+    [Tooltip("Volume minimo della musica in Fase 3 quando il pianeta successivo condivide la stessa traccia (dip & filter).")]
+    [Range(0f, 0.5f)] [SerializeField] private float sameTrackDipVolume = 0.18f;
+    [Tooltip("Durata del fade-in della colonna sonora all'apertura della Fase 4 / nuovo pianeta.")]
+    [Min(0.2f)] [SerializeField] private float arrivalFadeInDuration = 3.2f;
+    [Tooltip("Durata del fade-in del drone del Wormhole all'ingresso della Fase 3.")]
+    [Min(0.2f)] [SerializeField] private float wormholeDroneFadeInDuration = 1.2f;
+    [Tooltip("Durata del fade-out del drone del Wormhole all'uscita in Fase 4.")]
+    [Min(0.2f)] [SerializeField] private float wormholeDroneFadeOutDuration = 2.2f;
+    [Tooltip("Durata della riapertura del filtro Lowpass (ritorno allo snapshot normale) in Fase 4.")]
+    [Min(0.2f)] [SerializeField] private float wormholeFilterRestoreDuration = 2.8f;
+
     // Internal Music State
     private bool _isUsingSourceA = true;
     private const string MIXER_MASTER = "MasterVol";
     private const string MIXER_MUSIC = "MusicVol";
     private const string MIXER_SFX = "SFXVol";
+    private const string NORMAL_SNAPSHOT_NAME = "Snapshot";
+    private const string WORMHOLE_SNAPSHOT_NAME = "Wormhole";
 
-    // Volume Composition: _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier
+    // Volume Composition: _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier * _transitMultiplier
     public float CurrentDuckMultiplier { get; private set; } = 1.0f;
+    public bool IsInWormholeTransit => _isInWormholeTransit;
+    public bool TransitUsesSameClipDip => _transitUsesSameClipDip;
+    public float CurrentTransitMultiplier => _transitMultiplier;
+    public float CurrentWormholeDroneVolume => _wormholeDroneSource != null ? _wormholeDroneSource.volume : 0f;
+    public bool IsInBreathingSilence => _isInBreathingSilence;
+    public float BaseMusicSourceVolume => _baseMusicSourceVolume;
+
     private float _baseMusicSourceVolume = 1.0f;
     private float _breathingMultiplier = 1.0f;
+    private float _transitMultiplier = 1.0f;
     private bool _isInBreathingSilence = false;
+    private bool _isInWormholeTransit = false;
+    private bool _transitUsesSameClipDip = false;
+    private AudioSource _wormholeDroneSource;
 
     private Coroutine _duckCoroutine;
     private Coroutine _crossfadeCoroutine;
     private Coroutine _fadeOutCoroutine;
     private Coroutine _breathingCoroutine;
+    private Coroutine _quickFadeInCoroutine;
+    private Coroutine _transitMusicCoroutine;
+    private Coroutine _droneCoroutine;
 
     // UI Zen Chimes Pool & Pentatonic State (Scala Pentatonica Minore: 0, 3, 5, 7, 10, 12 semitoni)
     private static readonly int[] PentatonicSemitones = { 0, 3, 5, 7, 10, 12 };
@@ -146,11 +184,76 @@ public class AudioManager : MonoBehaviour
         }
 
         EnsureChimePool();
+        EnsureMixerSnapshots();
     }
 
     private void Start()
     {
         LoadVolumeSettings();
+    }
+
+    // --- CURVE & DECISION HELPERS ---
+    public static float EvaluateCosineEase(float t)
+    {
+        float clamped = Mathf.Clamp01(t);
+        return 0.5f * (1f - Mathf.Cos(Mathf.PI * clamped));
+    }
+
+    public static float EvaluateEqualPowerIn(float t)
+    {
+        return Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI * 0.5f);
+    }
+
+    public static float EvaluateEqualPowerOut(float t)
+    {
+        return Mathf.Cos(Mathf.Clamp01(t) * Mathf.PI * 0.5f);
+    }
+
+    public static bool ShouldUseSameTrackDip(
+        bool departureSourcePlaying,
+        AudioClip departureClip,
+        AudioClip targetClip,
+        bool isInBreathingSilence,
+        float breathingMultiplier,
+        float baseVolume)
+    {
+        if (!departureSourcePlaying || departureClip == null || targetClip == null) return false;
+        if (isInBreathingSilence || breathingMultiplier <= 0.05f || baseVolume <= 0.02f) return false;
+        return departureClip == targetClip;
+    }
+
+    private void EnsureMixerSnapshots()
+    {
+        if (mainMixer == null) return;
+        if (normalSnapshot == null) normalSnapshot = mainMixer.FindSnapshot(NORMAL_SNAPSHOT_NAME);
+        if (wormholeSnapshot == null) wormholeSnapshot = mainMixer.FindSnapshot(WORMHOLE_SNAPSHOT_NAME);
+    }
+
+    private void TransitionToMixerSnapshot(AudioMixerSnapshot snapshot, float duration)
+    {
+        if (!enableWormholeLowpass || snapshot == null) return;
+        snapshot.TransitionTo(Mathf.Max(0.01f, duration));
+    }
+
+    private void EnsureWormholeDroneSource()
+    {
+        if (_wormholeDroneSource != null) return;
+
+        GameObject droneObj = new GameObject("WormholeDroneSource");
+        droneObj.transform.SetParent(transform, false);
+        _wormholeDroneSource = droneObj.AddComponent<AudioSource>();
+        _wormholeDroneSource.playOnAwake = false;
+        _wormholeDroneSource.loop = true;
+        _wormholeDroneSource.spatialBlend = 0f;
+        _wormholeDroneSource.volume = 0f;
+
+        AudioMixerGroup sfxGroup = sfxSource != null ? sfxSource.outputAudioMixerGroup : null;
+        if (sfxGroup == null && mainMixer != null)
+        {
+            AudioMixerGroup[] groups = mainMixer.FindMatchingGroups("SFX");
+            if (groups != null && groups.Length > 0) sfxGroup = groups[0];
+        }
+        if (sfxGroup != null) _wormholeDroneSource.outputAudioMixerGroup = sfxGroup;
     }
 
     // --- MUSIC SYSTEM (Con Crossfade, Stop & Breathing Cycle) ---
@@ -168,12 +271,17 @@ public class AudioManager : MonoBehaviour
             StopCoroutine(_fadeOutCoroutine);
             _fadeOutCoroutine = null;
         }
+        if (_quickFadeInCoroutine != null)
+        {
+            StopCoroutine(_quickFadeInCoroutine);
+            _quickFadeInCoroutine = null;
+        }
 
         if (fadeDuration <= 0f)
         {
             _baseMusicSourceVolume = 0f;
-            if (musicSourceA != null) { musicSourceA.Stop(); musicSourceA.clip = null; }
-            if (musicSourceB != null) { musicSourceB.Stop(); musicSourceB.clip = null; }
+            if (musicSourceA != null) { musicSourceA.volume = 0f; musicSourceA.Stop(); musicSourceA.clip = null; }
+            if (musicSourceB != null) { musicSourceB.volume = 0f; musicSourceB.Stop(); musicSourceB.clip = null; }
         }
         else
         {
@@ -184,21 +292,27 @@ public class AudioManager : MonoBehaviour
     private IEnumerator FadeOutMusicRoutine(float duration)
     {
         float timer = 0f;
-        float startVolA = musicSourceA != null ? musicSourceA.volume : 0f;
-        float startVolB = musicSourceB != null ? musicSourceB.volume : 0f;
+        float startBase = _baseMusicSourceVolume;
+        float startEnv = Mathf.Max(0.0001f, _breathingMultiplier * CurrentDuckMultiplier * _transitMultiplier);
+        float normA = musicSourceA != null ? Mathf.Clamp01(musicSourceA.volume / startEnv) : 0f;
+        float normB = musicSourceB != null ? Mathf.Clamp01(musicSourceB.volume / startEnv) : 0f;
 
         while (timer < duration)
         {
             timer += Time.unscaledDeltaTime;
-            float t = timer / duration;
-            if (musicSourceA != null) musicSourceA.volume = Mathf.Lerp(startVolA, 0f, t);
-            if (musicSourceB != null) musicSourceB.volume = Mathf.Lerp(startVolB, 0f, t);
+            float t = duration > 0f ? Mathf.Clamp01(timer / duration) : 1f;
+            float invEase = 1f - EvaluateCosineEase(t);
+
+            _baseMusicSourceVolume = startBase * invEase;
+            float env = _breathingMultiplier * CurrentDuckMultiplier * _transitMultiplier;
+            if (musicSourceA != null) musicSourceA.volume = normA * invEase * env;
+            if (musicSourceB != null) musicSourceB.volume = normB * invEase * env;
             yield return null;
         }
 
         _baseMusicSourceVolume = 0f;
-        if (musicSourceA != null) { musicSourceA.Stop(); musicSourceA.clip = null; }
-        if (musicSourceB != null) { musicSourceB.Stop(); musicSourceB.clip = null; }
+        if (musicSourceA != null) { musicSourceA.volume = 0f; musicSourceA.Stop(); musicSourceA.clip = null; }
+        if (musicSourceB != null) { musicSourceB.volume = 0f; musicSourceB.Stop(); musicSourceB.clip = null; }
         _fadeOutCoroutine = null;
     }
 
@@ -222,7 +336,7 @@ public class AudioManager : MonoBehaviour
         {
             if (restartCycle && (_isInBreathingSilence || _breathingMultiplier < 0.99f))
             {
-                WakeUpMusicFromSilence(activeSource);
+                WakeUpMusicFromSilence(activeSource, fadeDuration >= 0f ? duration : -1f);
             }
             return;
         }
@@ -230,6 +344,12 @@ public class AudioManager : MonoBehaviour
         if (_crossfadeCoroutine != null)
         {
             StopCoroutine(_crossfadeCoroutine);
+            _crossfadeCoroutine = null;
+        }
+        if (_quickFadeInCoroutine != null)
+        {
+            StopCoroutine(_quickFadeInCoroutine);
+            _quickFadeInCoroutine = null;
         }
 
         _isInBreathingSilence = false;
@@ -243,10 +363,17 @@ public class AudioManager : MonoBehaviour
         }
     }
 
-    private void WakeUpMusicFromSilence(AudioSource activeSource)
+    private void WakeUpMusicFromSilence(AudioSource activeSource, float customFadeDuration = -1f)
     {
         StopBreathingCycle();
+        if (_quickFadeInCoroutine != null)
+        {
+            StopCoroutine(_quickFadeInCoroutine);
+            _quickFadeInCoroutine = null;
+        }
+
         _isInBreathingSilence = false;
+        if (_baseMusicSourceVolume < 0.01f) _baseMusicSourceVolume = 1f;
 
         if (activeSource != null)
         {
@@ -254,7 +381,10 @@ public class AudioManager : MonoBehaviour
             if (!activeSource.isPlaying) activeSource.Play();
         }
 
-        StartCoroutine(QuickFadeInBreathingRoutine(Mathf.Min(defaultCrossfadeDuration, musicFadeInDuration)));
+        float fadeDur = customFadeDuration >= 0f
+            ? customFadeDuration
+            : Mathf.Min(defaultCrossfadeDuration, musicFadeInDuration);
+        _quickFadeInCoroutine = StartCoroutine(QuickFadeInBreathingRoutine(fadeDur));
         if (enableMusicBreathingCycle)
         {
             StartBreathingCycle();
@@ -269,47 +399,357 @@ public class AudioManager : MonoBehaviour
         {
             timer += Time.unscaledDeltaTime;
             float t = duration > 0f ? Mathf.Clamp01(timer / duration) : 1f;
-            float smooth = 0.5f * (1f - Mathf.Cos(Mathf.PI * t));
+            float smooth = EvaluateCosineEase(t);
             _breathingMultiplier = Mathf.Lerp(startVal, 1f, smooth);
             ApplyMusicVolume();
             yield return null;
         }
         _breathingMultiplier = 1f;
         ApplyMusicVolume();
+        _quickFadeInCoroutine = null;
     }
 
     private IEnumerator CrossfadeRoutine(AudioSource fadingOut, AudioSource fadingIn, AudioClip newClip, float duration)
     {
-        if (fadingIn == null) yield break;
+        if (fadingIn == null)
+        {
+            _crossfadeCoroutine = null;
+            yield break;
+        }
+
+        bool hasAudibleOut = fadingOut != null && fadingOut != fadingIn && fadingOut.clip != null && fadingOut.isPlaying && fadingOut.volume > 0.001f;
+        float startOutBase = hasAudibleOut ? Mathf.Max(0f, fadingOut.volume) : 0f;
 
         fadingIn.clip = newClip;
         fadingIn.volume = 0f;
         fadingIn.Play();
 
+        if (duration <= 0f)
+        {
+            _baseMusicSourceVolume = 1f;
+            fadingIn.volume = _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier * _transitMultiplier;
+            if (fadingOut != null && fadingOut != fadingIn)
+            {
+                fadingOut.volume = 0f;
+                fadingOut.Stop();
+                fadingOut.clip = null;
+            }
+            _crossfadeCoroutine = null;
+            yield break;
+        }
+
+        float startEnv = Mathf.Max(0.0001f, _breathingMultiplier * CurrentDuckMultiplier * _transitMultiplier);
+        float normalizedStartOut = hasAudibleOut ? Mathf.Clamp01(startOutBase / startEnv) : 0f;
+
         float timer = 0f;
         while (timer < duration)
         {
             timer += Time.unscaledDeltaTime; // Funziona anche in pausa
-            float t = duration > 0f ? Mathf.Clamp01(timer / duration) : 1f;
+            float t = Mathf.Clamp01(timer / duration);
+            float env = _breathingMultiplier * CurrentDuckMultiplier * _transitMultiplier;
 
-            _baseMusicSourceVolume = Mathf.Lerp(0f, 1f, t);
-            fadingIn.volume = _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier;
-            if (fadingOut != null)
+            float inCurve = hasAudibleOut ? EvaluateEqualPowerIn(t) : EvaluateCosineEase(t);
+            _baseMusicSourceVolume = inCurve;
+            fadingIn.volume = _baseMusicSourceVolume * env;
+
+            if (hasAudibleOut)
             {
-                fadingOut.volume = Mathf.Lerp(1f, 0f, t) * _breathingMultiplier * CurrentDuckMultiplier;
+                fadingOut.volume = normalizedStartOut * EvaluateEqualPowerOut(t) * env;
             }
 
             yield return null;
         }
 
         _baseMusicSourceVolume = 1f;
-        fadingIn.volume = _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier;
-        if (fadingOut != null)
+        fadingIn.volume = _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier * _transitMultiplier;
+        if (fadingOut != null && fadingOut != fadingIn)
         {
             fadingOut.volume = 0f;
             fadingOut.Stop();
+            fadingOut.clip = null;
         }
         _crossfadeCoroutine = null;
+    }
+
+    // --- WORMHOLE TRANSIT AUDIO (Fade-out Fase 1+2 + Lowpass + Drone Fase 3 + Fade-in Fase 4 / Dip & Filter) ---
+    /// <summary>
+    /// Avvia la transizione audio in uscita all'apertura del Wormhole (Fase 1+2).
+    /// Se il pianeta successivo condivide la stessa traccia e la musica è udibile, applica "dip &amp; filter"
+    /// senza interrompere o riavviare il brano; altrimenti esegue un fade-out morbido fino a 0 (Soluzione A).
+    /// </summary>
+    public void BeginWormholeTransitAudio(AudioClip targetPlanetClip, float fadeOutDuration)
+    {
+        EnsureMixerSnapshots();
+        StopBreathingCycle();
+
+        if (_fadeOutCoroutine != null)
+        {
+            StopCoroutine(_fadeOutCoroutine);
+            _fadeOutCoroutine = null;
+        }
+        if (_crossfadeCoroutine != null)
+        {
+            StopCoroutine(_crossfadeCoroutine);
+            _crossfadeCoroutine = null;
+        }
+        if (_quickFadeInCoroutine != null)
+        {
+            StopCoroutine(_quickFadeInCoroutine);
+            _quickFadeInCoroutine = null;
+        }
+        if (_transitMusicCoroutine != null)
+        {
+            StopCoroutine(_transitMusicCoroutine);
+            _transitMusicCoroutine = null;
+        }
+
+        AudioSource activeSource = GetActiveMusicSource();
+        AudioClip departureClip = activeSource != null ? activeSource.clip : null;
+        bool sourcePlaying = activeSource != null && activeSource.isPlaying;
+
+        _isInWormholeTransit = true;
+        _transitUsesSameClipDip = ShouldUseSameTrackDip(
+            sourcePlaying,
+            departureClip,
+            targetPlanetClip,
+            _isInBreathingSilence,
+            _breathingMultiplier,
+            _baseMusicSourceVolume);
+
+        // Precarica in background la traccia di destinazione su mobile per evitare micro-scatti in Fase 4
+        if (!_transitUsesSameClipDip && targetPlanetClip != null && targetPlanetClip.loadState == AudioDataLoadState.Unloaded)
+        {
+            targetPlanetClip.LoadAudioData();
+        }
+
+        float dur = Mathf.Max(0.4f, fadeOutDuration);
+        TransitionToMixerSnapshot(wormholeSnapshot, dur);
+
+        float targetMultiplier = _transitUsesSameClipDip ? Mathf.Clamp(sameTrackDipVolume, 0f, 0.5f) : 0f;
+        _transitMusicCoroutine = StartCoroutine(WormholeTransitVolumeRoutine(
+            targetMultiplier,
+            dur,
+            stopSourcesAtEnd: !_transitUsesSameClipDip,
+            restartBreathingOnComplete: false));
+    }
+
+    /// <summary>
+    /// Attiva il drone sottile della gola relativistica all'ingresso della Fase 3.
+    /// </summary>
+    public void EnterWormholeTunnelAudio(float tunnelDuration)
+    {
+        EnsureMixerSnapshots();
+        if (enableWormholeLowpass && wormholeSnapshot != null)
+        {
+            wormholeSnapshot.TransitionTo(0.25f);
+        }
+
+        float droneFadeIn = Mathf.Min(wormholeDroneFadeInDuration, Mathf.Max(0.35f, tunnelDuration * 0.35f));
+        StartWormholeDrone(droneFadeIn);
+    }
+
+    /// <summary>
+    /// Completa la transizione all'apertura della Fase 4 (comparsa del nuovo pianeta 3D):
+    /// riapre lo snapshot normale (Lowpass -&gt; 22 kHz), sfuma il drone e avvia il fade-in
+    /// della nuova traccia (o risale dolcemente in caso di dip &amp; filter sulla stessa clip).
+    /// </summary>
+    public void CompleteWormholeArrivalAudio(AudioClip arrivalPlanetClip, float fadeInDuration = -1f)
+    {
+        if (!_isInWormholeTransit) return;
+
+        EnsureMixerSnapshots();
+        float resolvedFadeIn = fadeInDuration >= 0f ? Mathf.Max(0.1f, fadeInDuration) : arrivalFadeInDuration;
+        float filterRestoreDur = Mathf.Max(resolvedFadeIn, wormholeFilterRestoreDuration);
+
+        bool wasSameClipDip = _transitUsesSameClipDip;
+        _isInWormholeTransit = false;
+        _transitUsesSameClipDip = false;
+
+        if (_transitMusicCoroutine != null)
+        {
+            StopCoroutine(_transitMusicCoroutine);
+            _transitMusicCoroutine = null;
+        }
+
+        TransitionToMixerSnapshot(normalSnapshot, filterRestoreDur);
+        StopWormholeDrone(Mathf.Max(0.25f, wormholeDroneFadeOutDuration));
+
+        AudioSource activeSource = GetActiveMusicSource();
+        if (wasSameClipDip && arrivalPlanetClip != null && activeSource != null && activeSource.clip == arrivalPlanetClip)
+        {
+            _isInBreathingSilence = false;
+            if (!activeSource.isPlaying)
+            {
+                activeSource.UnPause();
+                if (!activeSource.isPlaying) activeSource.Play();
+            }
+            if (_baseMusicSourceVolume < 0.01f) _baseMusicSourceVolume = 1f;
+
+            _transitMusicCoroutine = StartCoroutine(WormholeTransitVolumeRoutine(
+                1.0f,
+                resolvedFadeIn,
+                stopSourcesAtEnd: false,
+                restartBreathingOnComplete: enableMusicBreathingCycle));
+            return;
+        }
+
+        // Soluzione A: brano distinto (oppure ripartenza pulita dopo silenzio di respiro)
+        _transitMultiplier = 1.0f;
+        if (arrivalPlanetClip != null)
+        {
+            if (activeSource != null && activeSource.clip == arrivalPlanetClip && _isInBreathingSilence)
+            {
+                WakeUpMusicFromSilence(activeSource, resolvedFadeIn);
+            }
+            else
+            {
+                _baseMusicSourceVolume = 0f;
+                PlayMusic(arrivalPlanetClip, resolvedFadeIn, restartCycle: true);
+            }
+        }
+        else
+        {
+            StopMusic(Mathf.Min(0.5f, resolvedFadeIn));
+        }
+    }
+
+    private IEnumerator WormholeTransitVolumeRoutine(
+        float targetMultiplier,
+        float duration,
+        bool stopSourcesAtEnd,
+        bool restartBreathingOnComplete)
+    {
+        float startMult = _transitMultiplier;
+        AudioSource activeSource = GetActiveMusicSource();
+        AudioSource inactiveSource = activeSource == musicSourceA ? musicSourceB : musicSourceA;
+        bool hasInactivePlaying = inactiveSource != null && inactiveSource.isPlaying && inactiveSource.volume > 0.0001f;
+        float inactiveStartVol = hasInactivePlaying ? inactiveSource.volume : 0f;
+
+        float timer = 0f;
+
+        if (duration <= 0f)
+        {
+            _transitMultiplier = targetMultiplier;
+            ApplyMusicVolume();
+            if (hasInactivePlaying)
+            {
+                inactiveSource.volume = 0f;
+                inactiveSource.Stop();
+                inactiveSource.clip = null;
+            }
+        }
+        else
+        {
+            while (timer < duration)
+            {
+                timer += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(timer / duration);
+                float ease = EvaluateCosineEase(t);
+                _transitMultiplier = Mathf.Lerp(startMult, targetMultiplier, ease);
+                ApplyMusicVolume();
+
+                // Se un vecchio crossfade era ancora in corso, spegne gradualmente la sorgente inattiva senza salti
+                if (hasInactivePlaying)
+                {
+                    inactiveSource.volume = inactiveStartVol * (1f - ease);
+                }
+                yield return null;
+            }
+            _transitMultiplier = targetMultiplier;
+            ApplyMusicVolume();
+            if (hasInactivePlaying)
+            {
+                inactiveSource.volume = 0f;
+                inactiveSource.Stop();
+                inactiveSource.clip = null;
+            }
+        }
+
+        if (stopSourcesAtEnd)
+        {
+            _baseMusicSourceVolume = 0f;
+            _isInBreathingSilence = false;
+            if (musicSourceA != null) { musicSourceA.volume = 0f; musicSourceA.Stop(); musicSourceA.clip = null; }
+            if (musicSourceB != null) { musicSourceB.volume = 0f; musicSourceB.Stop(); musicSourceB.clip = null; }
+        }
+
+        _transitMusicCoroutine = null;
+
+        if (restartBreathingOnComplete && enableMusicBreathingCycle)
+        {
+            StartBreathingCycle();
+        }
+    }
+
+    private void StartWormholeDrone(float fadeInDuration)
+    {
+        EnsureWormholeDroneSource();
+        if (_wormholeDroneSource == null) return;
+
+        AudioClip clip = wormholeDroneClip != null ? wormholeDroneClip : ProceduralSpaceAudio.GetWormholeDroneClip();
+        if (clip == null) return;
+
+        if (_wormholeDroneSource.clip != clip)
+        {
+            _wormholeDroneSource.clip = clip;
+        }
+        if (!_wormholeDroneSource.isPlaying)
+        {
+            _wormholeDroneSource.volume = 0f;
+            _wormholeDroneSource.Play();
+        }
+
+        if (_droneCoroutine != null)
+        {
+            StopCoroutine(_droneCoroutine);
+        }
+        _droneCoroutine = StartCoroutine(FadeWormholeDroneRoutine(wormholeDroneMaxVolume, fadeInDuration, stopAtEnd: false));
+    }
+
+    private void StopWormholeDrone(float fadeOutDuration)
+    {
+        if (_wormholeDroneSource == null) return;
+        if (_droneCoroutine != null)
+        {
+            StopCoroutine(_droneCoroutine);
+            _droneCoroutine = null;
+        }
+        if (!_wormholeDroneSource.isPlaying && _wormholeDroneSource.volume <= 0.0001f) return;
+
+        _droneCoroutine = StartCoroutine(FadeWormholeDroneRoutine(0f, fadeOutDuration, stopAtEnd: true));
+    }
+
+    private IEnumerator FadeWormholeDroneRoutine(float targetVolume, float duration, bool stopAtEnd)
+    {
+        float startVol = _wormholeDroneSource != null ? _wormholeDroneSource.volume : 0f;
+        float timer = 0f;
+
+        if (duration <= 0f)
+        {
+            if (_wormholeDroneSource != null) _wormholeDroneSource.volume = targetVolume;
+        }
+        else
+        {
+            while (timer < duration)
+            {
+                timer += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(timer / duration);
+                if (_wormholeDroneSource != null)
+                {
+                    _wormholeDroneSource.volume = Mathf.Lerp(startVol, targetVolume, EvaluateCosineEase(t));
+                }
+                yield return null;
+            }
+            if (_wormholeDroneSource != null) _wormholeDroneSource.volume = targetVolume;
+        }
+
+        if (stopAtEnd && _wormholeDroneSource != null)
+        {
+            _wormholeDroneSource.volume = 0f;
+            _wormholeDroneSource.Stop();
+        }
+
+        _droneCoroutine = null;
     }
 
     public void SetMusicBreathingCycleEnabled(bool enabled)
@@ -435,13 +875,13 @@ public class AudioManager : MonoBehaviour
 
     private void ApplyMusicVolume()
     {
-        // Durante un crossfade attivo, la coroutine di crossfade gestisce entrambe le sorgenti
-        if (_crossfadeCoroutine != null) return;
+        // Durante un crossfade o fade-out attivo, la coroutine gestisce entrambe le sorgenti
+        if (_crossfadeCoroutine != null || _fadeOutCoroutine != null) return;
 
         AudioSource activeSource = GetActiveMusicSource();
         if (activeSource != null)
         {
-            activeSource.volume = _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier;
+            activeSource.volume = _baseMusicSourceVolume * _breathingMultiplier * CurrentDuckMultiplier * _transitMultiplier;
         }
     }
 
@@ -739,7 +1179,10 @@ public class AudioManager : MonoBehaviour
         float value = Mathf.Max(sliderValue, 0.0001f);
         float db = Mathf.Log10(value) * 20;
         
-        mainMixer.SetFloat(parameterName, db);
+        if (mainMixer != null)
+        {
+            mainMixer.SetFloat(parameterName, db);
+        }
         
         // Salviamo subito le preferenze
         PlayerPrefs.SetFloat(parameterName, sliderValue);

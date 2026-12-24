@@ -116,6 +116,7 @@ public class TutorialManager : MonoBehaviour
     public event Action<TutorialObjectiveDefinition, string> OnObjectiveAutoCompleted;
 
     private const int FTUE_TOTAL_STEPS = 5;
+    private const float FTUE_HOLD_REQUIRED_SECONDS = 3.0f;
 
     private Coroutine _ftueRoutine;
     private Coroutine _initialRevealDelayRoutine;
@@ -477,8 +478,8 @@ public class TutorialManager : MonoBehaviour
                     if (energyPulseEffect != null && energyPulseEffect.isActiveAndEnabled)
                         energyPulseEffect.SetActive(false);
 
-                    _ftueHoldProgress = Mathf.Clamp01(holdDuration / 1.5f);
-                    if (holdDuration >= 1.5f || GameManager.Instance.CurrentEnergyMultiplier > 1.05f)
+                    _ftueHoldProgress = Mathf.Clamp01(holdDuration / FTUE_HOLD_REQUIRED_SECONDS);
+                    if (holdDuration >= FTUE_HOLD_REQUIRED_SECONDS)
                     {
                         _ftueHoldProgress = 1f;
                         holdSuccess = true;

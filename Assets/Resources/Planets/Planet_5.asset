@@ -21,7 +21,7 @@ MonoBehaviour:
     mantissa: 1.5
     exponent: 4
   requiredPlanetValue:
-    mantissa: 1
+    mantissa: 3
     exponent: 32
   productionMultiplier:
     mantissa: 1.5

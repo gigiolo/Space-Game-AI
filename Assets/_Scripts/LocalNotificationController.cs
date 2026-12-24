@@ -35,7 +35,7 @@ public class LocalNotificationController : MonoBehaviour
         try 
         {
             SetupAndroidChannel();
-            RequestPermissions();
+            // Non richiediamo i permessi di notifica all'avvio per non interrompere il giocatore.
             // Annulla qualsiasi residuo di vecchia notifica del regalo giornaliero (ID 200)
             CancelNotification(200);
         }

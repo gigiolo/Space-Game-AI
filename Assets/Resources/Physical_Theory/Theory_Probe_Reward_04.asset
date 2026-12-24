@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Probe_Reward_04
   theoryName: Spettroscopia Sonde Unificata
-  discoveryLog: 'Raffinamento quantistico in volo: moltiplica Iridio e Dati ottenuti dalle sonde.'
+  discoveryLog: 'Raffinamento quantistico in volo: moltiplica Iridio e Dati ottenuti
+    dalle sonde.'
   icon: {fileID: 21300000, guid: 4ab5d4df6f495714abd12d532c2b143d, type: 3}
   rarity: 3
   dropWeight: 100
-  baseDataRequired: 12
-  baseIridiumCost: 150
+  baseDataRequired: 16
+  baseIridiumCost: 800
   bonusType: 13
   baseBonusValue: 2
   bonusPerLevel: 1

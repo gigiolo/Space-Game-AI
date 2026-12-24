@@ -47,14 +47,16 @@ MonoBehaviour:
   maxDataDrops: 3
   theoryPool:
   - theory: {fileID: 11400000, guid: 16d354fb1bd0ad24c90af780d44db2bb, type: 2}
-    dropWeight: 25
+    dropWeight: 20
   - theory: {fileID: 11400000, guid: 601d444c1b69d4740bddfc4df895e4f9, type: 2}
-    dropWeight: 20
+    dropWeight: 15
   - theory: {fileID: 11400000, guid: b8ac1e70c18c26cc201f35329cf824d4, type: 2}
-    dropWeight: 20
+    dropWeight: 15
   - theory: {fileID: 11400000, guid: 5cc0d5481ffa8964ba0c531beb2738e5, type: 2}
     dropWeight: 20
   - theory: {fileID: 11400000, guid: dfd664dd6fe8c694b9fcd37bd27f36a8, type: 2}
+    dropWeight: 15
+  - theory: {fileID: 11400000, guid: 81a7fb89bc9f40849b4bfeb8ead6e81e, type: 2}
     dropWeight: 15
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []

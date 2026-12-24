@@ -18,8 +18,8 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: 7c0ae9c514144f34b8d0ed2a6917e815, type: 3}
   rarity: 3
   dropWeight: 100
-  baseDataRequired: 12
-  baseIridiumCost: 150
+  baseDataRequired: 16
+  baseIridiumCost: 800
   bonusType: 7
   baseBonusValue: 2
   bonusPerLevel: 1

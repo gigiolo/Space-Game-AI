@@ -14702,7 +14702,6 @@ MonoBehaviour:
   explosionVFX: {fileID: 7092629803389385281}
   meshObject: {fileID: 5255759147124560333}
   rewardMultiplier: 15
-  isGolden: 0
 --- !u!114 &8947192847192847192
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14715,7 +14714,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a19f64e2939bc0449b77c083e5dd1434, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RealisticAsteroidVisuals
-  sizeMultiplier: 0.08
+  sizeMultiplier: 0.05
   clickAreaRadius: 0.48
   targetMeshFilter: {fileID: 684587019459435584}
   targetMeshRenderer: {fileID: 4817303134827852365}
@@ -19666,7 +19665,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.080515094, y: 0.07662267, z: 0.08174849}
+  m_LocalScale: {x: 0.047856048, y: 0.052471127, z: 0.048581935}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3272190543696957436}

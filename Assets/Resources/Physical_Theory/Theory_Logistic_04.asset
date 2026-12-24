@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Logistic_04
   theoryName: Logistica unificata
-  discoveryLog: Topologia wormhole a capacità quasi infinita tra emettitori e stazione.
+  discoveryLog: "Topologia wormhole a capacit\xE0 quasi infinita tra emettitori e
+    stazione."
   icon: {fileID: 21300000, guid: 73e93e96c7527ce4ba9915fba434dd8f, type: 3}
   rarity: 3
   dropWeight: 100
-  baseDataRequired: 12
-  baseIridiumCost: 150
+  baseDataRequired: 16
+  baseIridiumCost: 800
   bonusType: 3
-  baseBonusValue: 1499
-  bonusPerLevel: 3250
+  baseBonusValue: 109999
+  bonusPerLevel: 100000

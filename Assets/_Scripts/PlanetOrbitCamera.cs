@@ -455,7 +455,7 @@ public class PlanetOrbitCamera : MonoBehaviour
         }
 
         // Tasto di test rapido M per alternare tra Pianeta e Mappa Olografica 3D
-        if (enableHoloMapTransition && Input.GetKeyDown(KeyCode.M) && !_isInTransitMode)
+        if (CanEnterHoloMap() && Input.GetKeyDown(KeyCode.M))
         {
             ToggleHoloMap();
             return;
@@ -524,7 +524,7 @@ public class PlanetOrbitCamera : MonoBehaviour
                     float deltaDist = currDist - prevDist;
 
                     // Rilevamento Overscroll pinch-out verso la Mappa Olografica 3D
-                    if (enableHoloMapTransition && !_isInTransitMode)
+                    if (CanEnterHoloMap())
                     {
                         // deltaDist < 0: dita si avvicinano / pinch-out (zoom out)
                         if (deltaDist < -8f && targetDistance >= (maxDistance - 0.2f))
@@ -581,7 +581,7 @@ public class PlanetOrbitCamera : MonoBehaviour
                 _lastInputTime = Time.time;
 
                 // Rilevamento Overscroll per transizione verso la Mappa Olografica 3D
-                if (enableHoloMapTransition && !_isInTransitMode)
+                if (CanEnterHoloMap())
                 {
                     if (scroll < -0.05f && targetDistance >= (maxDistance - 0.15f))
                     {
@@ -631,7 +631,7 @@ public class PlanetOrbitCamera : MonoBehaviour
                 float deltaY = Input.GetAxis("Mouse Y");
 
                 // Rilevamento Overscroll per transizione Mappa 3D da Shift+Drag (ideale nel Device Simulator)
-                if (enableHoloMapTransition && !_isInTransitMode)
+                if (CanEnterHoloMap())
                 {
                     if (deltaY < -0.05f && targetDistance >= (maxDistance - 0.2f))
                     {
@@ -673,7 +673,7 @@ public class PlanetOrbitCamera : MonoBehaviour
             // Trascina con il Tasto Destro del Mouse per zoomare (standard Unity / editor 3D)
             float deltaY = Input.GetAxis("Mouse Y");
 
-            if (enableHoloMapTransition && !_isInTransitMode)
+            if (CanEnterHoloMap())
             {
                 if (deltaY < -0.05f && targetDistance >= (maxDistance - 0.2f))
                 {
@@ -1115,9 +1115,92 @@ public class PlanetOrbitCamera : MonoBehaviour
         PlanetData pData = PlanetManager.Instance.GetCurrentPlanetData();
         RestoreDefaultPlanetTarget(pData != null ? pData.visualData : null, snapDistance: snapImmediately);
     }
+
+    /// <summary>
+    /// Calcola la direzione orizzontale (yaw) della telecamera per osservare il pianeta dal lato in ombra
+    /// (verso il sole, creando l'effetto mezzaluna / controluce stile Interstellar).
+    /// Restituisce false se non è presente alcuna luce direzionale attiva in scena.
+    /// </summary>
+    public bool TryGetShadowSideAngleH(out float shadowAngleH)
+    {
+        Light sunLight = RenderSettings.sun;
+        if (sunLight == null || sunLight.type != LightType.Directional || !sunLight.isActiveAndEnabled)
+        {
+            Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+            for (int i = 0; i < lights.Length; i++)
+            {
+                if (lights[i] != null && lights[i].type == LightType.Directional && lights[i].isActiveAndEnabled)
+                {
+                    sunLight = lights[i];
+                    break;
+                }
+            }
+        }
+
+        if (sunLight == null)
+        {
+            shadowAngleH = startAngle;
+            return false;
+        }
+
+        // La luce direzionale viaggia lungo sunLight.transform.forward; per stare sul lato notturno
+        // guardando verso il pianeta (e verso il sole dietro di esso) la camera guarda lungo -forward.
+        Vector3 lookTowardSun = -sunLight.transform.forward;
+        lookTowardSun.y = 0f;
+        if (lookTowardSun.sqrMagnitude < 0.0001f)
+        {
+            shadowAngleH = startAngle;
+            return false;
+        }
+
+        shadowAngleH = Quaternion.LookRotation(lookTowardSun.normalized, Vector3.up).eulerAngles.y;
+        return true;
+    }
+
+    /// <summary>
+    /// Posiziona immediatamente la camera su coordinate orbitali specifiche (usata durante la sequenza intro cinematica)
+    /// mantenendo sincronizzati current/target per evitare qualsiasi scatto al termine dell'intro.
+    /// </summary>
+    public void ApplyOrbitalPoseImmediate(float angleH, float angleV, float dist)
+    {
+        currentAngleH = angleH;
+        targetAngleH = angleH;
+
+        currentAngleV = angleV;
+        targetAngleV = Mathf.Clamp(angleV, -maxVerticalAngleSouth, maxVerticalAngleNorth);
+
+        currentDistance = Mathf.Max(0.5f, dist);
+        targetDistance = Mathf.Clamp(currentDistance, minDistance, maxDistance);
+
+        Vector3 focus = planetTarget != null ? planetTarget.position + (Vector3.up * heightOffset) : Vector3.zero;
+        _currentFocusPoint = focus;
+        _hasFocusInitialized = true;
+
+        Quaternion rotation = Quaternion.Euler(currentAngleV, currentAngleH, 0.0f);
+        Vector3 offset = rotation * new Vector3(0.0f, 0.0f, -currentDistance);
+        transform.position = _currentFocusPoint + offset;
+        transform.LookAt(_currentFocusPoint);
+    }
     #endregion
 
     #region HOLOMAP 3D SEAMLESS TRANSITION METHODS
+    /// <summary>
+    /// Restituisce true se il passaggio dal pianeta alla Mappa Olografica 3D è consentito
+    /// (abilitato da Inspector, non in transito e pulsante Mappa 3D / Hangar sbloccato dal TutorialManager).
+    /// </summary>
+    public bool CanEnterHoloMap()
+    {
+        if (!enableHoloMapTransition || _isInTransitMode) return false;
+
+        if (TutorialManager.Instance != null && TutorialManager.Instance.enabled && !TutorialManager.Instance.disableTutorial)
+        {
+            if (TutorialManager.Instance.CurrentStep != FTUEStep.Completed) return false;
+            if (!TutorialManager.Instance.IsHangarFeatureUnlocked()) return false;
+        }
+
+        return true;
+    }
+
     /// <summary>
     /// Alterna tra la visuale del Pianeta e la Mappa Olografica 3D con animazione seamless.
     /// </summary>
@@ -1130,7 +1213,7 @@ public class PlanetOrbitCamera : MonoBehaviour
         {
             StartTransitionFromHoloMap();
         }
-        else
+        else if (CanEnterHoloMap())
         {
             StartTransitionToHoloMap();
         }
@@ -1141,12 +1224,7 @@ public class PlanetOrbitCamera : MonoBehaviour
     /// </summary>
     public void StartTransitionToHoloMap()
     {
-        if (!enableHoloMapTransition || _isInHoloMapMode || _isTransitioningHoloMap || _isInTransitMode) return;
-
-        if (NotificationManager.Instance != null)
-        {
-            NotificationManager.Instance.DismissAllNotificationsByCategory(NotificationCategory.ProbeArrival);
-        }
+        if (!CanEnterHoloMap() || _isInHoloMapMode || _isTransitioningHoloMap) return;
 
         StartCoroutine(TransitionToHoloMapRoutine());
     }
@@ -1194,6 +1272,10 @@ public class PlanetOrbitCamera : MonoBehaviour
                 hudGroup.alpha = Mathf.Lerp(startAlpha, 0f, t);
                 if (energyGroup != null) energyGroup.alpha = Mathf.Lerp(startEnergyAlpha, 0f, t);
                 yield return null;
+            }
+            if (NotificationManager.Instance != null && NotificationManager.Instance.popupWindow != null && NotificationManager.Instance.popupWindow.IsClosing)
+            {
+                NotificationManager.Instance.popupWindow.CloseImmediate();
             }
             hudGroup.alpha = 0f;
             hudGroup.gameObject.SetActive(false);

@@ -125,7 +125,7 @@ public class StationConstructionHUDManager : MonoBehaviour
 
             if (parentHUD != null)
             {
-                Transform existingContainer = parentHUD.Find("LeftNotificationContainer");
+                Transform existingContainer = parentHUD.Find("UpLeftNotificationContainer") ?? parentHUD.Find("LeftNotificationContainer");
                 if (existingContainer == null)
                 {
                     existingContainer = parentHUD.Find("StationConstructionHUDContainer");
@@ -177,12 +177,13 @@ public class StationConstructionHUDManager : MonoBehaviour
         _runtimeFallbackPrefabObj.transform.SetParent(transform, false);
 
         RectTransform rootRT = _runtimeFallbackPrefabObj.AddComponent<RectTransform>();
-        rootRT.sizeDelta = new Vector2(65f, 75f);
+        rootRT.sizeDelta = new Vector2(80f, 80f);
 
         LayoutElement layoutElement = _runtimeFallbackPrefabObj.AddComponent<LayoutElement>();
-        layoutElement.preferredWidth = 65f;
-        layoutElement.preferredHeight = 75f;
-        layoutElement.minHeight = 75f;
+        layoutElement.preferredWidth = 80f;
+        layoutElement.preferredHeight = 80f;
+        layoutElement.minWidth = 80f;
+        layoutElement.minHeight = 80f;
         layoutElement.flexibleWidth = 0;
         layoutElement.flexibleHeight = 0;
 
@@ -190,30 +191,31 @@ public class StationConstructionHUDManager : MonoBehaviour
         GameObject iconObj = new GameObject("Icon");
         iconObj.transform.SetParent(_runtimeFallbackPrefabObj.transform, false);
         RectTransform iconRT = iconObj.AddComponent<RectTransform>();
-        iconRT.anchorMin = new Vector2(0.5f, 1f);
-        iconRT.anchorMax = new Vector2(0.5f, 1f);
-        iconRT.pivot = new Vector2(0.5f, 1f);
-        iconRT.anchoredPosition = new Vector2(0f, 0f);
-        iconRT.sizeDelta = new Vector2(48f, 48f);
+        iconRT.anchorMin = new Vector2(0f, 0.5f);
+        iconRT.anchorMax = new Vector2(0f, 0.5f);
+        iconRT.pivot = new Vector2(0.5f, 0.5f);
+        iconRT.anchoredPosition = new Vector2(40f, 0f);
+        iconRT.sizeDelta = new Vector2(40f, 40f);
         Image iconImg = iconObj.AddComponent<Image>();
         iconImg.raycastTarget = false;
         iconImg.preserveAspect = true;
+        iconImg.color = StationConstructionHUDItemUI.DefaultAccentColor;
 
         // Figlio Timer Text
         GameObject timerObj = new GameObject("TimerText");
         timerObj.transform.SetParent(_runtimeFallbackPrefabObj.transform, false);
         RectTransform timerRT = timerObj.AddComponent<RectTransform>();
-        timerRT.anchorMin = new Vector2(0f, 0f);
-        timerRT.anchorMax = new Vector2(1f, 0f);
-        timerRT.pivot = new Vector2(0.5f, 0f);
-        timerRT.anchoredPosition = new Vector2(0f, 0f);
-        timerRT.sizeDelta = new Vector2(65f, 22f);
+        timerRT.anchorMin = new Vector2(0f, 0.5f);
+        timerRT.anchorMax = new Vector2(0f, 0.5f);
+        timerRT.pivot = new Vector2(0f, 0.5f);
+        timerRT.anchoredPosition = new Vector2(72f, 0f);
+        timerRT.sizeDelta = new Vector2(104f, 40f);
 
         TextMeshProUGUI tmp = timerObj.AddComponent<TextMeshProUGUI>();
         tmp.text = "00:00";
-        tmp.fontSize = 15f;
-        tmp.alignment = TextAlignmentOptions.Center;
-        tmp.color = new Color(0.35f, 0.85f, 1f, 1f); // Ciano chiaro sci-fi
+        tmp.fontSize = 22f;
+        tmp.alignment = TextAlignmentOptions.Left;
+        tmp.color = StationConstructionHUDItemUI.DefaultAccentColor;
         tmp.raycastTarget = false;
 
         TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts/Orbitron-Bold SDF");
@@ -275,6 +277,21 @@ public class StationConstructionHUDManager : MonoBehaviour
                 item.Dismiss();
             }
             _activeItems.Remove(pieceId);
+        }
+    }
+
+    /// <summary>
+    /// Comportamento a fisarmonica: richiude tutte le altre pillole di costruzione aperte.
+    /// </summary>
+    public void CollapseAllExcept(StationConstructionHUDItemUI expandedItem)
+    {
+        foreach (var kvp in _activeItems)
+        {
+            StationConstructionHUDItemUI item = kvp.Value;
+            if (item != null && item != expandedItem && item.IsExpanded && !item.IsExiting)
+            {
+                item.Collapse();
+            }
         }
     }
 

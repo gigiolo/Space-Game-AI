@@ -21,5 +21,5 @@ MonoBehaviour:
   baseDataRequired: 3
   baseIridiumCost: 5
   bonusType: 2
-  baseBonusValue: 1
-  bonusPerLevel: 1.5
+  baseBonusValue: 1.5
+  bonusPerLevel: 2

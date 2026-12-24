@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_ProbeDockSphere
+  m_Shader: {fileID: 4800000, guid: d1bd9c2e230830842822109949811b8b, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 013a9f9810754ee2ab27bb4fadaf201b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: 133954dd399841a481f8434813270b2f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 4ae61de8353b4addaed1eca3549dc165, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _ApertureRingIntensity: 0.3
+    - _ApertureRingWidth: 0.0239
+    - _BumpScale: 0.35
+    - _DeepSpaceAmbient: 0.055
+    - _EqDashCount: 32
+    - _EqDashDuty: 0.228
+    - _EqDashIntensity: 0.718
+    - _EqDashWidth: 0.0215
+    - _FadeAlpha: 1
+    - _FadeGlowIntensity: 0
+    - _FacingSoftness: 0.45
+    - _HologramBlend: 0
+    - _InnerDashDuty: 1
+    - _InnerEqIntensityScale: 1.65
+    - _InnerEqWidthScale: 1.85
+    - _InnerPolarRingScale: 1.65
+    - _Metallic: 0.18
+    - _OcclusionStrength: 1
+    - _OuterDashDutyScale: 0.55
+    - _OuterEqIntensityScale: 0.5
+    - _OuterEqWidthScale: 0.65
+    - _OuterLonSegments: 12
+    - _OuterPolarRingScale: 0.45
+    - _OuterSeamStrength: 0.26
+    - _PlanetBounceIntensity: 0.22
+    - _PlanetFacingEnabled: 1
+    - _PowerProgress: 1
+    - _PulseSpeed: 6
+    - _RimIntensity: 0.24
+    - _RimPower: 4.6
+    - _SecondaryRingIntensity: 0.092
+    - _SecondaryRingPos: 0.927
+    - _SecondaryRingWidth: 0.0341
+    - _Smoothness: 0.22
+    - _StripeActiveBoost: 1.75
+    - _StripeBaseIntensity: 1.373
+    - _StripeCount: 12
+    - _StripeWidth: 0.1279
+    - _TransitActive: 0
+    m_Colors:
+    - _AccentColor: {r: 1.15, g: 0.78, b: 0.18, a: 1}
+    - _BaseColor: {r: 0.42, g: 0.44, b: 0.48, a: 1}
+    - _BoreInteriorTint: {r: 0.1, g: 0.11, b: 0.14, a: 1}
+    - _CollarTint: {r: 0.7, g: 0.74, b: 0.78, a: 1}
+    - _FadeGlowColor: {r: 0, g: 0.85, b: 1, a: 1}
+    - _HologramColor: {r: 0, g: 0.85, b: 1, a: 1}
+    - _PlanetBounceColor: {r: 0.35, g: 0.28, b: 0.22, a: 1}
+    - _PlanetDirection: {r: 0, g: -1, b: 0, a: 0}
+    - _RimColor: {r: 0.72, g: 0.76, b: 0.82, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

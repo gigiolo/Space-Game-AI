@@ -10,6 +10,7 @@ Shader "SpaceGame/WormholeGeodesicSky"
         [Header(Wormhole Frame and Camera State)]
         _WormholeForwardWS ("Wormhole Forward Axis WS", Vector) = (0, 0, 1, 0)
         _CamLU ("Normalized Camera Axial L (LUT U)", Range(0.0, 1.0)) = 0.5
+        _PortalCollapseScale ("Back Portal Collapse Scale", Range(0.0, 1.0)) = 1.0
 
         [Header(Relativistic Optics)]
         _ChromaticAberration ("Chromatic Dispersion", Range(0.0, 0.08)) = 0.009
@@ -71,6 +72,7 @@ Shader "SpaceGame/WormholeGeodesicSky"
             CBUFFER_START(UnityPerMaterial)
                 float4 _WormholeForwardWS;
                 float _CamLU;
+                float _PortalCollapseScale;
                 float _ChromaticAberration;
                 float _PhotonRingGlow;
                 float _Exposure;
@@ -125,42 +127,89 @@ Shader "SpaceGame/WormholeGeodesicSky"
                     : float3(0.0, 0.0, 1.0);
 
                 float cosPsi = clamp(dot(rayDir, fwd), -1.0, 1.0);
-                float psi = acos(cosPsi);
-
                 float3 perpRaw = rayDir - fwd * cosPsi;
                 float perpLen = length(perpRaw);
                 float3 perpDir = perpLen > 0.0001 ? (perpRaw / perpLen) : float3(0.0, 1.0, 0.0);
 
-                float psiNorm = saturate(psi / PI_CONST);
-                float4 lut = SAMPLE_TEXTURE2D_LOD(_GeodesicLUT, sampler_GeodesicLUT, float2(_CamLU, psiNorm), 0);
+                float collapseScale = saturate(_PortalCollapseScale);
 
-                // R = deltaPhi continuo (>= 0, senza discontinuità tra Universo A/B); G = universeMask (0 = A, 1 = B)
-                float deltaPhi = max(0.0, lut.r);
-                float universeMask = saturate(lut.g);
-                float caustic = saturate(lut.b);
-                float redshift = max(0.25, lut.a);
-
-                float mipLod = 0.0;
-
-                half3 colA = half3(0.0, 0.0, 0.0);
-                half3 colB = half3(0.0, 0.0, 0.0);
-
-                if (universeMask > 0.002)
+                half3 finalRGB;
+                if (collapseScale <= 0.0001)
                 {
-                    float3 outDirB = normalize(fwd * cos(deltaPhi) + perpDir * sin(deltaPhi));
-                    colB = SampleCubemapLensed(TEXTURECUBE_ARGS(_CubeUniverseB, sampler_CubeUniverseB), outDirB, perpDir, caustic, mipLod);
+                    finalRGB = SAMPLE_TEXTURECUBE_LOD(_CubeUniverseB, sampler_CubeUniverseB, rayDir, 0.0).rgb * (half)_Exposure;
                 }
-                if (universeMask < 0.998)
+                else
                 {
-                    float thetaA = PI_CONST - deltaPhi;
-                    float3 outDirA = normalize(fwd * cos(thetaA) + perpDir * sin(thetaA));
-                    colA = SampleCubemapLensed(TEXTURECUBE_ARGS(_CubeUniverseA, sampler_CubeUniverseA), outDirA, perpDir, caustic, mipLod);
+                    float psi = atan2(perpLen, cosPsi);
+                    float alpha = atan2(perpLen, -cosPsi);
+                    float psiLut = psi;
+                    float collapseConeMask = 1.0;
+
+                    if (collapseScale < 0.9999)
+                    {
+                        float alphaScaled = alpha / collapseScale;
+                        if (alphaScaled >= 0.35 * PI_CONST)
+                        {
+                            collapseConeMask = 0.0;
+                        }
+                        else
+                        {
+                            psiLut = PI_CONST - alphaScaled;
+                            collapseConeMask = 1.0 - smoothstep(0.25 * PI_CONST, 0.35 * PI_CONST, alphaScaled);
+                        }
+                    }
+
+                    if (collapseConeMask <= 0.0001)
+                    {
+                        finalRGB = SAMPLE_TEXTURECUBE_LOD(_CubeUniverseB, sampler_CubeUniverseB, rayDir, 0.0).rgb * (half)_Exposure;
+                    }
+                    else
+                    {
+                        float psiNorm = saturate(psiLut / PI_CONST);
+                        float4 lut = SAMPLE_TEXTURE2D_LOD(_GeodesicLUT, sampler_GeodesicLUT, float2(_CamLU, psiNorm), 0);
+
+                        // R = deltaPhi continuo (>= 0, senza discontinuità tra Universo A/B); G = universeMask (0 = A, 1 = B)
+                        float deltaPhi = max(0.0, lut.r);
+                        float universeMask = lerp(1.0, saturate(lut.g), collapseConeMask);
+                        float caustic = saturate(lut.b) * collapseConeMask;
+                        float redshift = lerp(1.0, max(0.25, lut.a), collapseConeMask);
+
+                        float mipLod = 0.0;
+
+                        half3 colA = half3(0.0, 0.0, 0.0);
+                        half3 colB = half3(0.0, 0.0, 0.0);
+
+                        if (universeMask > 0.002)
+                        {
+                            float defl = (deltaPhi - psiLut) * collapseScale * collapseConeMask;
+                            float thetaB = psi + defl;
+                            float3 outDirB = normalize(fwd * cos(thetaB) + perpDir * sin(thetaB));
+                            colB = SampleCubemapLensed(TEXTURECUBE_ARGS(_CubeUniverseB, sampler_CubeUniverseB), outDirB, perpDir, caustic, mipLod);
+                        }
+                        if (universeMask < 0.998)
+                        {
+                            float thetaA = PI_CONST - deltaPhi;
+                            float3 outDirA = normalize(fwd * cos(thetaA) + perpDir * sin(thetaA));
+                            colA = SampleCubemapLensed(TEXTURECUBE_ARGS(_CubeUniverseA, sampler_CubeUniverseA), outDirA, perpDir, caustic, mipLod);
+                        }
+
+                        // Evita sparkle sub-pixel quando il diametro angolare scende sotto ~0.15°
+                        float subPixelFade = collapseScale < 0.06 ? smoothstep(0.0, 0.06, collapseScale) : 1.0;
+                        half3 portalRGB = lerp(colA, colB, (half)universeMask) * (half)(redshift * _Exposure);
+                        half photonBoost = (half)(pow(caustic, 1.8) * _PhotonRingGlow * 0.45 * subPixelFade);
+                        portalRGB += lerp(portalRGB, half3(1.0, 0.94, 0.84), (half)0.35) * photonBoost;
+
+                        if (subPixelFade < 0.999)
+                        {
+                            half3 unlensedB = SAMPLE_TEXTURECUBE_LOD(_CubeUniverseB, sampler_CubeUniverseB, rayDir, 0.0).rgb * (half)_Exposure;
+                            finalRGB = lerp(unlensedB, portalRGB, (half)subPixelFade);
+                        }
+                        else
+                        {
+                            finalRGB = portalRGB;
+                        }
+                    }
                 }
-
-                half3 finalRGB = lerp(colA, colB, (half)universeMask) * (half)(redshift * _Exposure);
-
-                half photonBoost = (half)(pow(caustic, 1.8) * _PhotonRingGlow * 0.45);
-                finalRGB += lerp(finalRGB, half3(1.0, 0.94, 0.84), (half)0.35) * photonBoost;
 
                 uint2 pixelPos = uint2(input.positionCS.xy);
                 half dither = GetBayerDither4x4(pixelPos) * (_DitherStrength / (half)255.0);

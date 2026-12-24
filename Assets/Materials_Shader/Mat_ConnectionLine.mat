@@ -49,8 +49,8 @@ Material:
     - _PulseFrequency: 16
     - _PulseIntensity: 0.4
     - _PulseSpeed: 3.5
-    - _TerminatorBias: -0.1
-    - _TerminatorSoftness: 0.25
+    - _TerminatorBias: -0.05
+    - _TerminatorSoftness: 0.35
     m_Colors:
     - _CoreColor: {r: 2, g: 2, b: 2, a: 1}
     - _DayColor: {r: 0.12, g: 0.12, b: 0.14, a: 0.85}

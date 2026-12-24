@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Scientific_Nodes_04
   theoryName: Coerenza Quantistica Unificata
-  discoveryLog: 'Memoria cosmologica assoluta: massimizza i Nodi Quantistici generati ad ogni rinascita.'
+  discoveryLog: 'Memoria cosmologica assoluta: massimizza i Nodi Quantistici generati
+    ad ogni rinascita.'
   icon: {fileID: 21300000, guid: c19556e640085e440bfa5ab36066c3cb, type: 3}
   rarity: 3
   dropWeight: 100
-  baseDataRequired: 12
-  baseIridiumCost: 150
+  baseDataRequired: 16
+  baseIridiumCost: 800
   bonusType: 4
   baseBonusValue: 3
   bonusPerLevel: 2

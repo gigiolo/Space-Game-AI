@@ -1,4 +1,5 @@
 // --- File: _Scripts\SettingsUI.cs ---
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -18,6 +19,14 @@ public class SettingsUI : MonoBehaviour
     [SerializeField] private Toggle tutorialHintsToggle;
     [Tooltip("Pulsante opzionale per ripristinare tutte le guide contestuali")]
     [SerializeField] private Button resetTutorialHintsButton;
+
+    [Header("Lingua (Opzionale)")]
+    [Tooltip("Toggle opzionale lingua: ON = Italiano, OFF = English")]
+    [SerializeField] private Toggle languageToggle;
+    [Tooltip("Pulsante opzionale per alternare rapidamente tra IT ed EN")]
+    [SerializeField] private Button languageButton;
+    [Tooltip("Testo opzionale che mostra la lingua corrente (es. Italiano / English)")]
+    [SerializeField] private TMP_Text languageLabelText;
 
     private bool _isOpenedByClick = false;
 
@@ -80,6 +89,29 @@ public class SettingsUI : MonoBehaviour
         {
             resetTutorialHintsButton.onClick.AddListener(OnResetTutorialHintsClicked);
         }
+
+        // --- 6. GESTIONE LINGUA (IT/EN) ---
+        if (languageToggle)
+        {
+            languageToggle.SetIsOnWithoutNotify(LocalizationManager.IsItalian);
+            languageToggle.onValueChanged.AddListener(OnLanguageToggled);
+        }
+        if (languageButton)
+        {
+            languageButton.onClick.AddListener(OnToggleLanguageClicked);
+        }
+        RefreshLanguageUI(LocalizationManager.CurrentLanguage);
+    }
+
+    private void OnEnable()
+    {
+        LocalizationManager.OnLanguageChanged += RefreshLanguageUI;
+        RefreshLanguageUI(LocalizationManager.CurrentLanguage);
+    }
+
+    private void OnDisable()
+    {
+        LocalizationManager.OnLanguageChanged -= RefreshLanguageUI;
     }
 
     // --- LOGICA APERTURA / CHIUSURA MENU ---
@@ -182,6 +214,42 @@ public class SettingsUI : MonoBehaviour
         if (TutorialManager.Instance != null)
         {
             TutorialManager.Instance.ResetContextualTutorials();
+        }
+    }
+
+    public void OnLanguageToggled(bool isItalian)
+    {
+        LocalizationManager.SetLanguage(isItalian ? LocalizationManager.LangItalian : LocalizationManager.LangEnglish);
+        Debug.Log($"[Settings] Lingua impostata su: {LocalizationManager.CurrentLanguage}");
+    }
+
+    public void OnToggleLanguageClicked()
+    {
+        LocalizationManager.ToggleLanguage();
+        Debug.Log($"[Settings] Lingua impostata su: {LocalizationManager.CurrentLanguage}");
+    }
+
+    public void SetLanguageItalian()
+    {
+        LocalizationManager.SetLanguage(LocalizationManager.LangItalian);
+    }
+
+    public void SetLanguageEnglish()
+    {
+        LocalizationManager.SetLanguage(LocalizationManager.LangEnglish);
+    }
+
+    private void RefreshLanguageUI(string languageCode)
+    {
+        if (languageToggle)
+        {
+            languageToggle.SetIsOnWithoutNotify(languageCode == LocalizationManager.LangItalian);
+        }
+        if (languageLabelText)
+        {
+            languageLabelText.text = LocalizationManager.Get(
+                "ui.settings.language_name",
+                languageCode == LocalizationManager.LangItalian ? "Italiano" : "English");
         }
     }
 }

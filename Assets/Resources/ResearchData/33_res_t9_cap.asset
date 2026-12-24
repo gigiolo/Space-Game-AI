@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 33_res_t9_cap
   title: Imperio Universale
-  description: Aumenta il limite di Emitter di +100 per livello.
+  description: Aumenta il limite di Emitter di +35 per livello.
   icon: {fileID: 21300000, guid: 918cdb0c55bb9e640b57b10a5e92448b, type: 3}
   costType: 0
   tier: 9
   type: 0
   target: 2
-  bonusValue: 100
+  bonusValue: 35
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

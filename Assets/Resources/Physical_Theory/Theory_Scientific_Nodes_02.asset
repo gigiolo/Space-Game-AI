@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Scientific_Nodes_02
   theoryName: Coerenza Quantistica Avanzata
-  discoveryLog: Preserva una frazione maggiore di entropia informazionale attraverso i cicli.
+  discoveryLog: Preserva una frazione maggiore di entropia informazionale attraverso
+    i cicli.
   icon: {fileID: 21300000, guid: c19556e640085e440bfa5ab36066c3cb, type: 3}
   rarity: 1
   dropWeight: 100
   baseDataRequired: 5
-  baseIridiumCost: 15
+  baseIridiumCost: 20
   bonusType: 4
-  baseBonusValue: 0.59999999999999998
-  bonusPerLevel: 0.40000000000000002
+  baseBonusValue: 0.6
+  bonusPerLevel: 0.4

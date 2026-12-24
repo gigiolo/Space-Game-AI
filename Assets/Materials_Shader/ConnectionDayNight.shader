@@ -25,8 +25,8 @@ Shader "Aetheris/ConnectionDayNight_Procedural"
         _JitterSpeed ("Plasma Jitter Speed", Float) = 16.0
         
         [Header(Fading Settings)]
-        _TerminatorBias ("Day/Night Shift", Range(-1, 1)) = -0.1
-        _TerminatorSoftness ("Day/Night Blend", Range(0.01, 1)) = 0.25
+        _TerminatorBias ("Day/Night Shift", Range(-1, 1)) = -0.05
+        _TerminatorSoftness ("Day/Night Blend", Range(0.01, 1)) = 0.35
     }
     SubShader
     {
@@ -130,7 +130,8 @@ Shader "Aetheris/ConnectionDayNight_Procedural"
 
                 // 7. Calcolo Giorno / Notte rispetto al Sole
                 float3 normalDir = normalize(i.worldPos - _PlanetPosition);
-                float NdotL = dot(normalDir, _SunDirection);
+                float3 sunDir = normalize(_SunDirection);
+                float NdotL = dot(normalDir, sunDir);
                 float dayMask = smoothstep(_TerminatorBias - _TerminatorSoftness, _TerminatorBias + _TerminatorSoftness, NdotL);
 
                 // 8. Aspetto Diurno (Condotto fisico opaco sul terreno)

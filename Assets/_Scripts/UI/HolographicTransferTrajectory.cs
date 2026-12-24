@@ -27,6 +27,8 @@ public class HolographicTransferTrajectory : MonoBehaviour
         public GameObject instantiatedCustomIcon;
         public SpriteRenderer iconSpriteRenderer;
         public SpriteRenderer customIconSpriteRenderer;
+        public Image customIconImage;
+        public Image customRingImage;
         public LineRenderer shipTrail;
         public readonly List<Vector3> trailPoints = new List<Vector3>();
         public Vector3 lastShipPos;
@@ -42,6 +44,8 @@ public class HolographicTransferTrajectory : MonoBehaviour
         public bool hasOrbitRing;
         public Vector3 orbitCenter;
         public float orbitRadius;
+        public Vector3 orbitAxisU = Vector3.right;
+        public Vector3 orbitAxisV = Vector3.forward;
 
         public bool hasReturnSegment;
         public Vector3 returnStart;
@@ -235,6 +239,22 @@ public class HolographicTransferTrajectory : MonoBehaviour
                 if (dotSprite != null) visual.dotSpriteRenderer.sprite = dotSprite;
                 visual.dotSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * indicatorAlpha);
             }
+            if (visual.customIconImage != null)
+            {
+                visual.customIconImage.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a);
+            }
+            if (visual.customRingImage != null)
+            {
+                visual.customRingImage.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a);
+            }
+            if (visual.iconSpriteRenderer != null)
+            {
+                visual.iconSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * indicatorAlpha);
+            }
+            if (visual.customIconSpriteRenderer != null)
+            {
+                visual.customIconSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * indicatorAlpha);
+            }
             if (visual.shipTrail != null)
             {
                 ApplyTrailColors(visual.shipTrail, indicatorAlpha);
@@ -257,6 +277,22 @@ public class HolographicTransferTrajectory : MonoBehaviour
             {
                 if (dotSprite != null) visual.dotSpriteRenderer.sprite = dotSprite;
                 visual.dotSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * indicatorAlpha);
+            }
+            if (visual.customIconImage != null)
+            {
+                visual.customIconImage.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a);
+            }
+            if (visual.customRingImage != null)
+            {
+                visual.customRingImage.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a);
+            }
+            if (visual.iconSpriteRenderer != null)
+            {
+                visual.iconSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * indicatorAlpha);
+            }
+            if (visual.customIconSpriteRenderer != null)
+            {
+                visual.customIconSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * indicatorAlpha);
             }
 
             if (visual.verticalStemLine != null)
@@ -566,6 +602,10 @@ public class HolographicTransferTrajectory : MonoBehaviour
         Vector3 departureCenter = originPos;
         Vector3 entryPos = originPos;
         Vector3 departurePos = originPos;
+        Vector3 arrivalAxisU = Vector3.right;
+        Vector3 arrivalAxisV = Vector3.forward;
+        Vector3 departureAxisU = Vector3.right;
+        Vector3 departureAxisV = Vector3.forward;
         float entryAngleRad = 0f;
         float exitAngleRad = 0f;
         float totalSweep = 0f;
@@ -584,12 +624,18 @@ public class HolographicTransferTrajectory : MonoBehaviour
             arrivalCenter = PredictDotPosition(dot, secToArrival, originPos, tierMultiplier);
             departureCenter = PredictDotPosition(dot, secToDeparture, originPos, tierMultiplier);
 
-            // Angoli di ingresso e uscita tangenziali sul piano orbitale XZ attorno alla destinazione
-            entryAngleRad = ComputeTangentOrbitAngleRad(originPos, arrivalCenter, localOrbitRadius, isArrival: true);
-            exitAngleRad = ComputeTangentOrbitAngleRad(originPos, departureCenter, localOrbitRadius, isArrival: false);
+            // Base ortonormale del piano orbitale "a rampa" inclinato lungo la retta Aurelia -> bersaglio (senza rollio laterale)
+            ComputeRampOrbitAxes(originPos, arrivalCenter, out arrivalAxisU, out arrivalAxisV);
+            ComputeRampOrbitAxes(originPos, departureCenter, out departureAxisU, out departureAxisV);
 
-            entryPos = arrivalCenter + new Vector3(Mathf.Cos(entryAngleRad), 0f, Mathf.Sin(entryAngleRad)) * localOrbitRadius;
-            departurePos = departureCenter + new Vector3(Mathf.Cos(exitAngleRad), 0f, Mathf.Sin(exitAngleRad)) * localOrbitRadius;
+            // Angoli di ingresso e uscita tangenziali nel piano orbitale inclinato locale (u = direzione radiale 3D, v = laterale orizzontale)
+            float arrivalDist3D = Vector3.Distance(originPos, arrivalCenter);
+            float departureDist3D = Vector3.Distance(originPos, departureCenter);
+            entryAngleRad = ComputeLocalTangentAngleRad(arrivalDist3D, localOrbitRadius, isArrival: true);
+            exitAngleRad = ComputeLocalTangentAngleRad(departureDist3D, localOrbitRadius, isArrival: false);
+
+            entryPos = arrivalCenter + (arrivalAxisU * Mathf.Cos(entryAngleRad) + arrivalAxisV * Mathf.Sin(entryAngleRad)) * localOrbitRadius;
+            departurePos = departureCenter + (departureAxisU * Mathf.Cos(exitAngleRad) + departureAxisV * Mathf.Sin(exitAngleRad)) * localOrbitRadius;
 
             float deltaAlign = RepeatRadians(exitAngleRad - entryAngleRad);
             int fullTurns = deltaAlign > Mathf.PI ? (safeOrbits - 1) : safeOrbits;
@@ -634,15 +680,20 @@ public class HolographicTransferTrajectory : MonoBehaviour
             Vector3 currentCenter = dot != null ? dot.transform.position : arrivalCenter;
             segmentFocusPos = currentCenter;
 
+            // Aggiorna fluidamente l'inclinazione del piano orbitale lungo la posizione attuale del bersaglio
+            ComputeRampOrbitAxes(originPos, currentCenter, out Vector3 currentAxisU, out Vector3 currentAxisV);
+
             float currentTheta = entryAngleRad + (totalSweep * u);
             visual.hasOrbitRing = true;
             visual.orbitCenter = currentCenter;
             visual.orbitRadius = localOrbitRadius;
+            visual.orbitAxisU = currentAxisU;
+            visual.orbitAxisV = currentAxisV;
             visual.targetOutboundFade = 0f;
             visual.targetOrbitRingFade = isEndingFade ? 0f : 1f;
             visual.targetReturnFade = 0f;
 
-            return currentCenter + new Vector3(Mathf.Cos(currentTheta), 0f, Mathf.Sin(currentTheta)) * localOrbitRadius;
+            return currentCenter + (currentAxisU * Mathf.Cos(currentTheta) + currentAxisV * Mathf.Sin(currentTheta)) * localOrbitRadius;
         }
 
         // Fase di Ritorno: traiettoria rettilinea fissa nello spazio dal punto di sgancio ad Aurelia
@@ -650,8 +701,12 @@ public class HolographicTransferTrajectory : MonoBehaviour
         segmentFocusPos = departurePos;
         if (visual.hasOrbitRing && dot != null && visual.orbitRingFadeProgress > 0.001f)
         {
-            // Mantiene l'anello orbitale centrato sul bersaglio durante la dissolvenza in uscita
-            visual.orbitCenter = dot.transform.position;
+            // Mantiene l'anello orbitale centrato e inclinato verso il bersaglio durante la dissolvenza in uscita
+            Vector3 fadeCenter = dot.transform.position;
+            ComputeRampOrbitAxes(originPos, fadeCenter, out Vector3 fadeAxisU, out Vector3 fadeAxisV);
+            visual.orbitCenter = fadeCenter;
+            visual.orbitAxisU = fadeAxisU;
+            visual.orbitAxisV = fadeAxisV;
         }
         visual.hasReturnSegment = true;
         visual.returnStart = departurePos;
@@ -677,18 +732,42 @@ public class HolographicTransferTrajectory : MonoBehaviour
         return dot.transform.position;
     }
 
-    private float ComputeTangentOrbitAngleRad(Vector3 originPos, Vector3 planetCenter, float orbitRadius, bool isArrival)
+    private static void ComputeRampOrbitAxes(Vector3 originPos, Vector3 planetCenter, out Vector3 axisU, out Vector3 axisV)
     {
-        Vector3 delta = isArrival ? (planetCenter - originPos) : (originPos - planetCenter);
-        float distXZ = Mathf.Sqrt((delta.x * delta.x) + (delta.z * delta.z));
-        float alpha = Mathf.Atan2(delta.z, delta.x);
-        float ratio = Mathf.Clamp(orbitRadius / Mathf.Max(0.001f, distXZ), 0f, 0.95f);
+        Vector3 delta = planetCenter - originPos;
+        if (delta.sqrMagnitude < 0.000001f)
+        {
+            axisU = Vector3.right;
+            axisV = Vector3.forward;
+            return;
+        }
+
+        axisU = delta.normalized;
+        Vector3 side = Vector3.Cross(axisU, Vector3.up);
+        if (side.sqrMagnitude < 0.0001f)
+        {
+            // Fallback se il bersaglio si trova esattamente sopra o sotto Aurelia lungo la verticale
+            side = Vector3.right;
+        }
+        else
+        {
+            side.Normalize();
+        }
+        axisV = side;
+    }
+
+    private float ComputeLocalTangentAngleRad(float dist3D, float orbitRadius, bool isArrival)
+    {
+        float ratio = Mathf.Clamp(orbitRadius / Mathf.Max(0.001f, dist3D), 0f, 0.95f);
         float asinRatio = Mathf.Asin(ratio);
 
-        // Orbita antioraria (CCW) nel piano XZ: ingresso ed uscita risultano tangenti senza discontinuità
+        // Nel sistema locale (axisU = Aurelia -> bersaglio, axisV = asse laterale orizzontale):
+        // - ingresso (isArrival): alpha = 0 -> -(pi/2 + asinRatio)
+        // - uscita  (!isArrival): alpha = pi -> pi/2 + asinRatio
+        // Mantiene la stessa direzione antioraria (CCW) del piano XZ originale ed è tangente esatto in 3D.
         return isArrival
-            ? alpha - ((Mathf.PI * 0.5f) + asinRatio)
-            : alpha - ((Mathf.PI * 0.5f) - asinRatio);
+            ? -((Mathf.PI * 0.5f) + asinRatio)
+            : (Mathf.PI * 0.5f) + asinRatio;
     }
 
     private static float RepeatRadians(float rad)
@@ -736,7 +815,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
         float orbitAlpha = SmoothStep01(visual.orbitRingFadeProgress);
         if (visual.hasOrbitRing && orbitAlpha > 0.001f)
         {
-            UpdateLocalOrbitGeometry(visual.orbitRingLine, visual.orbitCenter, visual.orbitRadius, visual.targetColor, tierMultiplier, orbitAlpha);
+            UpdateLocalOrbitGeometry(visual.orbitRingLine, visual.orbitCenter, visual.orbitRadius, visual.orbitAxisU, visual.orbitAxisV, visual.targetColor, tierMultiplier, orbitAlpha);
         }
         else if (visual.orbitRingLine != null && visual.orbitRingLine.enabled)
         {
@@ -816,7 +895,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
         line.colorGradient = _segmentGradient;
     }
 
-    private void UpdateLocalOrbitGeometry(LineRenderer line, Vector3 center, float radius, Color targetColor, float tierMultiplier, float fadeAlpha)
+    private void UpdateLocalOrbitGeometry(LineRenderer line, Vector3 center, float radius, Vector3 axisU, Vector3 axisV, Color targetColor, float tierMultiplier, float fadeAlpha)
     {
         if (line == null) return;
 
@@ -831,7 +910,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
         for (int i = 0; i < segments; i++)
         {
             float rad = (i / (float)segments) * Mathf.PI * 2f;
-            _orbitRingPoints[i] = center + new Vector3(Mathf.Cos(rad) * radius, 0f, Mathf.Sin(rad) * radius);
+            _orbitRingPoints[i] = center + (axisU * Mathf.Cos(rad) + axisV * Mathf.Sin(rad)) * radius;
         }
 
         float effectiveLineWidth = lineWidth * tierMultiplier;
@@ -869,7 +948,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
         return dist < 7.0f;
     }
 
-    private void ApplyStemVisual(ActiveFlightVisual visual, float indicatorAlpha)
+    private void ApplyStemVisual(ActiveFlightVisual visual, float indicatorAlpha, float widthScale = 1f)
     {
         if (visual == null || visual.verticalStemLine == null) return;
         float effectiveAlpha = showProbeIndicator ? indicatorAlpha : 0f;
@@ -879,8 +958,9 @@ public class HolographicTransferTrajectory : MonoBehaviour
         visual.verticalStemLine.enabled = visible;
         if (!visible) return;
 
-        visual.verticalStemLine.startWidth = stemWidth;
-        visual.verticalStemLine.endWidth = stemWidth * 2f;
+        float safeScale = Mathf.Max(0.01f, widthScale);
+        visual.verticalStemLine.startWidth = stemWidth * safeScale;
+        visual.verticalStemLine.endWidth = stemWidth * 2f * safeScale;
         Color c = new Color(Mathf.Max(0.02f, baseStem.r), Mathf.Max(0.02f, baseStem.g), Mathf.Max(0.02f, baseStem.b), finalAlpha);
         visual.verticalStemLine.startColor = c;
         visual.verticalStemLine.endColor = c;
@@ -932,7 +1012,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
 
         if (visual.verticalStemLine != null)
         {
-            ApplyStemVisual(visual, indicatorAlpha);
+            ApplyStemVisual(visual, indicatorAlpha, iconScaleFactor);
             if (visual.verticalStemLine.enabled)
             {
                 visual.verticalStemLine.SetPosition(0, basePos);
@@ -950,14 +1030,21 @@ public class HolographicTransferTrajectory : MonoBehaviour
             {
                 visual.iconCanvasGroup.alpha = iconAlphaFactor;
             }
+            if (visual.customIconImage != null)
+            {
+                visual.customIconImage.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a);
+            }
+            if (visual.customRingImage != null)
+            {
+                visual.customRingImage.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a);
+            }
             if (visual.iconSpriteRenderer != null)
             {
-                visual.iconSpriteRenderer.color = new Color(0.85f, 0.96f, 1f, 0.95f * iconAlphaFactor);
+                visual.iconSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * iconAlphaFactor);
             }
             if (visual.customIconSpriteRenderer != null)
             {
-                Color c = visual.customIconSpriteRenderer.color;
-                visual.customIconSpriteRenderer.color = new Color(c.r, c.g, c.b, iconAlphaFactor);
+                visual.customIconSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * iconAlphaFactor);
             }
 
             if (visual.iconRootTransform.gameObject.activeSelf != iconActive)
@@ -1456,15 +1543,20 @@ public class HolographicTransferTrajectory : MonoBehaviour
                     targetIconImg = allImages[0];
                 }
 
+                visual.customIconImage = targetIconImg;
                 if (targetIconImg != null)
                 {
+                    ThemedUIElement iconTheme = targetIconImg.GetComponent<ThemedUIElement>();
+                    if (iconTheme != null)
+                    {
+                        Destroy(iconTheme);
+                    }
                     if (shipIconSprite != null) targetIconImg.sprite = shipIconSprite;
-                    Color cCol = targetIconImg.color;
-                    if (cCol.a < 0.1f) cCol.a = 1f;
-                    targetIconImg.color = cCol;
+                    targetIconImg.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a);
                     targetIconImg.gameObject.SetActive(true);
                 }
 
+                visual.customRingImage = ringImg;
                 if (ringImg != null)
                 {
                     ThemedUIElement ringTheme = ringImg.GetComponent<ThemedUIElement>();
@@ -1473,7 +1565,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
                         Destroy(ringTheme);
                     }
                     ringImg.type = Image.Type.Simple;
-                    ringImg.color = probeIndicatorRingColor;
+                    ringImg.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a);
                 }
 
                 var sr = visual.instantiatedCustomIcon.GetComponentInChildren<SpriteRenderer>(true);
@@ -1481,8 +1573,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
                 if (sr != null)
                 {
                     if (shipIconSprite != null) sr.sprite = shipIconSprite;
-                    Color srCol = sr.color;
-                    sr.color = new Color(srCol.r, srCol.g, srCol.b, showProbeIndicator ? SmoothStep01(visual.indicatorFadeProgress) : 0f);
+                    sr.color = new Color(probeColor.r, probeColor.g, probeColor.b, showProbeIndicator ? probeColor.a * SmoothStep01(visual.indicatorFadeProgress) : 0f);
                 }
 
                 Button[] btns = visual.instantiatedCustomIcon.GetComponentsInChildren<Button>(true);
@@ -1505,6 +1596,8 @@ public class HolographicTransferTrajectory : MonoBehaviour
         else
         {
             visual.customIconSpriteRenderer = null;
+            visual.customIconImage = null;
+            visual.customRingImage = null;
             if (visual.instantiatedCustomIcon != null)
             {
                 Destroy(visual.instantiatedCustomIcon);
@@ -1532,7 +1625,7 @@ public class HolographicTransferTrajectory : MonoBehaviour
                 float iconAlphaFactor = showProbeIndicator ? SmoothStep01(visual.indicatorFadeProgress) : 0f;
                 visual.iconSpriteRenderer.gameObject.SetActive(true);
                 visual.iconSpriteRenderer.sprite = shipIconSprite;
-                visual.iconSpriteRenderer.color = new Color(0.85f, 0.96f, 1f, 0.95f * iconAlphaFactor);
+                visual.iconSpriteRenderer.color = new Color(probeColor.r, probeColor.g, probeColor.b, probeColor.a * iconAlphaFactor);
                 Material spriteMat = GetSharedSpriteMaterial();
                 if (spriteMat != null)
                 {

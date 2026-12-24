@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 24_res_t7_prod
   title: Reattori a Stringhe Cosmiche
-  description: Aumenta la produzione globale del +17% per livello.
+  description: Aumenta la produzione globale del +7% per livello.
   icon: {fileID: 21300000, guid: 1682d731bdb0de1355a26dd1a24d4934, type: 3}
   costType: 0
   tier: 7
   type: 1
   target: 0
-  bonusValue: 0.17
+  bonusValue: 0.07
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

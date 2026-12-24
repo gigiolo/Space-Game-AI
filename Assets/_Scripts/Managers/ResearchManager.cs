@@ -611,7 +611,7 @@ public class ResearchManager : MonoBehaviour
     {
         return new List<TierRequirement>
         {
-            new TierRequirement { tierLevel = 2, requiredTotalUpgrades = 52 },
+            new TierRequirement { tierLevel = 2, requiredTotalUpgrades = 42 },
             new TierRequirement { tierLevel = 3, requiredTotalUpgrades = 98 },
             new TierRequirement { tierLevel = 4, requiredTotalUpgrades = 170 },
             new TierRequirement { tierLevel = 5, requiredTotalUpgrades = 240 },

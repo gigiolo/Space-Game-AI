@@ -762,6 +762,82 @@ public class InterplanetaryTransitManager : MonoBehaviour
         return (closest - center).sqrMagnitude < rSq;
     }
 
+    public const float Phase4LutExtendEndU = 0.22f;
+    public const float Phase4CollapseEndU = 0.52f;
+    public const float Phase4GeodesicCleanupU = 0.55f;
+    public const float Phase4ForceForwardStartU = 0.50f;
+    public const float Phase4ForceForwardEndU = 0.92f;
+
+    /// <summary>
+    /// Calcola lo stato ottico continuo del varco alle spalle durante la Fase 4:
+    /// da u=0 a 0.22 completa la risalita nella LUT fino a l_cam=DefaultMaxCameraL,
+    /// poi da u=0.22 a 0.52 riduce con continuità C1 la scala angolare del varco fino a 0.
+    /// </summary>
+    public static void ComputePhase4WormholeOpticalState(
+        float phase4U,
+        float phase3EndL,
+        out float lCam,
+        out float portalCollapseScale,
+        out bool shouldCleanupGeodesicSky)
+    {
+        float u = Mathf.Clamp01(phase4U);
+        float maxLutL = WormholeGeodesicLutGenerator.DefaultMaxCameraL;
+        float startL = Mathf.Min(phase3EndL, maxLutL);
+
+        if (u < Phase4LutExtendEndU)
+        {
+            float flatT = u / Phase4LutExtendEndU;
+            lCam = Mathf.Lerp(startL, maxLutL, flatT);
+            portalCollapseScale = 1.0f;
+            shouldCleanupGeodesicSky = false;
+        }
+        else if (u < Phase4CollapseEndU)
+        {
+            float w = (u - Phase4LutExtendEndU) / (Phase4CollapseEndU - Phase4LutExtendEndU);
+            lCam = maxLutL;
+            // Polinomio C1-continuo (s(0)=1, s'(0)=-0.60, s(1)=0) che mantiene la stessa velocità di chiusura angolare
+            portalCollapseScale = Mathf.Clamp01(1.0f - (0.60f * w + 0.40f * w * w));
+            shouldCleanupGeodesicSky = false;
+        }
+        else
+        {
+            lCam = maxLutL;
+            portalCollapseScale = 0.0f;
+            shouldCleanupGeodesicSky = u >= Phase4GeodesicCleanupU;
+        }
+    }
+
+    /// <summary>
+    /// Forza progressivamente la camera a ruotare in avanti (yaw=0, pitch=0, zoomScale=1)
+    /// verso il nuovo pianeta durante l'ultima parte della Fase 4.
+    /// Restituisce false finché l'utente ha ancora il controllo libero.
+    /// </summary>
+    public static bool ComputePhase4ForcedForwardCameraOffsets(
+        float phase4U,
+        float startYaw,
+        float startPitch,
+        float startZoomScale,
+        out float yawDeg,
+        out float pitchDeg,
+        out float zoomScale)
+    {
+        float u = Mathf.Clamp01(phase4U);
+        if (u < Phase4ForceForwardStartU)
+        {
+            yawDeg = startYaw;
+            pitchDeg = startPitch;
+            zoomScale = startZoomScale;
+            return false;
+        }
+
+        float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Phase4ForceForwardStartU, Phase4ForceForwardEndU, u));
+        float shortestStartYaw = Mathf.DeltaAngle(0f, startYaw);
+        yawDeg = shortestStartYaw * (1f - t);
+        pitchDeg = Mathf.Lerp(startPitch, 0f, t);
+        zoomScale = Mathf.Lerp(startZoomScale, 1f, t);
+        return true;
+    }
+
     /// <summary>
     /// Applica un offset orbitale libero (yaw 360°, pitch, zoom) sopra la posa cinematica base.
     /// Con yaw=0, pitch=0, zoomScale=1 restituisce esattamente baseCamPos e l'up ortonormale.
@@ -1318,6 +1394,16 @@ public class InterplanetaryTransitManager : MonoBehaviour
             _activeGeodesicController.AttachPortalToWormholeSphere(entranceWormhole);
         }
 
+        // Avvio transizione audio: fade-out (o dip & filter se stessa traccia) durante Fase 1+2 + Lowpass snapshot Wormhole
+        AudioClip arrivalThemeMusic = PlanetManager.Instance != null
+            ? PlanetManager.Instance.GetPlanetThemeMusic(arrivalPlanetData)
+            : (arrivalPlanetData != null ? arrivalPlanetData.planetThemeMusic : null);
+        float audioFadeOutDuration = Mathf.Max(0.4f, phase1OpenDuration) + Mathf.Max(0.4f, phase2ApproachDuration);
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.BeginWormholeTransitAudio(arrivalThemeMusic, audioFadeOutDuration);
+        }
+
         // =========================================================================
         // FASE 1: GENERAZIONE/ESPANSIONE WORMHOLE + CAMERA PERPENDICOLARE ALL'ANELLO
         // =========================================================================
@@ -1581,6 +1667,11 @@ public class InterplanetaryTransitManager : MonoBehaviour
         // FASE 3: ATTRAVERSAMENTO RELATIVISTICO S²×R SENZA PARETI (DURATA REGOLABILE)
         // =========================================================================
         CleanupEntranceWormholeOnly();
+        float dur3 = Mathf.Max(0.8f, phase3TunnelDuration);
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.EnterWormholeTunnelAudio(dur3);
+        }
         if (_activeGeodesicController != null)
         {
             _activeGeodesicController.SetGeodesicSkyActive(true);
@@ -1625,8 +1716,6 @@ public class InterplanetaryTransitManager : MonoBehaviour
                 out _,
                 out _);
         }
-
-        float dur3 = Mathf.Max(0.8f, phase3TunnelDuration);
 
         float phase3StartL = Mathf.Min(lastPhase2LCam, -Mathf.Max(0.45f, wormholeNeckHalfLengthRatio * 0.5f, wormholeTransitionWidthRatio * 0.70f));
         float phase3MidL = wormholeNeckHalfLengthRatio;
@@ -1750,6 +1839,18 @@ public class InterplanetaryTransitManager : MonoBehaviour
             _departurePlanetObj.SetActive(true);
         }
 
+        // Apertura Fase 4: fade-in della nuova traccia (o risalita da dip), apertura Lowpass e fade-out del drone
+        if (AudioManager.Instance != null)
+        {
+            PlanetData currentArrivalData = PlanetManager.Instance != null
+                ? PlanetManager.Instance.GetCurrentPlanetData()
+                : arrivalPlanetData;
+            AudioClip revealMusic = PlanetManager.Instance != null
+                ? PlanetManager.Instance.GetPlanetThemeMusic(currentArrivalData)
+                : arrivalThemeMusic;
+            AudioManager.Instance.CompleteWormholeArrivalAudio(revealMusic);
+        }
+
         Vector3 stationPhase4Start = stationPhase3End;
         float finalOrbitDist = GetFinalOrbitCameraDistance(stationRadius, arrivalPlanetRadius);
         float camStartAxial = Vector3.Dot(camPhase3End - dockTargetPos, travelAxis);
@@ -1757,6 +1858,10 @@ public class InterplanetaryTransitManager : MonoBehaviour
         float arrivalPlanetClearance = arrivalPlanetRadius + Mathf.Max(1.0f, transitCamPlanetPadding);
 
         bool geodesicSkyClosed = false;
+        bool forcedForwardStarted = false;
+        float forceStartYaw = 0f;
+        float forceStartPitch = 0f;
+        float forceStartZoom = 1f;
         float dur4 = Mathf.Max(0.4f, phase4ExitDockDuration);
         elapsed = 0f;
 
@@ -1766,7 +1871,33 @@ public class InterplanetaryTransitManager : MonoBehaviour
             elapsed += dt;
             float u = Mathf.Clamp01(elapsed / dur4);
 
-            HandleTransitCameraInput(dt);
+            if (u < Phase4ForceForwardStartU)
+            {
+                HandleTransitCameraInput(dt);
+            }
+            else
+            {
+                if (!forcedForwardStarted)
+                {
+                    forcedForwardStarted = true;
+                    forceStartYaw = _transitCamCurrentYaw;
+                    forceStartPitch = _transitCamCurrentPitch;
+                    forceStartZoom = _transitCamCurrentZoomScale;
+                    _transitCamTouchBlockedByUI = false;
+                    _transitCamMouseBlockedByUI = false;
+                }
+
+                ComputePhase4ForcedForwardCameraOffsets(
+                    u, forceStartYaw, forceStartPitch, forceStartZoom,
+                    out float forcedYaw, out float forcedPitch, out float forcedZoom);
+
+                _transitCamCurrentYaw = forcedYaw;
+                _transitCamTargetYaw = forcedYaw;
+                _transitCamCurrentPitch = forcedPitch;
+                _transitCamTargetPitch = forcedPitch;
+                _transitCamCurrentZoomScale = forcedZoom;
+                _transitCamTargetZoomScale = forcedZoom;
+            }
 
             // La stazione avanza dolcemente fino ad ancorarsi al nuovo pianeta (completa al ~92% della fase)
             float dockT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.92f));
@@ -1779,7 +1910,7 @@ public class InterplanetaryTransitManager : MonoBehaviour
             }
 
             // La camera avanza perpendicolare dietro la stazione fino alla distanza orbitale finale
-            // (con rotazione libera e anti-attraversamento del nuovo pianeta)
+            // (con rotazione libera fino a metà fase, poi allineamento forzato in avanti verso il nuovo pianeta)
             float camAxialT = Mathf.SmoothStep(0f, 1f, u);
             float camAxial = Mathf.Lerp(camStartAxial, camEndAxial, camAxialT);
             Vector3 baseCamPos = dockTargetPos + (travelAxis * camAxial);
@@ -1804,19 +1935,24 @@ public class InterplanetaryTransitManager : MonoBehaviour
 
             if (!geodesicSkyClosed)
             {
-                if (u >= 0.22f)
+                ComputePhase4WormholeOpticalState(
+                    u, phase3EndL,
+                    out float lCam,
+                    out float portalCollapseScale,
+                    out bool shouldCleanup);
+
+                if (shouldCleanup)
                 {
                     geodesicSkyClosed = true;
                     CleanupGeodesicSystem();
                 }
                 else if (_activeGeodesicController != null)
                 {
-                    float flatT = u / 0.22f;
-                    float lCam = Mathf.Lerp(phase3EndL, WormholeGeodesicLutGenerator.DefaultMaxCameraL, flatT);
                     _activeGeodesicController.UpdateOpticalState(
                         lCam, travelAxis, camPos,
                         wormholeNeckHalfLengthRatio, wormholeTransitionWidthRatio,
-                        wormholeChromaticAberration, wormholePhotonRingGlow);
+                        wormholeChromaticAberration, wormholePhotonRingGlow,
+                        portalCollapseScale: portalCollapseScale);
                 }
             }
 
@@ -1868,7 +2004,10 @@ public class InterplanetaryTransitManager : MonoBehaviour
 
         if (PlanetManager.Instance != null)
         {
-            PlanetManager.Instance.UpdatePlanetMusic();
+            if (AudioManager.Instance == null || !AudioManager.Instance.IsInWormholeTransit)
+            {
+                PlanetManager.Instance.UpdatePlanetMusic();
+            }
             PlanetManager.Instance.NotifyPlanetChanged();
         }
 
@@ -1957,6 +2096,15 @@ public class InterplanetaryTransitManager : MonoBehaviour
         _isLaunchSequenceInProgress = false;
         _activeJumpCoroutine = null;
         PlanetOrbitCamera.IsInputBlocked = false;
+
+        if (AudioManager.Instance != null && AudioManager.Instance.IsInWormholeTransit)
+        {
+            PlanetData currentArrivalData = PlanetManager.Instance != null ? PlanetManager.Instance.GetCurrentPlanetData() : null;
+            AudioClip arrivalMusic = PlanetManager.Instance != null
+                ? PlanetManager.Instance.GetPlanetThemeMusic(currentArrivalData)
+                : (currentArrivalData != null ? currentArrivalData.planetThemeMusic : null);
+            AudioManager.Instance.CompleteWormholeArrivalAudio(arrivalMusic, restoreImmediateCamera ? 0.6f : -1f);
+        }
 
         OnTransitCompleted?.Invoke();
         Debug.Log($"[InterplanetaryTransitManager] Salto Wormhole completato. In orbita attorno a: {currentPlanetId}.");

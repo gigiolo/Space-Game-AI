@@ -14,8 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T4_03
   targetName: Stella Remota Helios Prime
-  description: 'Stella iper-energetica isolata nello spazio profondo. La costruzione della Sfera di Dyson al 100% apre un Varco Spaziotemporale.'
+  description: Stella iper-energetica isolata nello spazio profondo. La costruzione
+    della Sfera di Dyson al 100% apre un Varco Spaziotemporale.
   icon: {fileID: 21300000, guid: 14e88caca59bfeb4fbad9f4dfa4dfa34, type: 3}
+  detailPhoto: {fileID: 0}
+  mapVisualStyle: 0
+  model3DFallbackKind: 0
+  custom3DModelPrefab: {fileID: 0}
+  model3DScale: 1
+  emissiveGlowIntensity: 1.6
   celestialType: 2
   kinematicType: 3
   heliocentricOrbitRelation: 0
@@ -25,14 +32,16 @@ MonoBehaviour:
   associatedPlanetIndex: -1
   tierDistanceLevel: 4
   distanceLightYears: 11.2
+  mapDistanceMultiplier: 1
   orbitAngleDegrees: 330
+  mapHeightOffset: 0
   hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1
   overrideInclinationDegrees: -999
   customOrbitColor: {r: 0, g: 0, b: 0, a: 0}
-  fixedEnergyCost: 5e19
-  durationSeconds: 1080
+  fixedEnergyCost: 5e17
+  durationSeconds: 900
   requiredScans: 4
   minDataDrops: 3
   maxDataDrops: 5
@@ -45,18 +54,18 @@ MonoBehaviour:
     dropWeight: 30
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []
-  minIridiumPerScan: 800
-  maxIridiumPerScan: 1300
-  passiveIridiumPerHour: 4200
+  minIridiumPerScan: 1100
+  maxIridiumPerScan: 1700
+  passiveIridiumPerHour: 11400
   minEnergyPerScan: 0
   maxEnergyPerScan: 0
   unlockedStoryChapter: {fileID: 11400000, guid: 05afb57a94c77b047ba04b38bf18526c, type: 2}
   requiredColonizationProbes: 5
-  colonizationEnergyCost: 1.5e20
+  colonizationEnergyCost: 1.5e18
   colonizationIridiumCost: 220
-  localEnergyPerSec: 5e17
+  localEnergyPerSec: 5e15
   autonomousOutpostRangeLightYears: 0.5
   colonyShipmentIntervalMinutes: 10
-  colonyShipmentIridiumAmount: 700
+  colonyShipmentIridiumAmount: 1900
   timeDilationSimulatedHours: 4
   opensWormholeOnDysonCompletion: 1

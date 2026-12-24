@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 32_res_t9_prod
   title: Raccolto a Falso Vuoto
-  description: Aumenta la produzione globale del +18.5% per livello.
+  description: Aumenta la produzione globale del +6% per livello.
   icon: {fileID: 21300000, guid: f0547ab481be872702fdea4db8aab006, type: 3}
   costType: 0
   tier: 9
   type: 1
   target: 0
-  bonusValue: 0.185
+  bonusValue: 0.06
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 43b_res_t11_hyb
   title: Accoppiamento Singolare
-  description: Moltiplica ESPONENZIALMENTE produzione e logistica (x1.25 per livello).
+  description: Moltiplica ESPONENZIALMENTE produzione e logistica (x1.05 per livello).
   icon: {fileID: 21300000, guid: 718da2e8fa212a94eb5114a636363624, type: 3}
   costType: 0
   tier: 11
   type: 1
   target: 8
-  bonusValue: 1.25
+  bonusValue: 1.05
   isExponentialBonus: 1
   costCurve: 1
   baseCost:

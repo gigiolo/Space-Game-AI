@@ -20,7 +20,7 @@ MonoBehaviour:
   tier: 7
   type: 1
   target: 3
-  bonusValue: 0.022
+  bonusValue: 0.015
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

@@ -579,8 +579,7 @@ public class TransitAsteroidSpawner : MonoBehaviour
             TransitAsteroid t2 = GetTier2FromPool();
             if (t2 != null)
             {
-                bool isGolden = (Random.value < 0.10f); // 10% probabilita' asteroide dorato
-                t2.Setup(spawnPos, streamVelocity, Vector3.zero, ReturnTier2ToPool, isGolden);
+                t2.Setup(spawnPos, streamVelocity, Vector3.zero, ReturnTier2ToPool);
             }
         }
     }
@@ -628,8 +627,7 @@ public class TransitAsteroidSpawner : MonoBehaviour
             TransitAsteroid fragment = GetTier2FromPool();
             if (fragment != null)
             {
-                bool isGolden = (Random.value < 0.12f);
-                fragment.Setup(spawnPos, streamVelocity, dispersalVelocity, ReturnTier2ToPool, isGolden);
+                fragment.Setup(spawnPos, streamVelocity, dispersalVelocity, ReturnTier2ToPool);
             }
         }
     }
@@ -819,7 +817,7 @@ public class TransitAsteroidSpawner : MonoBehaviour
         else
         {
             TransitAsteroid t2 = GetTier2FromPool();
-            if (t2 != null) t2.Setup(spawnPos, streamVelocity, Vector3.zero, ReturnTier2ToPool, false);
+            if (t2 != null) t2.Setup(spawnPos, streamVelocity, Vector3.zero, ReturnTier2ToPool);
         }
     }
     #endregion

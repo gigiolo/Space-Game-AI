@@ -19,7 +19,7 @@ MonoBehaviour:
   rarity: 1
   dropWeight: 100
   baseDataRequired: 5
-  baseIridiumCost: 15
+  baseIridiumCost: 20
   bonusType: 6
-  baseBonusValue: 0.59999999999999998
-  bonusPerLevel: 0.40000000000000002
+  baseBonusValue: 0.6
+  bonusPerLevel: 0.4

@@ -24,7 +24,6 @@ namespace SpaceGame.EditorTools
 
             float[,] heightMap = new float[TEX_SIZE, TEX_SIZE];
             float[,] cavityMap = new float[TEX_SIZE, TEX_SIZE];
-            float[,] veinMap = new float[TEX_SIZE, TEX_SIZE];
 
             // 1. Calcolo Mappa di Elevazione e Cavità
             for (int y = 0; y < TEX_SIZE; y++)
@@ -47,14 +46,10 @@ namespace SpaceGame.EditorTools
                     float craterNoise = Mathf.PerlinNoise(nx * 7f + 11.3f, ny * 7f + 17.5f);
                     float crater = (craterNoise > 0.72f) ? Mathf.Pow((craterNoise - 0.72f) / 0.28f, 2f) : 0f;
 
-                    // Venature per metallo/oro
-                    float vein = Mathf.Clamp01(1.0f - Mathf.Abs(Mathf.PerlinNoise(nx * 9f + 5.2f, ny * 9f + 3.1f) - 0.5f) * 6.5f);
-
                     float h = nMacro * 0.45f + nMed * 0.25f + ridge * 0.18f + nMicro * 0.08f + nGrit * 0.04f - crater * 0.35f;
 
                     heightMap[x, y] = h;
                     cavityMap[x, y] = Mathf.Clamp01(h * 0.8f + (1.0f - crater) * 0.2f);
-                    veinMap[x, y] = vein;
                 }
             }
 
@@ -127,7 +122,7 @@ namespace SpaceGame.EditorTools
             texNormal.Apply();
             File.WriteAllBytes(PATH_NORMAL, texNormal.EncodeToPNG());
 
-            // 4. Texture Occlusione & Mappe Maschera (R: Cavità/AO, G: Venature Oro, B: Micro-rugosità, A: Smoothness)
+            // 4. Texture Occlusione & Mappe Maschera (R: Cavità/AO, G: Inutilizzato, B: Micro-rugosità, A: Smoothness)
             Texture2D texOcclusion = new Texture2D(TEX_SIZE, TEX_SIZE, TextureFormat.RGBA32, true);
             Color[] occPixels = new Color[TEX_SIZE * TEX_SIZE];
             for (int y = 0; y < TEX_SIZE; y++)
@@ -135,11 +130,10 @@ namespace SpaceGame.EditorTools
                 for (int x = 0; x < TEX_SIZE; x++)
                 {
                     float ao = Mathf.Clamp01(cavityMap[x, y] * 1.1f);
-                    float vein = veinMap[x, y];
                     float rough = Mathf.Clamp01(heightMap[x, y]);
                     float smoothness = 0.12f; // Roccia minerale molto ruvida/opaca
 
-                    occPixels[y * TEX_SIZE + x] = new Color(ao, vein, rough, smoothness);
+                    occPixels[y * TEX_SIZE + x] = new Color(ao, 0f, rough, smoothness);
                 }
             }
             texOcclusion.SetPixels(occPixels);

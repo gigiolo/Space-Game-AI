@@ -80,6 +80,34 @@ public class UIPopupEffect : MonoBehaviour
         StartCoroutine(CloseSequence());
     }
 
+    public void CloseImmediate()
+    {
+        StopAllCoroutines();
+        IsClosing = false;
+        _triggerCloseEvent = false;
+
+        if (borderPanel != null)
+        {
+            borderPanel.localScale = Vector3.zero;
+            borderPanel.gameObject.SetActive(false);
+        }
+
+        if (contentGroup != null)
+        {
+            contentGroup.alpha = 0f;
+        }
+
+        if (_cg != null)
+        {
+            _cg.alpha = 0f;
+        }
+
+        if (gameObject.activeSelf)
+        {
+            gameObject.SetActive(false);
+        }
+    }
+
     private IEnumerator OpenSequence()
     {
         if (borderPanel != null) borderPanel.gameObject.SetActive(false); 

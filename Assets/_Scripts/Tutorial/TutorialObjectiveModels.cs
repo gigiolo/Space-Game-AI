@@ -131,7 +131,7 @@ public static class TutorialObjectiveDefaults
             {
                 id = "obj_dock_1",
                 hudTitle = "Costruisci il Dock Sonde (Liv. 1)",
-                terminalHint = "Costruisci il 'dock per le sonde' dal Menù ricerche {icon:ricerche}",
+                terminalHint = "Aumenta la produzione di energia e costruisci il 'dock per le sonde' dal Menù ricerche {icon:ricerche}",
                 objectiveType = TutorialObjectiveType.BuildStationModule,
                 targetPieceId = "probe_dock",
                 targetCount = 1,
@@ -157,7 +157,7 @@ public static class TutorialObjectiveDefaults
             {
                 id = "obj_astrolabe_1",
                 hudTitle = "Costruisci la Sfera Dati Fisici (Liv. 1)",
-                terminalHint = "Sono stati generati dei dati. Sviluppa la 'sfera dati fisici' dal Menù ricerche {icon:ricerche} per poterli analizzare.",
+                terminalHint = "Sono stati generati dei dati. Aumenta la produzione di energia e siluppa la 'sfera dati fisici' dal Menù ricerche {icon:ricerche} per poterli analizzare.",
                 objectiveType = TutorialObjectiveType.BuildStationModule,
                 targetPieceId = "mod_astrolabe",
                 targetCount = 1,
@@ -195,7 +195,7 @@ public static class TutorialObjectiveDefaults
             {
                 id = "obj_planet_2",
                 hudTitle = "Avvia il Varco verso il Pianeta 2",
-                terminalHint = "Raggiungi il valore energetico richiesto e attiva il varco spaziotemporale dal menù {icon:planet} per raggiungere Pyros-K4.",
+                terminalHint = "Raggiungi il valore energetico richiesto per attivare il varco spaziotemporale dal menù {icon:planet} per raggiungere Pyros-K4.",
                 objectiveType = TutorialObjectiveType.StartPlanetTravelOrReachPlanet,
                 targetCount = 1,
                 rewardType = TutorialRewardType.None,

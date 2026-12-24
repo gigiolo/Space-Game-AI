@@ -22,6 +22,7 @@ public class WormholeGeodesicController : MonoBehaviour
     private static readonly int CamLUProp = Shader.PropertyToID("_CamLU");
     private static readonly int CritPsiNormProp = Shader.PropertyToID("_CritPsiNorm");
     private static readonly int WormholeForwardWSProp = Shader.PropertyToID("_WormholeForwardWS");
+    private static readonly int PortalCollapseScaleProp = Shader.PropertyToID("_PortalCollapseScale");
     private static readonly int ChromaticProp = Shader.PropertyToID("_ChromaticAberration");
     private static readonly int PhotonGlowProp = Shader.PropertyToID("_PhotonRingGlow");
     private static readonly int EdgePsiFactorProp = Shader.PropertyToID("_EdgePsiFactor");
@@ -134,7 +135,8 @@ public class WormholeGeodesicController : MonoBehaviour
         float chromaticAberration = 0.009f,
         float photonRingGlow = 0.22f,
         float edgePsiFactor = 1.0f,
-        float rimIntensity = 0.0f)
+        float rimIntensity = 0.0f,
+        float portalCollapseScale = 1.0f)
     {
         float camLU = WormholeGeodesicLutGenerator.CameraLToLutU(lCam);
         float critPsiNorm = WormholeGeodesicLutGenerator.ComputeCriticalPsiNormalized(
@@ -168,6 +170,7 @@ public class WormholeGeodesicController : MonoBehaviour
         {
             _skyMatInstance.SetFloat(CamLUProp, camLU);
             _skyMatInstance.SetVector(WormholeForwardWSProp, new Vector4(fwd.x, fwd.y, fwd.z, 0f));
+            _skyMatInstance.SetFloat(PortalCollapseScaleProp, Mathf.Clamp01(portalCollapseScale));
             _skyMatInstance.SetFloat(ChromaticProp, chromaticAberration);
             _skyMatInstance.SetFloat(PhotonGlowProp, photonRingGlow);
         }
@@ -287,6 +290,7 @@ public class WormholeGeodesicController : MonoBehaviour
             if (_geodesicLut != null) _skyMatInstance.SetTexture(GeodesicLutProp, _geodesicLut);
             if (cubeA != null) _skyMatInstance.SetTexture(CubeAProp, cubeA);
             if (cubeB != null) _skyMatInstance.SetTexture(CubeBProp, cubeB);
+            _skyMatInstance.SetFloat(PortalCollapseScaleProp, 1.0f);
         }
 
         if (_skyDomeObj == null)

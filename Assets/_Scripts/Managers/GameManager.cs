@@ -142,10 +142,10 @@ public class GameManager : MonoBehaviour
     public BigDouble baseEmissionPerUnit = 0.01; 
     public BigDouble BaseEmissionPerUnit => baseEmissionPerUnit;
 
-    public BigDouble initialLogisticsCap = 4; 
+    public BigDouble initialLogisticsCap = new BigDouble(7, -2); 
     public double baseMaxOfflineSeconds = 7200;
 
-    private BigDouble _baseLogisticsCap = 4;
+    private BigDouble _baseLogisticsCap = new BigDouble(7, -2);
     public BigDouble LogisticsCap => _baseLogisticsCap * MainLoopTempoScale;
     public double MaxOfflineSeconds { get; private set; }
     public int EmitterCap { get; private set; } = 1; 
@@ -597,7 +597,11 @@ public class GameManager : MonoBehaviour
 
     private void UpdateEnergyButtonState()
     {
-        float deltaTime = Time.deltaTime;
+        UpdateEnergyButtonState(Time.deltaTime);
+    }
+
+    private void UpdateEnergyButtonState(float deltaTime)
+    {
         float safeMax = SafeZoneMaxMultiplier;
         float overdriveMax = EffectiveOverdriveMaxMultiplier;
 
@@ -610,12 +614,18 @@ public class GameManager : MonoBehaviour
                 if (_continuousHoldTime <= SafeZoneDuration)
                 {
                     // FASE 1: SafeZone (1.0x -> SafeZoneMax)
-                    // Il moltiplicatore sale verso SafeZoneMax
-                    float safeRampSpeed = (safeMax - 1.0f) / SafeZoneDuration;
-                    CurrentEnergyMultiplier = Mathf.MoveTowards(CurrentEnergyMultiplier, safeMax, safeRampSpeed * deltaTime);
+                    // Curva quadratica ease-out per una risposta subito percettibile nei primi 1.5-3.0s
+                    float progress = SafeZoneProgress;
+                    float easedProgress = 1.0f - ((1.0f - progress) * (1.0f - progress));
+                    float targetMultiplier = Mathf.Lerp(1.0f, safeMax, easedProgress);
+
+                    float catchUpSpeed = Mathf.Max(1.0f, (safeMax - 1.0f) / SafeZoneDuration) * 2.5f;
+                    CurrentEnergyMultiplier = CurrentEnergyMultiplier <= targetMultiplier
+                        ? targetMultiplier
+                        : Mathf.MoveTowards(CurrentEnergyMultiplier, targetMultiplier, catchUpSpeed * deltaTime);
 
                     // Dischetto blu si svuota da 1.0 a 0.0 in senso antiorario
-                    _condenserCharge = 1.0f - SafeZoneProgress;
+                    _condenserCharge = 1.0f - progress;
                     EnergyButtonFillAmount = _condenserCharge;
 
                     // Calore zero nella SafeZone
@@ -866,8 +876,23 @@ public class GameManager : MonoBehaviour
         OnEconomyUpdated?.Invoke(); 
     }
 
+    /// <summary>
+    /// Il Reset Quantistico è sbloccato esclusivamente dopo il completamento del sesto/ultimo pianeta (Endgame).
+    /// La campagna P1 -> P6 non deve mai richiedere né consentire il Reset Quantistico.
+    /// </summary>
+    public bool IsQuantumResetUnlocked()
+    {
+        return PlanetManager.Instance != null && PlanetManager.Instance.IsEndgameReached();
+    }
+
     public void PerformQuantumReset()
     {
+        if (!IsQuantumResetUnlocked())
+        {
+            Debug.Log("[GameManager] Reset Quantistico bloccato: disponibile solo al completamento del sesto pianeta (Endgame).");
+            return;
+        }
+
         BigDouble nodesToGain = CalculatePotentialNodes();
         if (nodesToGain <= 0) return;
 

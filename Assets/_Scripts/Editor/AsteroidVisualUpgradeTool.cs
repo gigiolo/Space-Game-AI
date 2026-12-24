@@ -191,10 +191,6 @@ namespace SpaceGame.EditorTools
             mat.SetFloat("_NightAmbient", 0.12f);       // Luce starlight/earthshine che preserva la leggibilita' della silhouette
             mat.SetFloat("_RegolithScatter", 0.6f);      // Dispersione Lommel-Seeliger per polvere minerale opaca
             mat.SetVector("_SunDirection", new Vector4(-0.45f, 0.65f, -0.6f, 0f));
-
-            // Modalita' oro
-            mat.SetColor("_GoldColor", new Color(1.0f, 0.78f, 0.18f, 1.0f));
-            mat.SetFloat("_GoldGlow", 2.5f);
         }
 
         public static void UpdateAsteroidPrefab(Mesh[] meshes, Material material)
@@ -229,7 +225,7 @@ namespace SpaceGame.EditorTools
                 }
 
                 // Scala calibrata per dimensione contenuta ma nitidamente visibile a schermo
-                meshChild.localScale = Vector3.one * 0.08f;
+                meshChild.localScale = Vector3.one * 0.05f;
                 meshChild.localPosition = Vector3.zero;
 
                 MeshRenderer mr = meshChild.GetComponent<MeshRenderer>();
@@ -242,7 +238,7 @@ namespace SpaceGame.EditorTools
                 RealisticAsteroidVisuals visuals = prefabRoot.GetComponent<RealisticAsteroidVisuals>();
                 if (visuals == null) visuals = prefabRoot.AddComponent<RealisticAsteroidVisuals>();
 
-                visuals.sizeMultiplier = 0.08f;
+                visuals.sizeMultiplier = 0.05f;
                 visuals.InitializeComponents();
                 visuals.SetMeshVariations(meshes);
             }

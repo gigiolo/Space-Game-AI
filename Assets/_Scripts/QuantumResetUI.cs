@@ -160,10 +160,15 @@ public class QuantumResetUI : MonoBehaviour
         }
 
         BigDouble potentialNodes = GameManager.Instance.CalculatePotentialNodes();
+        bool isUnlocked = GameManager.Instance.IsQuantumResetUnlocked();
         
         if (gainNodesText != null)
         {
-            if (potentialNodes > 0)
+            if (!isUnlocked)
+            {
+                gainNodesText.text = "<color=#FFAA00>Bloccato (Endgame P6)</color>";
+            }
+            else if (potentialNodes > 0)
             {
                 gainNodesText.text = $"<color=#00FFFF>+{FormatNumber(potentialNodes)}</color>";
             }
@@ -175,7 +180,7 @@ public class QuantumResetUI : MonoBehaviour
 
         if (performResetButton != null)
         {
-            performResetButton.interactable = potentialNodes > 0;
+            performResetButton.interactable = isUnlocked && potentialNodes > 0;
         }
     }
 
@@ -188,6 +193,8 @@ public class QuantumResetUI : MonoBehaviour
     {
         if (GameManager.Instance != null)
         {
+            if (!GameManager.Instance.IsQuantumResetUnlocked()) return;
+
             // Se il giocatore preme il tasto di reset effettivo, disattiviamo il ritorno automatico 
             // perché il gioco verrà riavviato e l'animazione verrebbe interrotta brutalmente.
             _returnToPlanetStatusOnClose = false; 

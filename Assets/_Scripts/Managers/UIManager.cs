@@ -144,6 +144,8 @@ public class UIManager : MonoBehaviour
     private int _lastGrowthSpeedCents = -1;
     private BigDouble _lastPrestigeLifetime = -1;
     private BigDouble _lastScientificNodes = -1;
+    private bool _lastQuantumResetUnlocked = false;
+    private bool _hasInitializedPrestigeCache = false;
     private int _lastSaturationPercent = -1;
     private BlinkingUIEffect _cachedSaturationBlink = null;
     private float _monoTagSizeCache = -1f;
@@ -376,6 +378,7 @@ public class UIManager : MonoBehaviour
         EnsureIncomeDeltaText();
         if (_incomeDeltaText != null)
         {
+            SyncIncomeDeltaStyle();
             _incomeDeltaText.text = $"+{FormatNumber(_incomeDeltaAccum)}/s";
             _incomeDeltaText.gameObject.SetActive(true);
         }
@@ -415,14 +418,25 @@ public class UIManager : MonoBehaviour
         rt.sizeDelta = new Vector2(300f, incomeText.fontSize * 1.2f);
 
         _incomeDeltaText = obj.GetComponent<TextMeshProUGUI>();
-        if (incomeText.font != null) _incomeDeltaText.font = incomeText.font;
-        _incomeDeltaText.fontSize = incomeText.fontSize * 0.7f;
+        SyncIncomeDeltaStyle();
         _incomeDeltaText.alignment = TextAlignmentOptions.Left;
         _incomeDeltaText.enableWordWrapping = false;
         _incomeDeltaText.overflowMode = TextOverflowModes.Overflow;
-        _incomeDeltaText.color = incomeDeltaColor;
         _incomeDeltaText.raycastTarget = false;
         obj.SetActive(false);
+    }
+
+    private void SyncIncomeDeltaStyle()
+    {
+        if (_incomeDeltaText == null || incomeText == null) return;
+        if (incomeText.font != null) _incomeDeltaText.font = incomeText.font;
+        if (incomeText.fontSharedMaterial != null) _incomeDeltaText.fontSharedMaterial = incomeText.fontSharedMaterial;
+        _incomeDeltaText.fontStyle = incomeText.fontStyle;
+        _incomeDeltaText.fontWeight = incomeText.fontWeight;
+        _incomeDeltaText.characterSpacing = incomeText.characterSpacing;
+        _incomeDeltaText.fontSize = incomeText.fontSize;
+        _incomeDeltaText.color = incomeText.color;
+        _incomeDeltaText.rectTransform.sizeDelta = new Vector2(300f, incomeText.fontSize * 1.2f);
     }
 
     private void TickIncomeFeedback(float dt)
@@ -444,7 +458,8 @@ public class UIManager : MonoBehaviour
                 return;
             }
             float alpha = Mathf.Clamp01(_incomeDeltaTimer / Mathf.Max(0.01f, incomeDeltaFadeTime));
-            Color c = incomeDeltaColor; c.a = alpha;
+            Color c = incomeText != null ? incomeText.color : incomeDeltaColor;
+            c.a *= alpha;
             _incomeDeltaText.color = c;
 
             Bounds b = incomeText.textBounds;
@@ -1082,7 +1097,7 @@ public class UIManager : MonoBehaviour
                 string orderName = NumberFormatter.GetOrderNameIT(gm.CurrentEnergy);
                 string val = string.IsNullOrEmpty(orderName)
                     ? ApplyMonospaceFix(rawScore)
-                    : $"{ApplyMonospaceFix(rawScore)} <size=52%><color=#A8DFFF>{orderName}</color></size>";
+                    : $"{ApplyMonospaceFix(rawScore)} {orderName}";
                 if (_scoreAnimator != null) _scoreAnimator.SetText(val);
                 else scoreText.text = val;
             }
@@ -1241,15 +1256,28 @@ public class UIManager : MonoBehaviour
             }
         }
 
-        if (prestigeInfoText != null)
+        if (prestigeInfoText != null || prestigeButton != null)
         {
-            if (gm.LifetimeEarnings != _lastPrestigeLifetime || gm.ScientificNodes != _lastScientificNodes)
+            bool isResetUnlocked = gm.IsQuantumResetUnlocked();
+            if (!_hasInitializedPrestigeCache || gm.LifetimeEarnings != _lastPrestigeLifetime || gm.ScientificNodes != _lastScientificNodes || isResetUnlocked != _lastQuantumResetUnlocked)
             {
+                _hasInitializedPrestigeCache = true;
                 _lastPrestigeLifetime = gm.LifetimeEarnings;
                 _lastScientificNodes = gm.ScientificNodes;
-                BigDouble potentialNodes = gm.CalculatePotentialNodes();
-                prestigeInfoText.text = $"RESET (Attuali: {FormatNumber(gm.ScientificNodes)})\nGuadagno: <color=#00FFFF>+{FormatNumber(potentialNodes)} Nodi</color>";
-                if (prestigeButton) prestigeButton.interactable = potentialNodes > 0;
+                _lastQuantumResetUnlocked = isResetUnlocked;
+                if (!isResetUnlocked)
+                {
+                    if (prestigeInfoText != null)
+                        prestigeInfoText.text = $"RESET (Attuali: {FormatNumber(gm.ScientificNodes)})\n<color=#FFAA00>Bloccato fino all'Endgame (P6)</color>";
+                    if (prestigeButton) prestigeButton.interactable = false;
+                }
+                else
+                {
+                    BigDouble potentialNodes = gm.CalculatePotentialNodes();
+                    if (prestigeInfoText != null)
+                        prestigeInfoText.text = $"RESET (Attuali: {FormatNumber(gm.ScientificNodes)})\nGuadagno: <color=#00FFFF>+{FormatNumber(potentialNodes)} Nodi</color>";
+                    if (prestigeButton) prestigeButton.interactable = potentialNodes > 0;
+                }
             }
         }
 
@@ -1542,7 +1570,7 @@ public class UIManager : MonoBehaviour
                 _logisticsCanvasGroup.alpha = 0f;
                 _logisticsCanvasGroup.blocksRaycasts = false;
                 _logisticsCanvasGroup.interactable = false;
-                if (_textContainerRect != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                if (logParent != null) LayoutRebuilder.ForceRebuildLayoutImmediate(logParent);
             }
 
             float startHeight = _logisticsRect.sizeDelta.y;
@@ -1559,15 +1587,15 @@ public class UIManager : MonoBehaviour
                 float smoothT = Mathf.SmoothStep(0f, 1f, t);
                 float currentH = Mathf.Lerp(startHeight, targetHeight, smoothT);
                 _logisticsRect.sizeDelta = new Vector2(_logisticsRect.sizeDelta.x, currentH);
-                if (_textContainerRect != null)
+                if (logParent != null)
                 {
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(logParent);
                 }
                 yield return null;
             }
 
             _logisticsRect.sizeDelta = new Vector2(_logisticsRect.sizeDelta.x, targetHeight);
-            if (_textContainerRect != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+            if (logParent != null) LayoutRebuilder.ForceRebuildLayoutImmediate(logParent);
 
             // 2. DISSOLVENZA IN ENTRATA: Una volta aperto lo spazio, il contenuto compare gradualmente
             float fadeDuration = 0.2f;
@@ -1612,18 +1640,18 @@ public class UIManager : MonoBehaviour
                 float smoothT = Mathf.SmoothStep(0f, 1f, t);
                 float currentH = Mathf.Lerp(startHeight, closedHeight, smoothT);
                 _logisticsRect.sizeDelta = new Vector2(_logisticsRect.sizeDelta.x, currentH);
-                if (_textContainerRect != null)
+                if (logParent != null)
                 {
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(logParent);
                 }
                 yield return null;
             }
 
             _logisticsRect.sizeDelta = new Vector2(_logisticsRect.sizeDelta.x, closedHeight);
             logisticsCapContainer.SetActive(false);
-            if (_textContainerRect != null)
+            if (logParent != null)
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(_textContainerRect);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(logParent);
             }
         }
 
@@ -2235,7 +2263,7 @@ public class UIManager : MonoBehaviour
             IridiumCargoHUDManager.Instance.HideOrRemoveIndicator();
         }
 
-        GameObject leftObj = GameObject.Find("LeftNotificationContainer");
+        GameObject leftObj = GameObject.Find("UpLeftNotificationContainer") ?? GameObject.Find("LeftNotificationContainer");
         if (leftObj != null)
         {
             Transform legacy = leftObj.transform.Find("IridiumCargo_Notification") ?? leftObj.transform.Find("Cargo_Notification");

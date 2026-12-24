@@ -375,10 +375,22 @@ public class PlanetGenerator : MonoBehaviour
         }
         else
         {
-            var l = FindFirstObjectByType<Light>();
-            if (l != null && l.type == LightType.Directional)
+            Light fallback = null;
+            Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+            for (int i = 0; i < lights.Length; i++)
             {
-                _cachedSunLight = l.transform;
+                Light l = lights[i];
+                if (l == null || !l.enabled || l.type != LightType.Directional) continue;
+                if (l.gameObject.name == "Sun_Light")
+                {
+                    _cachedSunLight = l.transform;
+                    return _cachedSunLight;
+                }
+                if (fallback == null) fallback = l;
+            }
+            if (fallback != null)
+            {
+                _cachedSunLight = fallback.transform;
             }
         }
         return _cachedSunLight;

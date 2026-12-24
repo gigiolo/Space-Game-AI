@@ -1,4 +1,4 @@
-[ResearchIconLinker] Avvio linking alle 19/12/2026 23:49:11
+[ResearchIconLinker] Avvio linking alle 25/12/2026 00:11:08
 OK: 01_res_t1_prod -> 01_res_t1_prod
 OK: 02_res_t1_cap -> 02_res_t1_cap
 OK: 03_res_t1_click -> 03_res_t1_click

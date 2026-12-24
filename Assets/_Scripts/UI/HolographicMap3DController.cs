@@ -126,13 +126,23 @@ public class HolographicMap3DController : MonoBehaviour
     [Tooltip("Se true, mostra piccole etichette di distanza in A.L. sugli anelli concentrici.")]
     public bool showAstrometricRingLabels = true;
     [Tooltip("Colore degli anelli astrometrici interni.")]
-    public Color astrometricRingColor = new Color(0.22f, 0.78f, 0.95f, 0.22f);
+    public Color astrometricRingColor = new Color(0.22f, 0.78f, 0.95f, 0.28f);
     [Tooltip("Colore dell'anello astrometrico esterno.")]
-    public Color astrometricOuterRingColor = new Color(0.22f, 0.78f, 0.95f, 0.34f);
+    public Color astrometricOuterRingColor = new Color(0.22f, 0.78f, 0.95f, 0.45f);
     [Tooltip("Colore dei raggi polari e delle tacche.")]
-    public Color astrometricSpokeColor = new Color(0.22f, 0.78f, 0.95f, 0.14f);
+    public Color astrometricSpokeColor = new Color(0.22f, 0.78f, 0.95f, 0.18f);
+    [Tooltip("Se true, la griglia polare vira al blu quando la camera osserva da sotto il piano equatoriale (pitch < 0).")]
+    public bool enableAstrometricBelowColor = true;
+    [Tooltip("Colore degli anelli interni quando la griglia è vista dal basso.")]
+    public Color astrometricBelowRingColor = new Color(0.16f, 0.38f, 1.00f, 0.30f);
+    [Tooltip("Colore dell'anello esterno quando la griglia è vista dal basso.")]
+    public Color astrometricBelowOuterRingColor = new Color(0.22f, 0.48f, 1.00f, 0.48f);
+    [Tooltip("Colore dei raggi polari e delle tacche quando la griglia è vista dal basso.")]
+    public Color astrometricBelowSpokeColor = new Color(0.16f, 0.38f, 1.00f, 0.20f);
+    [Tooltip("Ampiezza in gradi della transizione morbida di colore attorno all'orizzonte (0°).")]
+    [Range(0f, 15f)] public float astrometricBelowBlendDegrees = 4f;
     [Tooltip("Spessore base delle linee della griglia astrometrica (scalato per Tier).")]
-    [Range(0.004f, 0.05f)] public float astrometricLineWidth = 0.014f;
+    [Range(0.004f, 0.06f)] public float astrometricLineWidth = 0.026f;
 
     [Header("Polvere Cosmica & Stelle 3D")]
     [Tooltip("Numero totale di micro-particelle e stelle 3D nello sfondo della mappa.")]
@@ -324,9 +334,9 @@ public class HolographicMap3DController : MonoBehaviour
     public bool keepMainSceneHUD = true;
     [Tooltip("Se true, mantiene visibile e cliccabile il pulsante di produzione energetica manuale (tap) anche nella Mappa 3D.")]
     public bool keepEnergyTapButton = true;
-    [Tooltip("Se true, mostra la barra di navigazione dei Tier. Se false, la navigazione avviene tramite gesture/rotellina/tastiera e lo stato Tier è integrato nel righello astrometrico.")]
+    [Tooltip("Se true, mostra la barra di navigazione dei Tier. Se false, la navigazione avviene tramite gesture/rotellina/tastiera e la rail verticale minimale in basso a destra.")]
     public bool showTierNavigationBar = false;
-    [Tooltip("Altezza dal fondo dello schermo (Y offset) usata per la barra procedurale o il righello astrometrico quando keepMainSceneHUD è attivo.")]
+    [Tooltip("Altezza dal fondo dello schermo (Y offset) usata per la barra procedurale o per la rail verticale dei Tier quando keepMainSceneHUD è attivo.")]
     public float tierBarYOffset = 210f;
     [Tooltip("GameObject o Pannello personalizzato nella Canvas della scena per il selettore dei Tier. La sua posizione e le sue coordinate impostate dall'utente non vengono mai alterate.")]
     public GameObject customTierBarUI;
@@ -373,6 +383,8 @@ public class HolographicMap3DController : MonoBehaviour
     private readonly List<TextMeshPro> _astrometricRingLabels = new List<TextMeshPro>();
     private int _builtAstrometricRingCount = -1;
     private float _builtAstrometricOuterRadius = -1f;
+    private float _astrometricGridAlpha = 1f;
+    private float _lastAppliedGridBelowBlend = -1f;
 
     // Specchio leggero della SkySphere e delle BrightStars della scena principale
     private GameObject _holoSkyMirrorGo;
@@ -471,14 +483,10 @@ public class HolographicMap3DController : MonoBehaviour
     private float _pinchAccumulatedDelta = 0f;
     private bool _pinchTriggeredThisGesture = false;
 
-    // Feedback visivo / elastico per cambio Tier bloccato o limite
+    // Feedback elastico per cambio Tier bloccato o limite
     private float _pinchPreviewDistanceScale = 1f;
     private float _tierBounceVelocity = 0f;
     private float _tierBounceOffset = 0f;
-    private float _rulerFeedbackTimer = 0f;
-    private string _rulerFeedbackMessage = null;
-    private Color _rulerDefaultOutlineColor = new Color(0f, 0.85f, 1f, 0.35f);
-    private Color _rulerDefaultSubColor = new Color(0.55f, 0.82f, 1.0f, 0.78f);
 
     // Schermo Intero
     private bool _isFullscreen = false;
@@ -499,13 +507,7 @@ public class HolographicMap3DController : MonoBehaviour
     private CanvasScaler _fullscreenCanvasScaler;
     private TextMeshProUGUI _tierTitleText;
     private TextMeshProUGUI _tierSubtitleText;
-    private GameObject _fullscreenAstrometricRulerGo;
-    private TextMeshProUGUI _rulerValueText;
-    private TextMeshProUGUI _rulerSubtitleText;
-    private Outline _rulerOutline;
-    private RectTransform _rulerTierPipsRoot;
-    private readonly List<Image> _rulerTierPips = new List<Image>();
-    private int _builtRulerPipCount = -1;
+    private HoloTierRailUI _tierRailUI;
     private GameObject _fullscreenHeaderGo;
     private TextMeshProUGUI _fullscreenHeaderSubtitleText;
     private GameObject _fullscreenProbeDock;
@@ -759,6 +761,8 @@ public class HolographicMap3DController : MonoBehaviour
         _astrometricRingLabels.Clear();
         _builtAstrometricRingCount = -1;
         _builtAstrometricOuterRadius = -1f;
+        _astrometricGridAlpha = 1f;
+        _lastAppliedGridBelowBlend = -1f;
 
         // 1. Root posizionato a coordinate isolate (0, 5000, 0) per preservare la massima precisione float
         _worldRoot = new GameObject("HolographicMap3D_WorldRoot");
@@ -1339,8 +1343,8 @@ public class HolographicMap3DController : MonoBehaviour
                 if (_centralPlanetStemLine != null)
                 {
                     _centralPlanetStemLine.enabled = true;
-                    _centralPlanetStemLine.startWidth = destinationStemWidth;
-                    _centralPlanetStemLine.endWidth = destinationStemWidth * 2f;
+                    _centralPlanetStemLine.startWidth = destinationStemWidth * indScale;
+                    _centralPlanetStemLine.endWidth = destinationStemWidth * 2f * indScale;
                     _centralPlanetStemLine.SetPosition(0, basePos);
                     _centralPlanetStemLine.SetPosition(1, topPos);
                 }
@@ -1874,6 +1878,11 @@ public class HolographicMap3DController : MonoBehaviour
             Destroy(_astrometricGridRoot);
             _astrometricGridRoot = null;
         }
+        else
+        {
+            Transform existingGrid = _worldRoot.transform.Find("AstrometricPolarGrid");
+            if (existingGrid != null) Destroy(existingGrid.gameObject);
+        }
         _astrometricRingLines.Clear();
         _astrometricSpokeLines.Clear();
         _astrometricTickLines.Clear();
@@ -2023,9 +2032,21 @@ public class HolographicMap3DController : MonoBehaviour
         if (!showAstrometricGrid) return;
 
         float tierMultiplier = GetTierScaleMultiplier(tier);
-        _astrometricGridRoot.transform.localScale = Vector3.one * tierMultiplier;
+        float maxDestBaseRadius = 0f;
+        for (int i = 0; i < _activeOrbits.Count; i++)
+        {
+            var orbit = _activeOrbits[i];
+            if (orbit == null || orbit.tierLevel != tier) continue;
+            float baseR = orbit.semiMajorAxis / Mathf.Max(0.001f, tierMultiplier);
+            if (baseR > maxDestBaseRadius) maxDestBaseRadius = baseR;
+        }
+        float radiusFitMult = maxDestBaseRadius > desiredOuter * 0.92f
+            ? (maxDestBaseRadius * 1.12f) / desiredOuter
+            : 1f;
+        float gridScale = tierMultiplier * radiusFitMult;
+        _astrometricGridRoot.transform.localScale = Vector3.one * gridScale;
 
-        float baseW = Mathf.Max(0.002f, astrometricLineWidth) * tierMultiplier;
+        float baseW = Mathf.Max(0.012f, astrometricLineWidth) * tierMultiplier;
         int ringCount = _astrometricRingLines.Count;
         float tierMaxLy = GetTierRepresentativeMaxLightYears(tier);
 
@@ -2038,9 +2059,6 @@ public class HolographicMap3DController : MonoBehaviour
                 float w = isOuter ? baseW * 1.3f : baseW;
                 lr.startWidth = w;
                 lr.endWidth = w;
-                Color c = isOuter ? astrometricOuterRingColor : astrometricRingColor;
-                lr.startColor = c;
-                lr.endColor = c;
             }
 
             if (i < _astrometricRingLabels.Count && _astrometricRingLabels[i] != null)
@@ -2052,7 +2070,6 @@ public class HolographicMap3DController : MonoBehaviour
                     float ringFrac = (i + 1) / (float)ringCount;
                     float ringLy = tierMaxLy * ringFrac;
                     lbl.text = ringLy >= 10f ? $"{ringLy:F0} A.L." : $"{ringLy:F1} A.L.";
-                    lbl.color = new Color(astrometricOuterRingColor.r, astrometricOuterRingColor.g, astrometricOuterRingColor.b, isOuter ? 0.62f : 0.42f);
                 }
             }
         }
@@ -2067,10 +2084,6 @@ public class HolographicMap3DController : MonoBehaviour
             float w = isCardinal ? baseW * 0.95f : baseW * 0.70f;
             lr.startWidth = w;
             lr.endWidth = w;
-            Color cStart = astrometricSpokeColor;
-            Color cEnd = new Color(cStart.r, cStart.g, cStart.b, cStart.a * 0.45f);
-            lr.startColor = cStart;
-            lr.endColor = cEnd;
         }
 
         for (int k = 0; k < _astrometricTickLines.Count; k++)
@@ -2083,12 +2096,100 @@ public class HolographicMap3DController : MonoBehaviour
             float w = isCardinal ? baseW * 1.25f : baseW * 0.9f;
             lr.startWidth = w;
             lr.endWidth = w;
-            Color c = isCardinal ? astrometricOuterRingColor : astrometricRingColor;
-            lr.startColor = c;
-            lr.endColor = c;
         }
 
+        _lastAppliedGridBelowBlend = -1f;
+        ApplyAstrometricGridAlpha(_astrometricGridAlpha);
         UpdateAstrometricLabelOrientations();
+    }
+
+    private float GetAstrometricBelowBlendFactor()
+    {
+        if (!enableAstrometricBelowColor) return 0f;
+
+        float activePitch = enableVerticalPitch ? GetClampedPitch(_currentPitch) : fixedPitchAngle;
+        float halfBand = Mathf.Max(0f, astrometricBelowBlendDegrees);
+        if (halfBand <= 0.01f)
+        {
+            return activePitch < 0f ? 1f : 0f;
+        }
+
+        if (activePitch >= halfBand) return 0f;
+        if (activePitch <= -halfBand) return 1f;
+
+        float t = Mathf.InverseLerp(-halfBand, halfBand, activePitch);
+        float smooth = t * t * (3f - 2f * t);
+        return 1f - smooth;
+    }
+
+    private static Color WithScaledAlpha(Color c, float alphaMult)
+    {
+        return new Color(
+            Mathf.Max(0.02f, c.r),
+            Mathf.Max(0.02f, c.g),
+            Mathf.Max(0.02f, c.b),
+            Mathf.Clamp01(c.a * alphaMult));
+    }
+
+    private void ApplyAstrometricGridAlpha(float alphaMult)
+    {
+        if (_astrometricGridRoot == null || !showAstrometricGrid) return;
+
+        float a = Mathf.Clamp01(alphaMult);
+        float belowBlend = GetAstrometricBelowBlendFactor();
+        _lastAppliedGridBelowBlend = belowBlend;
+
+        Color ringCol = Color.Lerp(astrometricRingColor, astrometricBelowRingColor, belowBlend);
+        Color outerCol = Color.Lerp(astrometricOuterRingColor, astrometricBelowOuterRingColor, belowBlend);
+        Color spokeCol = Color.Lerp(astrometricSpokeColor, astrometricBelowSpokeColor, belowBlend);
+
+        int ringCount = _astrometricRingLines.Count;
+
+        for (int i = 0; i < ringCount; i++)
+        {
+            bool isOuter = (i == ringCount - 1);
+            LineRenderer lr = _astrometricRingLines[i];
+            if (lr != null)
+            {
+                Color c = WithScaledAlpha(isOuter ? outerCol : ringCol, a);
+                lr.startColor = c;
+                lr.endColor = c;
+            }
+
+            if (i < _astrometricRingLabels.Count && _astrometricRingLabels[i] != null && showAstrometricRingLabels)
+            {
+                TextMeshPro lbl = _astrometricRingLabels[i];
+                lbl.color = new Color(outerCol.r, outerCol.g, outerCol.b, (isOuter ? 0.65f : 0.45f) * a);
+            }
+        }
+
+        if (showAstrometricSpokes)
+        {
+            Color cStart = WithScaledAlpha(spokeCol, a);
+            Color cEnd = WithScaledAlpha(spokeCol, a * 0.45f);
+            for (int k = 0; k < _astrometricSpokeLines.Count; k++)
+            {
+                LineRenderer lr = _astrometricSpokeLines[k];
+                if (lr == null) continue;
+                lr.startColor = cStart;
+                lr.endColor = cEnd;
+            }
+        }
+
+        if (showAstrometricDegreeTicks)
+        {
+            Color cCard = WithScaledAlpha(outerCol, a);
+            Color cSub = WithScaledAlpha(ringCol, a);
+            for (int k = 0; k < _astrometricTickLines.Count; k++)
+            {
+                LineRenderer lr = _astrometricTickLines[k];
+                if (lr == null) continue;
+                bool isCardinal = (k % 3 == 0);
+                Color c = isCardinal ? cCard : cSub;
+                lr.startColor = c;
+                lr.endColor = c;
+            }
+        }
     }
 
     private void UpdateAstrometricLabelOrientations()
@@ -2193,6 +2294,7 @@ public class HolographicMap3DController : MonoBehaviour
             _currentDistance = _targetDistance;
             _isTransitioningTier = false;
             _tierSwitchedAtMidpoint = false;
+            _astrometricGridAlpha = 1f;
             SetTransitionFadeAlpha(0f);
             StopTierWarpParticles();
             if (_holoCamera != null) _holoCamera.fieldOfView = baseFieldOfView;
@@ -2262,6 +2364,7 @@ public class HolographicMap3DController : MonoBehaviour
         _tierTransitionTimer = 0f;
         _isTransitioningTier = true;
         _tierSwitchedAtMidpoint = false;
+        _astrometricGridAlpha = 1f;
         _tierTransitionZoomingOut = (_pendingTier >= _currentTier);
         if (enableTierWarpParticles)
         {
@@ -2278,13 +2381,6 @@ public class HolographicMap3DController : MonoBehaviour
         }
         _activeOrbits.Clear();
         _activeDots.Clear();
-        _astrometricGridRoot = null;
-        _astrometricRingLines.Clear();
-        _astrometricSpokeLines.Clear();
-        _astrometricTickLines.Clear();
-        _astrometricRingLabels.Clear();
-        _builtAstrometricRingCount = -1;
-        _builtAstrometricOuterRadius = -1f;
     }
 
     private void Update()
@@ -2348,6 +2444,11 @@ public class HolographicMap3DController : MonoBehaviour
                 float fadeP = Mathf.Clamp01((p - 0.4f) / 0.6f);
                 float fadeAlpha = fadeP * fadeP * (3f - 2f * fadeP); // Smoothstep privo di spigoli
                 SetTransitionFadeAlpha(fadeAlpha);
+
+                // La Griglia Polare del Tier uscente esegue un fade-off dolce prima del cambio scala
+                float gridFadeOut = Mathf.Clamp01(p / 0.72f);
+                _astrometricGridAlpha = 1f - (gridFadeOut * gridFadeOut * (3f - 2f * gridFadeOut));
+                ApplyAstrometricGridAlpha(_astrometricGridAlpha);
             }
             else
             {
@@ -2356,6 +2457,7 @@ public class HolographicMap3DController : MonoBehaviour
                 {
                     _tierSwitchedAtMidpoint = true;
                     _currentTier = _pendingTier;
+                    _astrometricGridAlpha = 0f;
 
                     if (_asteroidBelt != null)
                     {
@@ -2390,10 +2492,17 @@ public class HolographicMap3DController : MonoBehaviour
                 float fadeAlpha = 1f - (fadeP * fadeP * (3f - 2f * fadeP)); // Smoothstep
                 SetTransitionFadeAlpha(fadeAlpha);
 
+                // La Griglia Polare del nuovo Tier esegue un fade-on dolce dopo la comparsa della nuova scala
+                float gridFadeIn = Mathf.Clamp01((p - 0.25f) / 0.75f);
+                _astrometricGridAlpha = gridFadeIn * gridFadeIn * (3f - 2f * gridFadeIn);
+                ApplyAstrometricGridAlpha(_astrometricGridAlpha);
+
                 if (_tierTransitionTimer >= totalDuration)
                 {
                     _currentDistance = _targetDistance;
                     _isTransitioningTier = false;
+                    _astrometricGridAlpha = 1f;
+                    ApplyAstrometricGridAlpha(1f);
                     SetTransitionFadeAlpha(0f);
                     if (_holoCamera != null) _holoCamera.fieldOfView = baseFieldOfView;
 
@@ -2524,6 +2633,11 @@ public class HolographicMap3DController : MonoBehaviour
         UpdateGalacticSkyMirrorTransform();
         UpdateCentralPlanetTransform();
         UpdateAstrometricLabelOrientations();
+        float belowBlend = GetAstrometricBelowBlendFactor();
+        if (!Mathf.Approximately(belowBlend, _lastAppliedGridBelowBlend))
+        {
+            ApplyAstrometricGridAlpha(_astrometricGridAlpha);
+        }
     }
 
     private void HandleTouchAndMouseInput()
@@ -2670,19 +2784,13 @@ public class HolographicMap3DController : MonoBehaviour
 
     private void TriggerTierBlockedFeedback(int attemptedTier)
     {
-        int maxPopulated = GetMaxPopulatedTier();
-        if (attemptedTier > maxPopulated)
-        {
-            _rulerFeedbackMessage = "LIMITE MASSIMO RAGGIUNTO";
-        }
-        else
-        {
-            _rulerFeedbackMessage = $"FASCIA {attemptedTier} BLOCCATA";
-        }
-        _rulerFeedbackTimer = 1.85f;
+        bool isMaxLimit = attemptedTier > GetMaxPopulatedTier();
         _tierBounceOffset = 0.08f;
         _tierBounceVelocity = 0.35f;
-        ApplyRulerFeedbackVisuals();
+        if (_tierRailUI != null)
+        {
+            _tierRailUI.ShowBlockedFeedback(attemptedTier, isMaxLimit);
+        }
     }
 
     private void UpdateTierFeedback()
@@ -2710,40 +2818,6 @@ public class HolographicMap3DController : MonoBehaviour
                 _tierBounceOffset = 0f;
                 _tierBounceVelocity = 0f;
             }
-        }
-
-        // Timeout del messaggio temporaneo sul righello astrometrico
-        if (_rulerFeedbackTimer > 0f)
-        {
-            _rulerFeedbackTimer -= dt;
-            if (_rulerFeedbackTimer <= 0f)
-            {
-                _rulerFeedbackTimer = 0f;
-                _rulerFeedbackMessage = null;
-                UpdateTierUI(_currentTier);
-            }
-            else
-            {
-                ApplyRulerFeedbackVisuals();
-            }
-        }
-    }
-
-    private void ApplyRulerFeedbackVisuals()
-    {
-        if (_rulerFeedbackTimer <= 0f || string.IsNullOrEmpty(_rulerFeedbackMessage)) return;
-
-        Color warnColor = new Color(1f, 0.68f, 0.22f, 0.95f);
-        float blend = Mathf.Clamp01(_rulerFeedbackTimer / 0.35f);
-        if (_rulerSubtitleText != null)
-        {
-            _rulerSubtitleText.text = _rulerFeedbackMessage;
-            _rulerSubtitleText.color = Color.Lerp(_rulerDefaultSubColor, warnColor, blend);
-        }
-        if (_rulerOutline != null)
-        {
-            Color warnOutline = new Color(1f, 0.65f, 0.18f, 0.85f);
-            _rulerOutline.effectColor = Color.Lerp(_rulerDefaultOutlineColor, warnOutline, blend);
         }
     }
 
@@ -3048,11 +3122,11 @@ public class HolographicMap3DController : MonoBehaviour
 
         SetCameraActive(true);
 
-        // Chiude eventuali notifiche di arrivo sonde rimaste aperte (ora visibili nel carosello)
-        // prima di nascondere l'HUD standard della scena dei pianeti
-        if (NotificationManager.Instance != null)
+        // Chiude solo eventuali animazioni di chiusura residue del popup prima del passaggio alla mappa 3D,
+        // mantenendo attive tutte le notifiche (incluse ProbeArrival) nei notification container.
+        if (NotificationManager.Instance != null && NotificationManager.Instance.popupWindow != null && NotificationManager.Instance.popupWindow.IsClosing)
         {
-            NotificationManager.Instance.DismissAllNotificationsByCategory(NotificationCategory.ProbeArrival);
+            NotificationManager.Instance.popupWindow.CloseImmediate();
         }
 
         // 1. Sopprime completamente l'HUD standard della scena dei pianeti
@@ -3087,12 +3161,13 @@ public class HolographicMap3DController : MonoBehaviour
 
         // Attiva o crea la UI dedicata a schermo intero indipendente e sempre visibile in primo piano
         EnsureDedicatedFullscreenUI();
+        if (customProbeDockUI != null && customProbeDockUI.gameObject.scene.IsValid())
+        {
+            customProbeDockUI.SetDockVisible(false);
+        }
         if (_probeDockUI != null)
         {
-            _probeDockUI.SetDockVisible(true);
-            _probeDockUI.OnMapOpened(smartExpand: true);
-            if (fadeHUD) _probeDockUI.SetAlpha(0f, false);
-            else _probeDockUI.SetAlpha(1f, true);
+            _probeDockUI.SetDockVisible(false);
         }
         if (_fullscreenCanvasGo != null)
         {
@@ -3105,14 +3180,14 @@ public class HolographicMap3DController : MonoBehaviour
                 if (fadeHUD) customCg.alpha = 0f;
                 else customCg.alpha = 1f;
             }
-            if (_fullscreenAstrometricRulerGo != null)
+            if (_tierRailUI != null)
             {
-                CanvasGroup rulerCg = _fullscreenAstrometricRulerGo.GetComponent<CanvasGroup>();
-                if (rulerCg == null) rulerCg = _fullscreenAstrometricRulerGo.AddComponent<CanvasGroup>();
-                rulerCg.blocksRaycasts = false;
-                rulerCg.interactable = false;
-                if (fadeHUD) rulerCg.alpha = 0f;
-                else rulerCg.alpha = 1f;
+                _tierRailUI.SetVisible(!showTierNavigationBar);
+                if (!showTierNavigationBar)
+                {
+                    if (fadeHUD) _tierRailUI.SetAlpha(0f, false);
+                    else _tierRailUI.SetAlpha(1f, true);
+                }
             }
             if (fadeHUD)
             {
@@ -3131,6 +3206,10 @@ public class HolographicMap3DController : MonoBehaviour
         }
 
         UpdateTierUI(_currentTier);
+        if (_tierRailUI != null && !showTierNavigationBar)
+        {
+            _tierRailUI.Refresh(_currentTier, GetMaxPopulatedTier(), showDetailBriefly: true);
+        }
         UpdateFullscreenProbeDock();
         UpdateCentralPlanetVisuals();
         RefreshFlightsImmediate();
@@ -3169,12 +3248,11 @@ public class HolographicMap3DController : MonoBehaviour
             customTierBarUI.SetActive(false);
         }
 
-        if (_fullscreenAstrometricRulerGo != null)
+        if (_tierRailUI != null)
         {
-            _fullscreenAstrometricRulerGo.SetActive(false);
+            _tierRailUI.ClearFeedback();
+            _tierRailUI.SetVisible(false);
         }
-        _rulerFeedbackTimer = 0f;
-        _rulerFeedbackMessage = null;
         _isPinching = false;
         _pinchAccumulatedDelta = 0f;
         _pinchTriggeredThisGesture = false;
@@ -3288,12 +3366,9 @@ public class HolographicMap3DController : MonoBehaviour
                 customTierBarUI.SetActive(false);
             }
         }
-        if (_fullscreenAstrometricRulerGo != null)
+        if (_tierRailUI != null && !showTierNavigationBar && targetAlpha > 0.01f)
         {
-            CanvasGroup rcg = _fullscreenAstrometricRulerGo.GetComponent<CanvasGroup>();
-            if (rcg == null) rcg = _fullscreenAstrometricRulerGo.AddComponent<CanvasGroup>();
-            rcg.blocksRaycasts = false;
-            rcg.interactable = false;
+            _tierRailUI.SetVisible(true);
         }
 
         if (UIManager.Instance != null && UIManager.Instance.mainHUDGroup != null)
@@ -3326,10 +3401,10 @@ public class HolographicMap3DController : MonoBehaviour
         float startMainAlpha = mainHUD != null ? mainHUD.alpha : 0f;
         CanvasGroup customCg = (showTierNavigationBar && customTierBarUI != null) ? customTierBarUI.GetComponent<CanvasGroup>() : null;
         float startCustomAlpha = customCg != null ? customCg.alpha : 0f;
-        CanvasGroup rulerCg = (_fullscreenAstrometricRulerGo != null && _fullscreenAstrometricRulerGo.transform.parent != (_fullscreenCanvasGo != null ? _fullscreenCanvasGo.transform : null))
-            ? _fullscreenAstrometricRulerGo.GetComponent<CanvasGroup>()
+        CanvasGroup railCg = (!showTierNavigationBar && _tierRailUI != null && _tierRailUI.transform.parent != (_fullscreenCanvasGo != null ? _fullscreenCanvasGo.transform : null))
+            ? _tierRailUI.CanvasGroup
             : null;
-        float startRulerAlpha = rulerCg != null ? rulerCg.alpha : 0f;
+        float startRailAlpha = railCg != null ? railCg.alpha : 0f;
         CanvasGroup dockCg = _probeDockUI != null ? _probeDockUI.GetComponent<CanvasGroup>() : null;
         float startDockAlpha = dockCg != null ? dockCg.alpha : 0f;
 
@@ -3349,6 +3424,8 @@ public class HolographicMap3DController : MonoBehaviour
             if (cg != null) cg.blocksRaycasts = false;
             if (mainHUD != null) mainHUD.blocksRaycasts = false;
             if (customCg != null) customCg.blocksRaycasts = false;
+            if (railCg != null) railCg.blocksRaycasts = false;
+            if (_tierRailUI != null && !showTierNavigationBar) _tierRailUI.SetAlpha(startRailAlpha, false);
             if (dockCg != null) dockCg.blocksRaycasts = false;
             if (_probeDockUI != null) _probeDockUI.SetAlpha(startDockAlpha, false);
             if (energyCg != null) energyCg.blocksRaycasts = false;
@@ -3361,7 +3438,8 @@ public class HolographicMap3DController : MonoBehaviour
             if (cg != null) cg.alpha = Mathf.Lerp(startAlpha, targetAlpha, t);
             if (mainHUD != null) mainHUD.alpha = Mathf.Lerp(startMainAlpha, targetAlpha, t);
             if (customCg != null) customCg.alpha = Mathf.Lerp(startCustomAlpha, targetAlpha, t);
-            if (rulerCg != null) rulerCg.alpha = Mathf.Lerp(startRulerAlpha, targetAlpha, t);
+            if (railCg != null && _tierRailUI != null) _tierRailUI.SetAlpha(Mathf.Lerp(startRailAlpha, targetAlpha, t), false);
+            else if (railCg != null) railCg.alpha = Mathf.Lerp(startRailAlpha, targetAlpha, t);
             if (_probeDockUI != null) _probeDockUI.SetAlpha(Mathf.Lerp(startDockAlpha, targetAlpha, t), false);
             else if (dockCg != null) dockCg.alpha = Mathf.Lerp(startDockAlpha, targetAlpha, t);
             if (energyCg != null) energyCg.alpha = Mathf.Lerp(startEnergyAlpha, targetAlpha, t);
@@ -3371,7 +3449,8 @@ public class HolographicMap3DController : MonoBehaviour
         if (cg != null) cg.alpha = targetAlpha;
         if (mainHUD != null) mainHUD.alpha = targetAlpha;
         if (customCg != null) customCg.alpha = targetAlpha;
-        if (rulerCg != null) rulerCg.alpha = targetAlpha;
+        if (_tierRailUI != null && !showTierNavigationBar && railCg != null) _tierRailUI.SetAlpha(targetAlpha, targetAlpha >= 0.99f);
+        else if (railCg != null) railCg.alpha = targetAlpha;
         if (_probeDockUI != null) _probeDockUI.SetAlpha(targetAlpha, targetAlpha >= 0.99f);
         else if (dockCg != null) dockCg.alpha = targetAlpha;
         if (energyCg != null) energyCg.alpha = targetAlpha;
@@ -3392,6 +3471,10 @@ public class HolographicMap3DController : MonoBehaviour
             {
                 customCg.blocksRaycasts = true;
                 customCg.interactable = true;
+            }
+            if (_tierRailUI != null && !showTierNavigationBar)
+            {
+                _tierRailUI.SetAlpha(1f, true);
             }
             if (dockCg != null)
             {
@@ -3420,6 +3503,10 @@ public class HolographicMap3DController : MonoBehaviour
             {
                 customCg.blocksRaycasts = false;
                 customCg.interactable = false;
+            }
+            if (_tierRailUI != null && !showTierNavigationBar)
+            {
+                _tierRailUI.SetAlpha(0f, false);
             }
             if (dockCg != null)
             {
@@ -4534,7 +4621,7 @@ public class HolographicMap3DController : MonoBehaviour
             if (_fullscreenTierBar != null) _fullscreenTierBar.SetActive(false);
         }
 
-        // 2. GESTIONE ALTRI ELEMENTI HUD (Header, Exit Button, Probe Dock, Astrometric Ruler)
+        // 2. GESTIONE ALTRI ELEMENTI HUD (Header, Exit Button, Probe Dock, Tier Rail verticale minimale)
         bool isMainHUDActiveInHierarchy = (UIManager.Instance != null && UIManager.Instance.mainHUDGroup != null && UIManager.Instance.mainHUDGroup.gameObject.activeInHierarchy);
 
         if (keepMainSceneHUD && isMainHUDActiveInHierarchy)
@@ -4543,32 +4630,41 @@ public class HolographicMap3DController : MonoBehaviour
             if (_fullscreenExitButton != null) _fullscreenExitButton.gameObject.SetActive(false);
             if (_fullscreenProbeDock != null) _fullscreenProbeDock.SetActive(false);
 
-            Transform mainOverlayParent = (customProbeDockUI != null && customProbeDockUI.transform.parent != null && customProbeDockUI.gameObject.scene.IsValid())
-                ? customProbeDockUI.transform.parent
-                : ((customTierBarUI != null && customTierBarUI.transform.parent != null)
-                    ? customTierBarUI.transform.parent
-                    : ct);
+            Transform mainOverlayParent = (customTierBarUI != null && customTierBarUI.transform.parent != null)
+                ? customTierBarUI.transform.parent
+                : ct;
 
-            EnsureFullscreenAstrometricRuler(mainOverlayParent, aboveMainHUD: true);
-            EnsureFullscreenProbeDock(mainOverlayParent);
-
-            // Mantieni il righello passivo dietro la dock sonde (così il pannello espanso non viene mai coperto)
-            if (_fullscreenAstrometricRulerGo != null && _probeDockUI != null &&
-                _fullscreenAstrometricRulerGo.transform.parent == _probeDockUI.transform.parent)
+            if (!showTierNavigationBar)
             {
-                int dockIdx = _probeDockUI.transform.GetSiblingIndex();
-                if (_fullscreenAstrometricRulerGo.transform.GetSiblingIndex() > dockIdx)
-                {
-                    _fullscreenAstrometricRulerGo.transform.SetSiblingIndex(dockIdx);
-                }
+                EnsureTierRailUI(mainOverlayParent, aboveMainHUD: true);
+            }
+            else if (_tierRailUI != null)
+            {
+                _tierRailUI.SetVisible(false);
+            }
+
+            if (customProbeDockUI != null && customProbeDockUI.gameObject.scene.IsValid())
+            {
+                customProbeDockUI.SetDockVisible(false);
             }
             UpdateTierUI(_currentTier);
         }
         else
         {
             EnsureFullscreenExitButton(ct);
-            EnsureFullscreenProbeDock(ct);
-            EnsureFullscreenAstrometricRuler(ct, aboveMainHUD: false);
+            if (_fullscreenProbeDock != null) _fullscreenProbeDock.SetActive(false);
+            if (customProbeDockUI != null && customProbeDockUI.gameObject.scene.IsValid())
+            {
+                customProbeDockUI.SetDockVisible(false);
+            }
+            if (!showTierNavigationBar)
+            {
+                EnsureTierRailUI(ct, aboveMainHUD: false);
+            }
+            else if (_tierRailUI != null)
+            {
+                _tierRailUI.SetVisible(false);
+            }
             EnsureFullscreenHeader(ct);
             UpdateTierUI(_currentTier);
         }
@@ -4646,6 +4742,10 @@ public class HolographicMap3DController : MonoBehaviour
         }
 
         UpdateTierUI(_currentTier);
+        if (_tierRailUI != null && !showTierNavigationBar)
+        {
+            _tierRailUI.Refresh(_currentTier, GetMaxPopulatedTier(), showDetailBriefly: true);
+        }
         UpdateFullscreenProbeDock();
     }
 
@@ -5268,11 +5368,7 @@ public class HolographicMap3DController : MonoBehaviour
             _tierTitleText.text = $"FASCIA {tier} / {maxPopulatedTier}";
         }
 
-        // Aggiorna l'indicatore minimale a tacche/pallini dei Tier dentro il righello astrometrico
-        UpdateRulerTierPips(tier, maxPopulatedTier);
-
         TierVisualConfig cfg = GetTierVisualConfig(tier);
-        string tierShortLabel = $"FASCIA {tier}/{maxPopulatedTier}";
         string descSubtitle;
         if (cfg != null && !string.IsNullOrEmpty(cfg.subtitle))
         {
@@ -5296,283 +5392,82 @@ public class HolographicMap3DController : MonoBehaviour
             _tierSubtitleText.text = descSubtitle;
         }
 
-        if (_rulerValueText != null)
+        if (_tierRailUI != null && !showTierNavigationBar)
         {
-            if (cfg != null && !string.IsNullOrEmpty(cfg.rulerValue))
-            {
-                _rulerValueText.text = cfg.rulerValue;
-            }
-            else
-            {
-                switch (tier)
-                {
-                    case 1: _rulerValueText.text = "|----------- 0.75 A.L. -----------|"; break;
-                    case 2: _rulerValueText.text = "|----------- 3.0 A.L. -----------|"; break;
-                    case 3: _rulerValueText.text = "|----------- 6.5 A.L. -----------|"; break;
-                    case 4: _rulerValueText.text = "|----------- 10.0 A.L. -----------|"; break;
-                    case 5: _rulerValueText.text = "|----------- 25.0 A.L. -----------|"; break;
-                    default: _rulerValueText.text = $"|---------- FASCIA {tier} (A.L.) ----------|"; break;
-                }
-            }
-        }
-
-        // Se c'è un feedback temporaneo attivo (es. fascia bloccata), non sovrascriverlo con la descrizione base
-        if (_rulerSubtitleText != null && _rulerFeedbackTimer <= 0f)
-        {
-            string rulerDesc = (cfg != null && !string.IsNullOrEmpty(cfg.rulerSubtitle))
-                ? cfg.rulerSubtitle
-                : descSubtitle;
-            _rulerSubtitleText.text = $"{tierShortLabel}  //  {rulerDesc}";
-            _rulerSubtitleText.color = _rulerDefaultSubColor;
-        }
-        if (_rulerOutline != null && _rulerFeedbackTimer <= 0f)
-        {
-            _rulerOutline.effectColor = _rulerDefaultOutlineColor;
+            _tierRailUI.Refresh(tier, maxPopulatedTier, showDetailBriefly: false);
         }
     }
 
-    private void UpdateRulerTierPips(int currentTier, int maxPopulatedTier)
+    private string GetTierScaleShortLabel(int tier)
     {
-        if (_rulerTierPipsRoot == null) return;
-
-        int pipCount = Mathf.Clamp(maxPopulatedTier, 1, 16);
-        if (_builtRulerPipCount != pipCount || _rulerTierPips.Count != pipCount)
+        TierVisualConfig cfg = GetTierVisualConfig(tier);
+        if (cfg != null && !string.IsNullOrEmpty(cfg.rulerValue))
         {
-            for (int i = _rulerTierPipsRoot.childCount - 1; i >= 0; i--)
-            {
-                Destroy(_rulerTierPipsRoot.GetChild(i).gameObject);
-            }
-            _rulerTierPips.Clear();
-            _builtRulerPipCount = pipCount;
-
-            for (int i = 0; i < pipCount; i++)
-            {
-                GameObject pipGo = new GameObject($"TierPip_{i + 1}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-                pipGo.transform.SetParent(_rulerTierPipsRoot, false);
-                Image img = pipGo.GetComponent<Image>();
-                img.raycastTarget = false;
-                LayoutElement le = pipGo.GetComponent<LayoutElement>();
-                le.preferredWidth = 10f;
-                le.preferredHeight = 4f;
-                le.minWidth = 8f;
-                le.minHeight = 3f;
-                _rulerTierPips.Add(img);
-            }
+            string cleaned = cfg.rulerValue.Replace("|", "").Replace("-", "").Trim();
+            if (!string.IsNullOrEmpty(cleaned)) return cleaned;
         }
 
-        for (int i = 0; i < _rulerTierPips.Count; i++)
+        switch (tier)
         {
-            Image img = _rulerTierPips[i];
-            if (img == null) continue;
-            LayoutElement le = img.GetComponent<LayoutElement>();
-            int pipTier = i + 1;
-            bool isActive = (pipTier == currentTier);
-            bool isUnlocked = CanNavigateToTier(pipTier);
-
-            if (isActive)
-            {
-                img.color = new Color(0.10f, 0.96f, 1.0f, 1.0f);
-                if (le != null) { le.preferredWidth = 22f; le.preferredHeight = 4.5f; }
-            }
-            else if (isUnlocked)
-            {
-                img.color = new Color(0.25f, 0.80f, 0.95f, 0.50f);
-                if (le != null) { le.preferredWidth = 10f; le.preferredHeight = 3.5f; }
-            }
-            else
-            {
-                img.color = new Color(0.45f, 0.52f, 0.62f, 0.25f);
-                if (le != null) { le.preferredWidth = 8f; le.preferredHeight = 3f; }
-            }
+            case 1: return "0.75 A.L.";
+            case 2: return "3.0 A.L.";
+            case 3: return "6.5 A.L.";
+            case 4: return "10.0 A.L.";
+            case 5: return "25.0 A.L.";
+            default: return string.Empty;
         }
     }
 
-    private void EnsureFullscreenAstrometricRuler(Transform canvasTransform, bool aboveMainHUD = false)
+    private void EnsureTierRailUI(Transform canvasTransform, bool aboveMainHUD = false)
     {
-        float yPos = aboveMainHUD ? Mathf.Max(195f, tierBarYOffset - 40f) : 168f;
+        float bottomY = aboveMainHUD ? Mathf.Max(205f, tierBarYOffset - 25f) : 132f;
 
-        if (_fullscreenAstrometricRulerGo != null)
+        if (_tierRailUI != null)
         {
-            if (_fullscreenAstrometricRulerGo.transform.parent != canvasTransform)
+            if (_tierRailUI.transform.parent != canvasTransform)
             {
-                _fullscreenAstrometricRulerGo.transform.SetParent(canvasTransform, false);
+                _tierRailUI.transform.SetParent(canvasTransform, false);
             }
-            RectTransform existingRt = _fullscreenAstrometricRulerGo.GetComponent<RectTransform>();
-            if (existingRt != null)
-            {
-                existingRt.anchoredPosition = new Vector2(0f, yPos);
-            }
-            CanvasGroup existingCg = _fullscreenAstrometricRulerGo.GetComponent<CanvasGroup>();
-            if (existingCg == null) existingCg = _fullscreenAstrometricRulerGo.AddComponent<CanvasGroup>();
-            existingCg.blocksRaycasts = false;
-            existingCg.interactable = false;
-            _fullscreenAstrometricRulerGo.SetActive(true);
+            _tierRailUI.SetPositionBottomRight(18f, bottomY);
+            _tierRailUI.SetVisible(true);
             return;
         }
 
-        _fullscreenAstrometricRulerGo = new GameObject("FullscreenAstrometricRuler", typeof(RectTransform), typeof(CanvasGroup), typeof(Image), typeof(Outline));
-        _fullscreenAstrometricRulerGo.transform.SetParent(canvasTransform, false);
-
-        CanvasGroup rulerCg = _fullscreenAstrometricRulerGo.GetComponent<CanvasGroup>();
-        rulerCg.blocksRaycasts = false;
-        rulerCg.interactable = false;
-
-        RectTransform rRt = _fullscreenAstrometricRulerGo.GetComponent<RectTransform>();
-        rRt.anchorMin = new Vector2(0.5f, 0f);
-        rRt.anchorMax = new Vector2(0.5f, 0f);
-        rRt.pivot = new Vector2(0.5f, 0f);
-        rRt.anchoredPosition = new Vector2(0f, yPos);
-        rRt.sizeDelta = new Vector2(400f, 52f);
-
-        Image bgImg = _fullscreenAstrometricRulerGo.GetComponent<Image>();
-        bgImg.color = new Color(0.02f, 0.08f, 0.16f, 0.72f);
-        bgImg.raycastTarget = false;
-
-        _rulerOutline = _fullscreenAstrometricRulerGo.GetComponent<Outline>();
-        _rulerOutline.effectColor = _rulerDefaultOutlineColor;
-        _rulerOutline.effectDistance = new Vector2(1f, -1f);
-
-        TMP_FontAsset sharedFont = null;
-        TextMeshProUGUI sampleTmp = FindFirstObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
-        if (sampleTmp != null && sampleTmp.font != null) sharedFont = sampleTmp.font;
-
-        // Testo del Righello (Scala Metrica Calibrata)
-        GameObject valGo = new GameObject("RulerValue", typeof(RectTransform), typeof(TextMeshProUGUI));
-        valGo.transform.SetParent(_fullscreenAstrometricRulerGo.transform, false);
-        RectTransform vRt = valGo.GetComponent<RectTransform>();
-        vRt.anchorMin = new Vector2(0.03f, 0.56f);
-        vRt.anchorMax = new Vector2(0.97f, 0.96f);
-        vRt.offsetMin = Vector2.zero;
-        vRt.offsetMax = Vector2.zero;
-
-        _rulerValueText = valGo.GetComponent<TextMeshProUGUI>();
-        if (sharedFont != null) _rulerValueText.font = sharedFont;
-        _rulerValueText.text = "|----------- 0.75 A.L. -----------|";
-        _rulerValueText.fontSize = 11.5f;
-        _rulerValueText.fontStyle = FontStyles.Bold;
-        _rulerValueText.alignment = TextAlignmentOptions.Center;
-        _rulerValueText.color = new Color(0.1f, 0.96f, 1.0f, 1f);
-        _rulerValueText.raycastTarget = false;
-
-        // Indicatore minimale a tacche/pallini per i Tier
-        GameObject pipsGo = new GameObject("TierPips", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-        pipsGo.transform.SetParent(_fullscreenAstrometricRulerGo.transform, false);
-        _rulerTierPipsRoot = pipsGo.GetComponent<RectTransform>();
-        _rulerTierPipsRoot.anchorMin = new Vector2(0.08f, 0.36f);
-        _rulerTierPipsRoot.anchorMax = new Vector2(0.92f, 0.56f);
-        _rulerTierPipsRoot.offsetMin = Vector2.zero;
-        _rulerTierPipsRoot.offsetMax = Vector2.zero;
-
-        HorizontalLayoutGroup hlg = pipsGo.GetComponent<HorizontalLayoutGroup>();
-        hlg.spacing = 6f;
-        hlg.childAlignment = TextAnchor.MiddleCenter;
-        hlg.childControlWidth = true;
-        hlg.childControlHeight = true;
-        hlg.childForceExpandWidth = false;
-        hlg.childForceExpandHeight = false;
-
-        // Sottotitolo integrato con indicatore Fascia X/Y e feedback blocchi
-        GameObject subGo = new GameObject("RulerSub", typeof(RectTransform), typeof(TextMeshProUGUI));
-        subGo.transform.SetParent(_fullscreenAstrometricRulerGo.transform, false);
-        RectTransform sRt = subGo.GetComponent<RectTransform>();
-        sRt.anchorMin = new Vector2(0.03f, 0.04f);
-        sRt.anchorMax = new Vector2(0.97f, 0.36f);
-        sRt.offsetMin = Vector2.zero;
-        sRt.offsetMax = Vector2.zero;
-
-        _rulerSubtitleText = subGo.GetComponent<TextMeshProUGUI>();
-        if (sharedFont != null) _rulerSubtitleText.font = sharedFont;
-        _rulerSubtitleText.text = "FASCIA 1/1  //  LIMITE INTERSTELLARE";
-        _rulerSubtitleText.fontSize = 9.0f;
-        _rulerSubtitleText.fontStyle = FontStyles.Normal;
-        _rulerSubtitleText.alignment = TextAlignmentOptions.Center;
-        _rulerSubtitleText.color = _rulerDefaultSubColor;
-        _rulerSubtitleText.raycastTarget = false;
-        _builtRulerPipCount = -1;
+        GameObject railGo = new GameObject("HoloTierRailUI", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+        railGo.transform.SetParent(canvasTransform, false);
+        _tierRailUI = railGo.AddComponent<HoloTierRailUI>();
+        _tierRailUI.Initialize(
+            CanNavigateToTier,
+            GetTierScaleShortLabel,
+            targetTier => SetTier(targetTier),
+            attemptedTier => TriggerTierBlockedFeedback(attemptedTier));
+        _tierRailUI.SetPositionBottomRight(18f, bottomY);
+        _tierRailUI.SetVisible(true);
     }
 
     private void EnsureFullscreenProbeDock(Transform canvasTransform)
     {
-        if (canvasTransform == null) return;
-
-        if (_fullscreenProbeDock != null)
-        {
-            _fullscreenProbeDock.SetActive(false);
-        }
-
-        if (_probeDockUI == null)
-        {
-            if (customProbeDockUI != null)
-            {
-                if (customProbeDockUI.gameObject.scene.IsValid())
-                {
-                    _probeDockUI = customProbeDockUI;
-                }
-                else
-                {
-                    _probeDockUI = Instantiate(customProbeDockUI, canvasTransform, false);
-                    _probeDockUI.name = customProbeDockUI.name;
-                }
-            }
-            else
-            {
-                _probeDockUI = FindFirstObjectByType<HoloProbeDockUI>(FindObjectsInactive.Include);
-            }
-
-            if (_probeDockUI == null)
-            {
-                GameObject dockGo = new GameObject("HoloProbeDockUI", typeof(RectTransform), typeof(CanvasGroup));
-                dockGo.transform.SetParent(canvasTransform, false);
-                _probeDockUI = dockGo.AddComponent<HoloProbeDockUI>();
-            }
-
-            _probeDockUI.Initialize(this);
-        }
-        else if (!_probeDockUI.UsesCustomLayout && _probeDockUI.transform.parent != canvasTransform)
-        {
-            _probeDockUI.transform.SetParent(canvasTransform, false);
-        }
-
-        if (showTierNavigationBar && !_probeDockUI.UsesCustomLayout && customTierBarUI != null && customTierBarUI.transform.parent == canvasTransform)
-        {
-            int tierIdx = customTierBarUI.transform.GetSiblingIndex();
-            _probeDockUI.transform.SetSiblingIndex(tierIdx);
-        }
-
-        _probeDockUI.gameObject.SetActive(true);
-        RectTransform anchorRt = showTierNavigationBar
-            ? (customTierBarUI != null ? customTierBarUI.GetComponent<RectTransform>() : (_fullscreenTierBar != null ? _fullscreenTierBar.GetComponent<RectTransform>() : null))
-            : (_fullscreenAstrometricRulerGo != null ? _fullscreenAstrometricRulerGo.GetComponent<RectTransform>() : null);
-        _probeDockUI.UpdateDockPosition(anchorRt);
+        // Il carosello sonde è stato sostituito dalle pillole HUD in basso a sinistra (ProbeMissionHUDManager).
+        if (_fullscreenProbeDock != null) _fullscreenProbeDock.SetActive(false);
+        if (customProbeDockUI != null && customProbeDockUI.gameObject.scene.IsValid()) customProbeDockUI.SetDockVisible(false);
+        if (_probeDockUI != null) _probeDockUI.SetDockVisible(false);
     }
 
     private void UpdateFullscreenProbeDock()
     {
-        if (_probeDockUI == null || !_probeDockUI.gameObject.activeSelf) return;
-
-        RectTransform anchorRt = showTierNavigationBar
-            ? (customTierBarUI != null ? customTierBarUI.GetComponent<RectTransform>() : (_fullscreenTierBar != null ? _fullscreenTierBar.GetComponent<RectTransform>() : null))
-            : (_fullscreenAstrometricRulerGo != null ? _fullscreenAstrometricRulerGo.GetComponent<RectTransform>() : null);
-        _probeDockUI.UpdateDockPosition(anchorRt);
-        _probeDockUI.RefreshData(forceRebuild: false);
+        // Nessuna operazione: stato sonde gestito da ProbeMissionHUDManager.
     }
 
     public void SetProbeDockExpanded(bool expanded)
     {
-        if (_probeDockUI != null)
-        {
-            _probeDockUI.gameObject.SetActive(true);
-            _probeDockUI.SetExpanded(expanded, rebuildImmediate: true);
-        }
+        // Metodo mantenuto per compatibilità: il carosello sonde è stato rimosso.
     }
 
     public void RefreshProbeDockImmediate(bool autoExpandOnFlight = false)
     {
-        if (_probeDockUI == null) return;
-        _probeDockUI.RefreshData(forceRebuild: true);
-        if (autoExpandOnFlight && DroneManager.Instance != null && DroneManager.Instance.activeDrones != null && DroneManager.Instance.activeDrones.Count > 0)
+        if (ProbeMissionHUDManager.Instance != null)
         {
-            _probeDockUI.SetExpanded(true, rebuildImmediate: false);
+            ProbeMissionHUDManager.Instance.RefreshAllProbes();
         }
     }
 

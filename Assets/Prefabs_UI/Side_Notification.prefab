@@ -18,7 +18,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &3345939132574486045
 RectTransform:
   m_ObjectHideFlags: 0
@@ -76,7 +76,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294841060
-  m_fontColor: {r: 0.8941177, g: 0.07058824, b: 0.9960785, a: 1}
+  m_fontColor: {r: 0, g: 0.5294118, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -191,7 +191,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 371.00632, y: 645.81006}
-  m_SizeDelta: {x: 171.3863, y: 70}
+  m_SizeDelta: {x: 80, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8917451864784321068
 CanvasRenderer:
@@ -230,7 +230,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1.8
+  m_PixelsPerUnitMultiplier: 1.6
 --- !u!114 &2442554287752022172
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -257,10 +257,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.LayoutElement
   m_IgnoreLayout: 0
-  m_MinWidth: 185
-  m_MinHeight: 70
-  m_PreferredWidth: 185
-  m_PreferredHeight: 70
+  m_MinWidth: 80
+  m_MinHeight: 80
+  m_PreferredWidth: 80
+  m_PreferredHeight: 80
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
@@ -276,11 +276,87 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4d6d0058143528146b4f0acfe60c6ffa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StationConstructionHUDItemUI
+  borderImage: {fileID: 0}
+  backgroundImage: {fileID: 0}
   iconImage: {fileID: 4139807936180522274}
+  progressRingImage: {fileID: 0}
   timerText: {fileID: 6866757864644050103}
+  toggleButton: {fileID: 0}
+  accentColor: {r: 0, g: 0.5294118, b: 1, a: 1}
+  progressRingColor: {r: 0.7921569, g: 0.25490198, b: 1, a: 1}
+  backgroundColor: {r: 0, g: 0, b: 0, a: 1}
+  collapsedWidth: 80
+  expandedWidth: 190
+  itemHeight: 80
+  expandDuration: 0.28
+  collapseDuration: 0.22
+  expandCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.78
+      value: 1.045
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  collapseCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  contentFadeStartNormalized: 0.18
+  autoCollapseDelaySeconds: 5
+  progressSmoothSpeed: 6
   popInDuration: 0.35
   popOutDuration: 0.25
   peakScale: 1.15
+  slideDistance: 32
+  slideDirection: 0
+  startScale: 0.94
+  timerRevealDelay: 0.08
 --- !u!1 &7446933912416240680
 GameObject:
   m_ObjectHideFlags: 0
@@ -384,7 +460,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 2
+  m_PixelsPerUnitMultiplier: 1.7
 --- !u!1 &8475692967054642617
 GameObject:
   m_ObjectHideFlags: 0

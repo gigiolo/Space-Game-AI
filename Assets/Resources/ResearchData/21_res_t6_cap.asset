@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 21_res_t6_cap
   title: Colonizzazione Crostale
-  description: Aumenta il limite di Emitter di +50 per livello.
+  description: Aumenta il limite di Emitter di +20 per livello.
   icon: {fileID: 21300000, guid: f38664f9361c88748aa1fcf7f8cf9620, type: 3}
   costType: 0
   tier: 6
   type: 0
   target: 2
-  bonusValue: 50
+  bonusValue: 20
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

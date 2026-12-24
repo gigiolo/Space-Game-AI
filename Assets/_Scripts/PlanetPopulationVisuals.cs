@@ -9,11 +9,33 @@ public enum BiomeZoneType
     Forbidden = 2
 }
 
+public struct EmitterConnectionEdge
+{
+    public int nodeA;
+    public int nodeB;
+    public float arcHeight;
+    public bool isPrimary;
+}
+
 [RequireComponent(typeof(ParticleSystem))]
 [ExecuteAlways]
 public class PlanetPopulationVisuals : MonoBehaviour
 {
     public IReadOnlyList<Vector3> GetOccupiedPositions() => _occupiedPositions;
+    public IReadOnlyList<EmitterConnectionEdge> GetConnectionEdges() => _connectionEdges;
+    public int TopologyVersion => _topologyVersion;
+
+    public int GetNeighborCount(int emitterIndex)
+    {
+        if (emitterIndex < 0 || emitterIndex >= _nodeAdjacencyEdges.Count) return 0;
+        return _nodeAdjacencyEdges[emitterIndex].Count;
+    }
+
+    public IReadOnlyList<int> GetConnectedEdgeIndices(int emitterIndex)
+    {
+        if (emitterIndex < 0 || emitterIndex >= _nodeAdjacencyEdges.Count) return System.Array.Empty<int>();
+        return _nodeAdjacencyEdges[emitterIndex];
+    }
 
     [Header("--- URBANIZZAZIONE & RETE SUPERFICIALE ---")]
     [Tooltip("Se attivo, genera le basi cittadine al suolo oltre ai punti luce ed alle connessioni.")]
@@ -140,6 +162,9 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
     private List<float> _nodeScaleMultipliers = new List<float>();
     private List<bool> _connectionIsPrimary = new List<bool>();
+    private List<EmitterConnectionEdge> _connectionEdges = new List<EmitterConnectionEdge>();
+    private List<List<int>> _nodeAdjacencyEdges = new List<List<int>>();
+    private int _topologyVersion = 0;
     private List<float> _cityScaleMultipliers = new List<float>();
     private List<Vector3> _cityLocalPositions = new List<Vector3>();
     private List<Color32> _cityTargetColors = new List<Color32>();
@@ -203,7 +228,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
     private static readonly int CityCoreColorID = Shader.PropertyToID("_CityCoreColor");
     private static readonly int CityPlanetNightTintID = Shader.PropertyToID("_PlanetNightTint");
     
-    private struct NeighborCandidate { public Vector3 position; public float distance; }
+    private struct NeighborCandidate { public int index; public Vector3 position; public float distance; }
 
     void Awake()
     {
@@ -259,9 +284,9 @@ public class PlanetPopulationVisuals : MonoBehaviour
             UpdateSortingOrdersAndVisibility();
             InitBiomeMask();
             ResetInternalData();
-            if (sunLight == null) {
-                var light = FindFirstObjectByType<Light>();
-                if (light != null && light.type == LightType.Directional) sunLight = light.transform;
+            if (sunLight == null)
+            {
+                sunLight = FindDirectionalSunLight();
             }
         }
     }
@@ -330,6 +355,11 @@ public class PlanetPopulationVisuals : MonoBehaviour
             dynamicConnectionNightColor = Color.Lerp(dynamicConnectionNightColor, maxPowerColor, tButton * 0.4f);
         }
 
+        if (Application.isPlaying && sunLight == null)
+        {
+            sunLight = FindDirectionalSunLight();
+        }
+
         if (Application.isPlaying && sunLight != null)
         {
             Vector3 sunDir = -sunLight.forward;
@@ -340,11 +370,12 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
             if (_psRenderer != null)
             {
-                if (_cachedPsMat == null) _cachedPsMat = _psRenderer.material;
-                if (sunChanged) _cachedPsMat.SetVector(SunDirID, sunDir);
-                if (posChanged) _cachedPsMat.SetVector(PlanetPosID, planetPos);
-                if (dayChanged) _cachedPsMat.SetColor(DayColorID, connectionDayColor);
-                if (_lastSentLightNightColor != currentTargetColor)
+                bool matCreated = _cachedPsMat == null;
+                if (matCreated) _cachedPsMat = _psRenderer.material;
+                if (matCreated || sunChanged) _cachedPsMat.SetVector(SunDirID, sunDir);
+                if (matCreated || posChanged) _cachedPsMat.SetVector(PlanetPosID, planetPos);
+                if (matCreated || dayChanged) _cachedPsMat.SetColor(DayColorID, connectionDayColor);
+                if (matCreated || _lastSentLightNightColor != currentTargetColor)
                 {
                     _cachedPsMat.SetColor(NightColorID, currentTargetColor);
                     _lastSentLightNightColor = currentTargetColor;
@@ -352,36 +383,38 @@ public class PlanetPopulationVisuals : MonoBehaviour
             }
             if (_connectionRenderer != null)
             {
-                if (_cachedConnMat == null) _cachedConnMat = _connectionRenderer.material;
-                if (sunChanged) _cachedConnMat.SetVector(SunDirID, sunDir);
-                if (dayChanged) _cachedConnMat.SetColor(DayColorID, connectionDayColor);
-                if (_lastSentConnNightColor != dynamicConnectionNightColor)
+                bool matCreated = _cachedConnMat == null;
+                if (matCreated) _cachedConnMat = _connectionRenderer.material;
+                if (matCreated || sunChanged) _cachedConnMat.SetVector(SunDirID, sunDir);
+                if (matCreated || dayChanged) _cachedConnMat.SetColor(DayColorID, connectionDayColor);
+                if (matCreated || _lastSentConnNightColor != dynamicConnectionNightColor)
                 {
                     _cachedConnMat.SetColor(NightColorID, dynamicConnectionNightColor);
                     _lastSentConnNightColor = dynamicConnectionNightColor;
                 }
-                if (!Mathf.Approximately(_lastSentConnNightInt, connectionNightIntensity))
+                if (matCreated || !Mathf.Approximately(_lastSentConnNightInt, connectionNightIntensity))
                 {
                     _cachedConnMat.SetFloat(NightIntensityPropID, connectionNightIntensity);
                     _lastSentConnNightInt = connectionNightIntensity;
                 }
-                if (!Mathf.Approximately(_lastSentConnCoreInt, connectionCoreIntensity))
+                if (matCreated || !Mathf.Approximately(_lastSentConnCoreInt, connectionCoreIntensity))
                 {
                     _cachedConnMat.SetFloat(CoreIntensityPropID, connectionCoreIntensity);
                     _lastSentConnCoreInt = connectionCoreIntensity;
                 }
-                if (!Mathf.Approximately(_lastSentConnPulseInt, connectionPulseIntensity))
+                if (matCreated || !Mathf.Approximately(_lastSentConnPulseInt, connectionPulseIntensity))
                 {
                     _cachedConnMat.SetFloat(PulseIntensityPropID, connectionPulseIntensity);
                     _lastSentConnPulseInt = connectionPulseIntensity;
                 }
-                if (posChanged) _cachedConnMat.SetVector(PlanetPosID, planetPos);
+                if (matCreated || posChanged) _cachedConnMat.SetVector(PlanetPosID, planetPos);
             }
             if (_cityBaseRenderer != null)
             {
-                if (_cachedCityMat == null) _cachedCityMat = _cityBaseRenderer.material;
-                if (sunChanged) _cachedCityMat.SetVector(SunDirID, sunDir);
-                if (posChanged) _cachedCityMat.SetVector(PlanetPosID, planetPos);
+                bool matCreated = _cachedCityMat == null;
+                if (matCreated) _cachedCityMat = _cityBaseRenderer.material;
+                if (matCreated || sunChanged) _cachedCityMat.SetVector(SunDirID, sunDir);
+                if (matCreated || posChanged) _cachedCityMat.SetVector(PlanetPosID, planetPos);
             }
 
             if (sunChanged) _lastSentSunDir = sunDir;
@@ -1172,18 +1205,29 @@ public class PlanetPopulationVisuals : MonoBehaviour
         }
         Color dynamicConnectionNightColor = connectionNightColor;
 
-        if (_psRenderer != null && _psRenderer.material != null)
+        if (Application.isPlaying)
         {
-            _psRenderer.material.SetColor(NightColorID, currentTargetColor);
-            _psRenderer.material.SetColor(DayColorID, connectionDayColor);
-        }
-        if (_connectionRenderer != null && _connectionRenderer.material != null)
-        {
-            _connectionRenderer.material.SetColor(NightColorID, dynamicConnectionNightColor);
-            _connectionRenderer.material.SetColor(DayColorID, connectionDayColor);
-            _connectionRenderer.material.SetFloat(NightIntensityPropID, connectionNightIntensity);
-            _connectionRenderer.material.SetFloat(CoreIntensityPropID, connectionCoreIntensity);
-            _connectionRenderer.material.SetFloat(PulseIntensityPropID, connectionPulseIntensity);
+            if (_psRenderer != null)
+            {
+                if (_cachedPsMat == null) _cachedPsMat = _psRenderer.material;
+                if (_cachedPsMat != null)
+                {
+                    _cachedPsMat.SetColor(NightColorID, currentTargetColor);
+                    _cachedPsMat.SetColor(DayColorID, connectionDayColor);
+                }
+            }
+            if (_connectionRenderer != null)
+            {
+                if (_cachedConnMat == null) _cachedConnMat = _connectionRenderer.material;
+                if (_cachedConnMat != null)
+                {
+                    _cachedConnMat.SetColor(NightColorID, dynamicConnectionNightColor);
+                    _cachedConnMat.SetColor(DayColorID, connectionDayColor);
+                    _cachedConnMat.SetFloat(NightIntensityPropID, connectionNightIntensity);
+                    _cachedConnMat.SetFloat(CoreIntensityPropID, connectionCoreIntensity);
+                    _cachedConnMat.SetFloat(PulseIntensityPropID, connectionPulseIntensity);
+                }
+            }
         }
 
         AnimateLights(currentTargetColor);
@@ -1193,9 +1237,11 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
     public void SpawnSpecificEmitter(Vector3 exactPosition)
     {
+        int newNodeIndex = _occupiedPositions.Count;
         _lightsSteady = false;
         _nodeScaleMultipliers.Add(centralHubScale);
         _occupiedPositions.Add(exactPosition);
+        EnsureAdjacencySize(newNodeIndex);
         SpawnedCount++;
 
         float parentScale = GetParentScale();
@@ -1207,7 +1253,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
         lightParams.position = exactPosition * 1.002f; 
         _ps.Emit(lightParams, 1);
 
-        TryConnectToNeighbors(exactPosition, true);
+        TryConnectToNeighbors(exactPosition, newNodeIndex, true);
 
         if (cityBasePS != null && TryGetCitySpawnScale(exactPosition, true, out float cityScale))
         {
@@ -1232,12 +1278,14 @@ public class PlanetPopulationVisuals : MonoBehaviour
             bool isRegionalHub = (_occupiedPositions.Count % 7 == 0) || (Random.value < newHubChance * 1.8f);
             float scaleMultiplier = isRegionalHub ? regionalHubScale : Random.Range(0.85f, 1.25f);
 
+            int newNodeIndex = _occupiedPositions.Count;
             _nodeScaleMultipliers.Add(scaleMultiplier);
             lightParams.startSize = (baseLightSize * scaleMultiplier) / parentScale;
             lightParams.position = newPos * 1.002f; 
             _ps.Emit(lightParams, 1);
 
-            TryConnectToNeighbors(newPos, isRegionalHub);
+            EnsureAdjacencySize(newNodeIndex);
+            TryConnectToNeighbors(newPos, newNodeIndex, isRegionalHub);
             _occupiedPositions.Add(newPos);
 
             if (cityBasePS != null)
@@ -1306,8 +1354,10 @@ public class PlanetPopulationVisuals : MonoBehaviour
             bool isRegional = (loadedCounter % 7 == 0);
             float scaleMul = isFirst ? centralHubScale : (isRegional ? regionalHubScale : Random.Range(0.85f, 1.25f));
 
+            int newNodeIndex = _occupiedPositions.Count;
             _nodeScaleMultipliers.Add(scaleMul);
-            TryConnectToNeighbors(pos, isFirst || isRegional);
+            EnsureAdjacencySize(newNodeIndex);
+            TryConnectToNeighbors(pos, newNodeIndex, isFirst || isRegional);
             _occupiedPositions.Add(pos);
             loadedCounter++;
             
@@ -1338,6 +1388,20 @@ public class PlanetPopulationVisuals : MonoBehaviour
         int effectiveCap = QualityManager.IsLowQuality ? (maxLights / 2) : maxLights;
         int target = Mathf.Min(GameManager.Instance.EmitterCount, effectiveCap); 
         if (target > SpawnedCount) { SpawnParticles(target - SpawnedCount); SpawnedCount = target; } 
+    }
+
+    private Transform FindDirectionalSunLight()
+    {
+        Light fallback = null;
+        Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+        for (int i = 0; i < lights.Length; i++)
+        {
+            Light l = lights[i];
+            if (l == null || !l.enabled || l.type != LightType.Directional) continue;
+            if (l.gameObject.name == "Sun_Light") return l.transform;
+            if (fallback == null) fallback = l;
+        }
+        return fallback != null ? fallback.transform : null;
     }
 
     private float GetParentScale() 
@@ -1414,7 +1478,15 @@ public class PlanetPopulationVisuals : MonoBehaviour
         _cityQuadMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 10f);
     }
 
-    private void CreateVisualConnection(Vector3 posA, Vector3 posB, float distance, bool isPrimary = false) {
+    private void EnsureAdjacencySize(int nodeIndex)
+    {
+        while (_nodeAdjacencyEdges.Count <= nodeIndex)
+        {
+            _nodeAdjacencyEdges.Add(new List<int>(2));
+        }
+    }
+
+    private void CreateVisualConnection(Vector3 posA, Vector3 posB, int indexA, int indexB, float distance, bool isPrimary = false) {
         _connectionsSteady = false;
         _connectionIsPrimary.Add(isPrimary);
 
@@ -1426,6 +1498,22 @@ public class PlanetPopulationVisuals : MonoBehaviour
         float preciseDistance = Vector3.Distance(posA, posB); Vector3 midPoint = (posA + posB) * 0.5f;
         float sag = surfaceRadius - midPoint.magnitude;
         float totalHeight = sag + arcHeight + Random.Range(0f, randomHeightVariance);
+
+        if (indexA >= 0 && indexB >= 0 && indexA != indexB)
+        {
+            EnsureAdjacencySize(Mathf.Max(indexA, indexB));
+            int edgeIndex = _connectionEdges.Count;
+            _connectionEdges.Add(new EmitterConnectionEdge
+            {
+                nodeA = indexA,
+                nodeB = indexB,
+                arcHeight = totalHeight,
+                isPrimary = isPrimary
+            });
+            _nodeAdjacencyEdges[indexA].Add(edgeIndex);
+            _nodeAdjacencyEdges[indexB].Add(edgeIndex);
+            _topologyVersion++;
+        }
 
         float finalThickness = isPrimary ? (lineThickness * 1.35f) : (lineThickness * 0.85f);
         lineParams.startSize3D = new Vector3(finalThickness, totalHeight, preciseDistance);
@@ -1442,6 +1530,9 @@ public class PlanetPopulationVisuals : MonoBehaviour
         _occupiedPositions.Clear(); 
         _nodeScaleMultipliers.Clear();
         _connectionIsPrimary.Clear();
+        _connectionEdges.Clear();
+        _nodeAdjacencyEdges.Clear();
+        _topologyVersion++;
         _cityScaleMultipliers.Clear();
         _cityLocalPositions.Clear();
         _cityTargetColors.Clear();
@@ -1455,7 +1546,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
         _citiesSteady = false;
     }
     
-    private void TryConnectToNeighbors(Vector3 newPos, bool isHub = false) {
+    private void TryConnectToNeighbors(Vector3 newPos, int newNodeIndex, bool isHub = false) {
         if (connectionPS == null || _occupiedPositions.Count == 0) return;
         int scanLimit = 50; 
         int startIndex = Mathf.Max(0, _occupiedPositions.Count - scanLimit);
@@ -1465,9 +1556,10 @@ public class PlanetPopulationVisuals : MonoBehaviour
         float effectiveMaxDist = maxConnectionDistance * Mathf.Max(1f, surfaceRadius / 1.6f);
 
         for (int i = _occupiedPositions.Count - 1; i >= startIndex; i--) {
+            if (i == newNodeIndex) continue;
             float dist = Vector3.Distance(newPos, _occupiedPositions[i]);
             if (dist < effectiveMaxDist) 
-                candidates.Add(new NeighborCandidate { position = _occupiedPositions[i], distance = dist });
+                candidates.Add(new NeighborCandidate { index = i, position = _occupiedPositions[i], distance = dist });
         }
 
         if (candidates.Count == 0) return;
@@ -1476,7 +1568,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
 
         Vector3 primaryNeighbor = candidates[0].position;
         bool isPrimaryLine = isHub || (_occupiedPositions.Count < safeStartCount);
-        CreateVisualConnection(newPos, primaryNeighbor, candidates[0].distance, isPrimaryLine);
+        CreateVisualConnection(newPos, primaryNeighbor, newNodeIndex, candidates[0].index, candidates[0].distance, isPrimaryLine);
 
         if (maxConnectionsPerNode > 1 && candidates.Count > 1) {
             bool allowLoop = isHub || (Random.value < networkLoopChance);
@@ -1486,7 +1578,7 @@ public class PlanetPopulationVisuals : MonoBehaviour
                     Vector3 dirCandidate = (candidates[k].position - newPos).normalized;
                     float angle = Vector3.Angle(dirPrimary, dirCandidate);
                     if (angle >= minBranchAngle) {
-                        CreateVisualConnection(newPos, candidates[k].position, candidates[k].distance, false);
+                        CreateVisualConnection(newPos, candidates[k].position, newNodeIndex, candidates[k].index, candidates[k].distance, false);
                         break; 
                     }
                 }

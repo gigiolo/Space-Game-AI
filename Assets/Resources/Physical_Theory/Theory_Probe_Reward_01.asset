@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Probe_Reward_01
   theoryName: Spettroscopia Sonde di Base
-  discoveryLog: 'Aumenta l''estrazione di Iridio Puro e pacchetti Dati per ogni spedizione.'
+  discoveryLog: Aumenta l'estrazione di Iridio Puro e pacchetti Dati per ogni spedizione.
   icon: {fileID: 21300000, guid: 4ab5d4df6f495714abd12d532c2b143d, type: 3}
   rarity: 0
   dropWeight: 100

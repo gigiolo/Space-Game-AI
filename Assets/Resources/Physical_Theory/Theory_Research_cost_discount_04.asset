@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Research_cost_discount_04
   theoryName: Euristica epistemologica unificata
-  discoveryLog: 'Formalismo universale della conoscenza: abbatte i costi fino ai Tier finali.'
+  discoveryLog: 'Formalismo universale della conoscenza: abbatte i costi fino ai
+    Tier finali.'
   icon: {fileID: 21300000, guid: 3f33a9c6d32790e4d94d0a4645275067, type: 3}
   rarity: 3
   dropWeight: 100
-  baseDataRequired: 12
-  baseIridiumCost: 150
+  baseDataRequired: 16
+  baseIridiumCost: 800
   bonusType: 8
-  baseBonusValue: 199
-  bonusPerLevel: 400
+  baseBonusValue: 999
+  bonusPerLevel: 1500

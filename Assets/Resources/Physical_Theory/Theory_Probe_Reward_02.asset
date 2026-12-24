@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Probe_Reward_02
   theoryName: Spettroscopia Sonde Avanzata
-  discoveryLog: Sensori multi-banda per massimizzare Iridio e archivi scientifici recuperati.
+  discoveryLog: Sensori multi-banda per massimizzare Iridio e archivi scientifici
+    recuperati.
   icon: {fileID: 21300000, guid: 4ab5d4df6f495714abd12d532c2b143d, type: 3}
   rarity: 1
   dropWeight: 100
   baseDataRequired: 5
-  baseIridiumCost: 15
+  baseIridiumCost: 20
   bonusType: 13
-  baseBonusValue: 0.59999999999999998
-  bonusPerLevel: 0.40000000000000002
+  baseBonusValue: 0.6
+  bonusPerLevel: 0.4

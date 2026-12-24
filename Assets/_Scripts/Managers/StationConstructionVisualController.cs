@@ -594,28 +594,48 @@ public class StationConstructionVisualController : MonoBehaviour
 
         if (pieceId == "orbital_ring")
         {
-            // Megastruttura Anello Orbitale (supporta 40+ stadi: se uno stadio Tier 2+ riusa il modello precedente,
-            // anima comunque una scansione olografica sovrapposta mantenendo opaco l'anello esistente)
-            if (OrbitalMegastructureManager.Instance != null && OrbitalMegastructureManager.Instance.constructionStages != null)
+            // Megastruttura Anello Orbitale (supporta sia la nuova modalità procedurale additiva 1..40,
+            // sia i vecchi modelli snapshot Level_1..Level_8)
+            var mega = OrbitalMegastructureManager.Instance;
+            if (mega != null)
             {
                 int targetStageIndex = job.targetLevel - 1;
-                GameObject target = OrbitalMegastructureManager.Instance.GetVisualModelForStage(targetStageIndex);
-                GameObject prev = targetStageIndex > 0
-                    ? OrbitalMegastructureManager.Instance.GetVisualModelForStage(targetStageIndex - 1)
-                    : null;
-
-                if (target != null)
+                if (mega.IsProceduralAdditiveMode)
                 {
-                    pair.targetModel = target;
-                    if (prev != target)
+                    GameObject deltaModel = mega.GetVisualModelForStage(targetStageIndex);
+                    if (deltaModel != null)
                     {
-                        pair.prevModel = prev;
+                        pair.targetModel = deltaModel;
+                        pair.prevModel = null; // Non spegne i segmenti già costruiti!
                         pair.isOverlayUpgradeOnSameModel = false;
+                        // Posiziona subito i cantieri mobili sul fronte del cantiere in corso
+                        mega.ProceduralRingController.ApplyStage(Mathf.Max(0, targetStageIndex));
+                        int gantryPreviewCount = (job.targetLevel == OrbitalRingController.Ring1EndStage || job.targetLevel == OrbitalRingController.Ring2HullEndStage)
+                            ? targetStageIndex
+                            : job.targetLevel;
+                        mega.ProceduralRingController.UpdateGantriesForStage(gantryPreviewCount);
                     }
-                    else
+                }
+                else if (mega.constructionStages != null)
+                {
+                    GameObject target = mega.GetVisualModelForStage(targetStageIndex);
+                    GameObject prev = targetStageIndex > 0
+                        ? mega.GetVisualModelForStage(targetStageIndex - 1)
+                        : null;
+
+                    if (target != null)
                     {
-                        pair.prevModel = null;
-                        pair.isOverlayUpgradeOnSameModel = true;
+                        pair.targetModel = target;
+                        if (prev != target)
+                        {
+                            pair.prevModel = prev;
+                            pair.isOverlayUpgradeOnSameModel = false;
+                        }
+                        else
+                        {
+                            pair.prevModel = null;
+                            pair.isOverlayUpgradeOnSameModel = true;
+                        }
                     }
                 }
             }
@@ -989,6 +1009,12 @@ public class StationConstructionVisualController : MonoBehaviour
                 pair.targetModel.SetActive(true);
                 ApplyVisualsToRenderers(pair.targetRenderers, alpha: 1.0f, hologramBlend: 0.0f, powerProgress: 1.0f);
                 UpdateLights(pair.targetLights, pair.targetLightOriginalIntensities, alpha: 1.0f, power: 1.0f);
+            }
+
+            if (pieceId == "orbital_ring" && OrbitalMegastructureManager.Instance != null && OrbitalMegastructureManager.Instance.IsProceduralAdditiveMode)
+            {
+                int built = Mathf.Max(0, OrbitalMegastructureManager.Instance.CurrentActiveStageIndex + 1);
+                OrbitalMegastructureManager.Instance.ProceduralRingController.UpdateGantriesForStage(built);
             }
         }
 

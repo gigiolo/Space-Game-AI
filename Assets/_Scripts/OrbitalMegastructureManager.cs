@@ -87,6 +87,24 @@ public class OrbitalMegastructureManager : MonoBehaviour
     [Tooltip("Inserisci qui i modelli in ordine di sblocco (dal primo pezzo alla struttura completa, supporta 40+ stadi multi-tier).")]
     public List<MegastructureStage> constructionStages = new List<MegastructureStage>();
 
+    [Header("Anello Orbitale Procedurale (Opzionale, priorità sui vecchi Level_1..Level_8)")]
+    [Tooltip("Se assegnato (o presente come figlio), pilota la versione procedurale incrementale a 40 stadi con cantieri mobili.")]
+    [SerializeField] private OrbitalRingController proceduralRingController;
+
+    public OrbitalRingController ProceduralRingController
+    {
+        get
+        {
+            if (proceduralRingController == null)
+            {
+                proceduralRingController = GetComponentInChildren<OrbitalRingController>(true);
+            }
+            return proceduralRingController;
+        }
+    }
+
+    public bool IsProceduralAdditiveMode => ProceduralRingController != null && ProceduralRingController.StageObjectCount > 0;
+
     private int _currentActiveStageIndex = -1;
     private int _maxUnlockedStageIndex = -1;
 
@@ -104,16 +122,16 @@ public class OrbitalMegastructureManager : MonoBehaviour
 
     private static readonly string[] BalancedRingCosts =
     {
-        // Mk I (Tier 1): Stadio 1 in Energia, poi Iridio Puro
-        "2500", "15", "25", "40", "60", "90", "130", "200",
-        // Mk II (Tier 2): Iridio Puro (Run 1: P3-P4)
-        "250", "320", "400", "500", "620", "760", "950", "1200",
-        // Mk III (Tier 3): Iridio Puro (Run 1: P5-P6 -> ~1.0e10 cumulativo)
-        "1000", "1250", "1500", "1800", "2100", "2500", "3000", "3850",
-        // Mk IV (Tier 4): Iridio Puro (Post-Reset Quantistico)
-        "6000", "7500", "9500", "12000", "15000", "19000", "24000", "30000",
-        // Mk V (Tier 5): Iridio Puro (100% / Endgame)
-        "38000", "48000", "60000", "75000", "95000", "120000", "150000", "200000"
+        // Mk I (Tier 1, P1-P2): Stadio 1 in Energia, poi Iridio Puro (370 Iri)
+        "2500", "10", "15", "25", "40", "60", "90", "130",
+        // Mk II (Tier 2, P3): Iridio Puro (4.200 Iri, cum 4.570)
+        "180", "230", "300", "390", "500", "650", "850", "1100",
+        // Mk III (Tier 3, P4): Iridio Puro (18.600 Iri, cum 23.170)
+        "1250", "1450", "1700", "2000", "2350", "2750", "3250", "3850",
+        // Mk IV (Tier 4, P5): Iridio Puro (70.700 Iri, cum 93.870)
+        "4500", "5300", "6300", "7500", "8900", "10600", "12600", "15000",
+        // Mk V (Tier 5, P6 Endgame): Iridio Puro (381.000 Iri, cum 474.870)
+        "20000", "25000", "31000", "38000", "47000", "58000", "72000", "90000"
     };
 
     public static bool TryGetBalancedRingStageCost(int index, out BigDouble parsedCost)
@@ -126,62 +144,94 @@ public class OrbitalMegastructureManager : MonoBehaviour
 
     private static readonly string[] Tier1Descriptions =
     {
-        "Fascia 1 (1/8 - 45°): Ancora il primo settore portante (+30% Produzione Energia & Logistica).",
-        "Fascia 1 (2/8 - 90°): Estende l'anello orbitale a 90° con tralicci e giroscopi (x1.30 Produzione & Logistica).",
-        "Fascia 1 (3/8 - 135°): Condotti di trasferimento ad alta pressione in Iridio (x1.30 Produzione & Logistica).",
-        "Fascia 1 (4/8 - 180°): Semicerchio orbitale continuo a 180° (x1.30 Produzione & Logistica).",
-        "Fascia 1 (5/8 - 225°): Ancore inerziali e raccordi di distribuzione (x1.30 Produzione & Logistica).",
-        "Fascia 1 (6/8 - 270°): Tre quarti di orbita coperta (x1.30 Produzione & Logistica).",
-        "Fascia 1 (7/8 - 315°): Settore di pre-chiusura pressurizzato (x1.30 Produzione & Logistica).",
-        "Fascia 1 (8/8 - 360°): Chiusura dell'Anello Orbitale Mk I! Bonus chiusura x5 su Produzione Energia & Logistica (+1 Slot Teoria Fisica)."
+        "Fascia 1 (1/8 - 45°): Ancora il primo settore portante (+15% Produzione Energia & Logistica).",
+        "Fascia 1 (2/8 - 90°): Estende l'anello orbitale a 90° con tralicci e giroscopi (x1.15 Produzione & Logistica).",
+        "Fascia 1 (3/8 - 135°): Condotti di trasferimento ad alta pressione in Iridio (x1.15 Produzione & Logistica).",
+        "Fascia 1 (4/8 - 180°): Semicerchio orbitale continuo a 180° (x1.15 Produzione & Logistica).",
+        "Fascia 1 (5/8 - 225°): Ancore inerziali e raccordi di distribuzione (x1.15 Produzione & Logistica).",
+        "Fascia 1 (6/8 - 270°): Tre quarti di orbita coperta (x1.15 Produzione & Logistica).",
+        "Fascia 1 (7/8 - 315°): Settore di pre-chiusura pressurizzato (x1.15 Produzione & Logistica).",
+        "Fascia 1 (8/8 - 360°): Chiusura dell'Anello Orbitale Mk I! Bonus chiusura x3 su Produzione Energia & Logistica."
     };
 
     public static string GetDefaultStageTitle(int index)
     {
-        int tier = index / StagesPerTier;
-        int step = (index % StagesPerTier) + 1;
-        int angle = step * 45;
-        if (tier == 0)
+        if (index >= 0 && index < 18)
         {
-            string[] roman = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" };
-            return $"Segmento {roman[step - 1]} ({angle}°)";
+            int step = index + 1;
+            return $"Anello I • Segmento {step}/18 ({step * 20}°)";
+        }
+        if (index >= 18 && index < 24)
+        {
+            int step = (index - 18) + 1;
+            return $"Anello II • Scafo {step}/6 ({step * 60}°)";
+        }
+        if (index >= 24 && index < 30)
+        {
+            int step = (index - 24) + 1;
+            return $"Anello II • Bobine Plasma {step}/6 ({step * 60}°)";
+        }
+        if (index >= 30 && index < 36)
+        {
+            int step = (index - 30) + 1;
+            return $"Anello II • Vele Quantistiche {step}/6 ({step * 60}°)";
+        }
+        if (index >= 36 && index < 40)
+        {
+            int step = (index - 36) + 1;
+            return $"Anello III • Campo Energetico {step}/4 ({step * 90}°)";
         }
 
-        string tierLabel = tier < TierNames.Length ? TierNames[tier] : $"Mk {tier + 1} — Sovrastruttura";
-        return $"{tierLabel} • Settore {step}/8 ({angle}°)";
+        int extra = index - 39;
+        return $"Sovrastruttura Quantistica • Livello +{extra}";
     }
 
     public static string GetDefaultStageDescription(int index)
     {
-        if (index >= 0 && index < Tier1Descriptions.Length)
+        if (index >= 0 && index < 18)
         {
-            return Tier1Descriptions[index];
+            int step = index + 1;
+            int angle = step * 20;
+            if (step == 1)
+                return "Anello I (1/18 - 20°): Ancora il primo segmento portante alle Ore 2 (+15% Produzione Energia & Logistica).";
+            if (step == 18)
+                return "Anello I (18/18 - 360°): Chiusura dell'Anello Orbitale interno alle Ore 8! Struttura primaria completa.";
+            return $"Anello I ({step}/18 - {angle}°): Estende a tenaglia l'anello orbitale interno con pannellatura e luci di raccordo.";
+        }
+        if (index >= 18 && index < 24)
+        {
+            int step = (index - 18) + 1;
+            int angle = step * 60;
+            if (step == 6)
+                return "Anello II Scafo (6/6 - 360°): Chiude il secondo anello orbitale indipendente esterno alle sfere!";
+            return $"Anello II Scafo ({step}/6 - {angle}°): Costruisce il secondo anello orbitale indipendente in lenta contro-rotazione.";
+        }
+        if (index >= 24 && index < 30)
+        {
+            int step = (index - 24) + 1;
+            int angle = step * 60;
+            if (step == 6)
+                return "Anello II Bobine (6/6 - 360°): Rete di contenimento e canali plasma HDR attivi sull'intero perimetro esterno!";
+            return $"Anello II Bobine ({step}/6 - {angle}°): Installa collari di contenimento e binari plasma ad alta energia.";
+        }
+        if (index >= 30 && index < 36)
+        {
+            int step = (index - 30) + 1;
+            int angle = step * 60;
+            if (step == 6)
+                return "Anello II Vele (6/6 - 360°): Radiatori verticali e accenti quantistici viola completati sull'intero anello!";
+            return $"Anello II Vele ({step}/6 - {angle}°): Monta alette verticali e nodi radianti con accenti viola.";
+        }
+        if (index >= 36 && index < 40)
+        {
+            int step = (index - 36) + 1;
+            int angle = step * 90;
+            if (step == 4)
+                return "Anello III Campo (4/4 - 360°): Chiude il campo energetico esterno ciano-viola! Megastruttura Orbitale completata al 100%.";
+            return $"Anello III Campo ({step}/4 - {angle}°): Proietta un arco di campo energetico semi-trasparente attorno all'Anello II.";
         }
 
-        int tier = index / StagesPerTier;
-        int step = (index % StagesPerTier) + 1;
-        int angle = step * 45;
-        double segMult = StationBonuses.GetRingTierSegmentMultiplier(tier);
-        double completionMult = StationBonuses.GetRingTierClosureMultiplier(tier);
-        string stepBonusLabel = tier == 0 ? "+30%" : $"x{segMult:0.#}";
-
-        string tierAction;
-        switch (tier)
-        {
-            case 1: tierAction = "Installa collettori gravitazionali e la seconda corona orbitale"; break;
-            case 2: tierAction = "Integra bobine superconduttrici al plasma ad alta densità"; break;
-            case 3: tierAction = "Collega nodi collettori Dyson-ibridi lungo l'orbita equatoriale"; break;
-            case 4: tierAction = "Ancora stabilizzatori di singolarità e risonatori quantistici"; break;
-            default: tierAction = $"Potenzia la sovrastruttura orbitale di Fascia {tier + 1}"; break;
-        }
-
-        if (step == StagesPerTier)
-        {
-            string slotUnlockSuffix = tier == 1 ? " (+1 Slot Teoria Fisica)" : "";
-            return $"Fascia {tier + 1} ({step}/8 - {angle}°): {tierAction}. Completa Mk {tier + 1} ({stepBonusLabel} + chiusura x{completionMult:0.#} su Produzione & Logistica){slotUnlockSuffix}!";
-        }
-
-        return $"Fascia {tier + 1} ({step}/8 - {angle}°): {tierAction}. ({stepBonusLabel} Produzione & Logistica)";
+        return $"Potenzia la sovrastruttura orbitale (Livello {index + 1}).";
     }
 
     public static StationPieceCurrency GetDefaultStageCurrency(int index)
@@ -200,9 +250,9 @@ public class OrbitalMegastructureManager : MonoBehaviour
         }
 
         int extraStage = index - BalancedRingCosts.Length + 1;
-        double scaled = 200000.0 * System.Math.Pow(1.28, extraStage);
+        double scaled = 90000.0 * System.Math.Pow(1.22, extraStage);
         double rounded = System.Math.Round(scaled / 1000.0) * 1000.0;
-        return ((long)System.Math.Max(200000.0, rounded)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return ((long)System.Math.Max(90000.0, rounded)).ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public static float GetDefaultConstructionTime(int index)
@@ -329,12 +379,20 @@ public class OrbitalMegastructureManager : MonoBehaviour
 
     /// <summary>
     /// Restituisce il modello 3D più adatto per lo stadio richiesto.
-    /// Se lo stadio (es. 9..40) non ha ancora un visualModel dedicato in Inspector,
-    /// effettua il fallback sull'ultimo modello valido precedente (es. Level_8 a 360°) invece di nascondere l'anello.
+    /// In modalità procedurale restituisce il singolo pezzo delta (0..39 = stadi 1..40).
+    /// Se non è presente il controller procedurale, usa i vecchi modelli Level_1..Level_8.
     /// </summary>
     public GameObject GetVisualModelForStage(int stageIndex)
     {
-        if (stageIndex < 0 || constructionStages == null || constructionStages.Count == 0) return null;
+        if (stageIndex < 0) return null;
+
+        if (IsProceduralAdditiveMode)
+        {
+            GameObject delta = ProceduralRingController.GetStageObject(stageIndex);
+            if (delta != null) return delta;
+        }
+
+        if (constructionStages == null || constructionStages.Count == 0) return null;
 
         int clamped = Mathf.Min(stageIndex, constructionStages.Count - 1);
         for (int i = clamped; i >= 0; i--)
@@ -387,6 +445,13 @@ public class OrbitalMegastructureManager : MonoBehaviour
     {
         if (_currentActiveStageIndex >= 0)
         {
+            if (IsProceduralAdditiveMode)
+            {
+                DisableLegacyModelsOnly();
+                ProceduralRingController.ApplyStage(_currentActiveStageIndex + 1);
+                return;
+            }
+
             GameObject model = GetVisualModelForStage(_currentActiveStageIndex);
             if (model != null && !model.activeSelf)
             {
@@ -411,6 +476,13 @@ public class OrbitalMegastructureManager : MonoBehaviour
         if (newStageIndex > _maxUnlockedStageIndex)
         {
             _maxUnlockedStageIndex = newStageIndex;
+        }
+
+        if (IsProceduralAdditiveMode)
+        {
+            DisableLegacyModelsOnly();
+            ProceduralRingController.ApplyStage(_currentActiveStageIndex + 1);
+            return;
         }
 
         DisableAllModels();
@@ -439,14 +511,24 @@ public class OrbitalMegastructureManager : MonoBehaviour
         }
     }
 
+    private void DisableLegacyModelsOnly()
+    {
+        if (constructionStages == null) return;
+        for (int i = 0; i < constructionStages.Count; i++)
+        {
+            if (constructionStages[i] != null && constructionStages[i].visualModel != null)
+            {
+                constructionStages[i].visualModel.SetActive(false);
+            }
+        }
+    }
+
     private void DisableAllModels()
     {
-        foreach (var stage in constructionStages)
+        DisableLegacyModelsOnly();
+        if (IsProceduralAdditiveMode)
         {
-            if (stage.visualModel != null)
-            {
-                stage.visualModel.SetActive(false);
-            }
+            ProceduralRingController.ApplyStage(0);
         }
     }
 }

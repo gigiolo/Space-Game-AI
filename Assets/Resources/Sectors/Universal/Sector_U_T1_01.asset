@@ -44,18 +44,14 @@ MonoBehaviour:
   fixedEnergyCost: 150
   durationSeconds: 25
   requiredScans: 2
-  minDataDrops: 2
-  maxDataDrops: 3
+  minDataDrops: 3
+  maxDataDrops: 4
   theoryPool:
-  - theory: {fileID: 11400000, guid: 4a7109deba154db3a5e151be71dd6fb3, type: 2}
-    dropWeight: 25
-  - theory: {fileID: 11400000, guid: 81a7fb89bc9f40849b4bfeb8ead6e81e, type: 2}
-    dropWeight: 20
   - theory: {fileID: 11400000, guid: 63fc77527f2ecff405563d5cac14eda7, type: 2}
-    dropWeight: 20
+    dropWeight: 70
+  - theory: {fileID: 11400000, guid: 4a7109deba154db3a5e151be71dd6fb3, type: 2}
+    dropWeight: 15
   - theory: {fileID: 11400000, guid: af5fbfdc478f53c4dc0dfa0c05602341, type: 2}
-    dropWeight: 20
-  - theory: {fileID: 11400000, guid: 25aaeb1efdeb7a3872f5c922235d56e1, type: 2}
     dropWeight: 15
   exclusiveTheoryReward: {fileID: 0}
   potentialTheories: []

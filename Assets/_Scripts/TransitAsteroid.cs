@@ -22,9 +22,6 @@ public class TransitAsteroid : MonoBehaviour
     [Tooltip("Fattore di smorzamento progressivo dell'impulso di dispersione radiale.")]
     [SerializeField] private float dispersalDamping = 1.6f;
 
-    [Tooltip("Se vero, questo asteroide conferisce ricompense raddoppiate.")]
-    [SerializeField] private bool isGolden = false;
-
     [Header("--- COMPONENTI INTERNI ---")]
     [Tooltip("Mesh o contenitore grafico visuale dell'asteroide.")]
     [SerializeField] private GameObject visualMesh;
@@ -70,7 +67,7 @@ public class TransitAsteroid : MonoBehaviour
     /// <summary>
     /// Inizializza l'istanza Tier 2 con moto di rotta e opzionale impulso di dispersione radiale.
     /// </summary>
-    public void Setup(Vector3 spawnPosition, Vector3 streamVelocity, Vector3 dispersalVelocity, System.Action<TransitAsteroid> despawnCallback, bool golden = false)
+    public void Setup(Vector3 spawnPosition, Vector3 streamVelocity, Vector3 dispersalVelocity, System.Action<TransitAsteroid> despawnCallback)
     {
         InitializeComponents();
 
@@ -82,13 +79,12 @@ public class TransitAsteroid : MonoBehaviour
         _dispersalVelocity = dispersalVelocity;
         _despawnCallback = despawnCallback;
         _tumbleAxis = Random.onUnitSphere;
-        isGolden = golden;
         _isAlive = true;
 
         RealisticAsteroidVisuals visuals = GetComponent<RealisticAsteroidVisuals>();
         if (visuals != null)
         {
-            visuals.SetupVisuals(isGolden);
+            visuals.SetupVisuals();
         }
 
         if (visualMesh != null) visualMesh.SetActive(true);
@@ -170,11 +166,6 @@ public class TransitAsteroid : MonoBehaviour
             : 15;
         if (energyReward <= 0) energyReward = 15;
 
-        if (isGolden)
-        {
-            energyReward *= 5;
-        }
-
         if (GameManager.Instance != null)
         {
             GameManager.Instance.AddEnergy(energyReward);
@@ -197,11 +188,6 @@ public class TransitAsteroid : MonoBehaviour
             ? GameManager.Instance.globalIridiumYieldMultiplier
             : 1f;
         int iridiumReward = Mathf.RoundToInt(baseIridium * (1f + iridiumBonus) * vaultMultiplier * globalIri);
-
-        if (isGolden)
-        {
-            iridiumReward *= 2;
-        }
 
         // Calcola il vettore velocità fisica effettivo dell'asteroide al momento dell'impatto (inerzia del moto)
         Vector3 asteroidVelocity = _streamVelocity + _dispersalVelocity;

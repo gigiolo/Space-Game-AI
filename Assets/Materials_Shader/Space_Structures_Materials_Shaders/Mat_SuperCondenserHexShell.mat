@@ -25,18 +25,26 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _AbsorptionPulse: 0
     - _BackFaceDim: 0.42
+    - _CoreBounceStrength: 0.34
     - _EdgeAlpha: 0.907
     - _EdgeSoftness: 1.12
     - _EdgeWidth: 0.0048
-    - _FaceAlpha: 0
+    - _FaceAlpha: 0.05
+    - _FacetLightStrength: 0.45
+    - _FacetSpecPower: 28
+    - _FacetSpecStrength: 0.55
     - _FadeAlpha: 1
     - _FadeGlowIntensity: 0
-    - _FresnelAlpha: 0.076
+    - _FlowWavePhase: 0
+    - _FresnelAlpha: 0.24
     - _FresnelPower: 2.6
-    - _HoloIntensity: 0.87
+    - _HoloIntensity: 0.92
     - _HologramBlend: 0
+    - _InnerBounceStrength: 0.42
     - _PentagonAccent: 0.141
+    - _PlanetBounceIntensity: 0.26
     - _PowerProgress: 1
     - _PulseAmp: 0.14
     - _PulseSpeed: 2
@@ -44,10 +52,12 @@ Material:
     - _ScanlineSpeed: 2.4
     - _ScanlineStrength: 0.22
     m_Colors:
+    - _CoreBounceColor: {r: 0.25, g: 0.85, b: 1, a: 1}
     - _EdgeColor: {r: 2.85, g: 0.98, b: 0.14, a: 1}
     - _FadeGlowColor: {r: 0, g: 0.85, b: 1, a: 1}
     - _HoloColor: {r: 1, g: 0.4, b: 0.04, a: 1}
     - _HologramColor: {r: 0, g: 0.85, b: 1, a: 1}
+    - _PlanetDirection: {r: 0, g: -1, b: 0, a: 0}
     - _RimColor: {r: 1.85, g: 0.6, b: 0.08, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

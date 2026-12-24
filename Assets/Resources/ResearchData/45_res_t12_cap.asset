@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 45_res_t12_cap
   title: Espansione Oltre-Mondo
-  description: Aumenta il limite di Emitter di +200 per livello.
+  description: Aumenta il limite di Emitter di +55 per livello.
   icon: {fileID: 21300000, guid: dfc17d3ff3dde80bed55bae482bf1ab2, type: 3}
   costType: 0
   tier: 12
   type: 0
   target: 2
-  bonusValue: 200
+  bonusValue: 55
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

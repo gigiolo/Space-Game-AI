@@ -210,7 +210,21 @@ public class DroneManager : MonoBehaviour
         }
 
         SyncMaxActiveTheories();
+        EnsureProbeMissionHUD();
         StartCoroutine(CheckTheoriesNotificationStartupRoutine());
+    }
+
+    private void EnsureProbeMissionHUD()
+    {
+        if (ProbeMissionHUDManager.Instance == null)
+        {
+            var existing = FindFirstObjectByType<ProbeMissionHUDManager>(FindObjectsInactive.Include);
+            if (existing == null)
+            {
+                GameObject hudObj = new GameObject("ProbeMissionHUDManager");
+                hudObj.AddComponent<ProbeMissionHUDManager>();
+            }
+        }
     }
 
     private System.Collections.IEnumerator CheckTheoriesNotificationStartupRoutine()
@@ -306,13 +320,6 @@ public class DroneManager : MonoBehaviour
         if (drone == null || drone.hasNotifiedArrival) return;
         if (NotificationManager.Instance == null) return;
 
-        // Se il giocatore è già nella Mappa 3D, le sonde sono già visibili nel carosello:
-        // non mostriamo notifiche laterali finché è dentro la mappa, e non marchiamo come notificata
-        // così se esce senza riscattare riceverà il promemoria nella scena del pianeta.
-        bool isInHoloMap = (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen)
-                        || (PlanetOrbitCamera.Instance != null && (PlanetOrbitCamera.Instance.IsInHoloMapMode || PlanetOrbitCamera.Instance.IsTransitioningHoloMap));
-        if (isInHoloMap) return;
-
         drone.hasNotifiedArrival = true;
 
         string targetName = drone.targetData != null ? drone.targetData.targetName : "Settore";
@@ -345,16 +352,17 @@ public class DroneManager : MonoBehaviour
         string notifId = GetDroneArrivalNotificationId(drone.slotIndex);
         if (NotificationManager.Instance.HasNotification(notifId)) return;
 
+        int capturedSlotIndex = drone.slotIndex;
         NotificationData notifData = new NotificationData(
             notifTitle,
             notifDesc,
             notifIcon,
-            () => 
+            () =>
             {
-                OpenDroneStatusPanel();
+                OpenDroneResultForSlot(capturedSlotIndex);
             },
             false,
-            "APRI MAPPA 3D",
+            "APRI LOG",
             notifId,
             NotificationCategory.ProbeArrival
         );
@@ -363,37 +371,72 @@ public class DroneManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Apre la Mappa Olografica 3D (ed espande il dock sonde) per controllare/riscattare le sonde.
+    /// Apre direttamente il DroneResultPopup per la sonda indicata (saltando carosello e mappa 3D).
+    /// </summary>
+    public void OpenDroneResultForSlot(int slotIndex)
+    {
+        DismissDroneArrivalNotification(slotIndex);
+
+        if (activeDrones == null) return;
+        ActiveDrone droneData = activeDrones.Find(d => d != null && d.slotIndex == slotIndex);
+        if (droneData == null) return;
+
+        DroneResultPopup popup = FindFirstObjectByType<DroneResultPopup>(FindObjectsInactive.Include);
+        if (popup != null)
+        {
+            if (!PrepareDroneClaim(droneData, out DroneTripResult previewResult))
+            {
+                return;
+            }
+
+            popup.Show(previewResult, () =>
+            {
+                CommitDroneClaim(droneData);
+                if (ProbeMissionHUDManager.Instance != null)
+                {
+                    ProbeMissionHUDManager.Instance.RefreshAllProbes();
+                }
+                if (HolographicMap3DController.Instance != null)
+                {
+                    HolographicMap3DController.Instance.RefreshFlightsImmediate();
+                }
+            });
+        }
+        else
+        {
+            ClaimDrone(droneData, (result) =>
+            {
+                if (ProbeMissionHUDManager.Instance != null)
+                {
+                    ProbeMissionHUDManager.Instance.RefreshAllProbes();
+                }
+                if (HolographicMap3DController.Instance != null)
+                {
+                    HolographicMap3DController.Instance.RefreshFlightsImmediate();
+                }
+            });
+        }
+    }
+
+    /// <summary>
+    /// Metodo legacy mantenuto per compatibilità: apre il DroneResultPopup della prima sonda arrivata.
     /// </summary>
     public void OpenDroneStatusPanel()
     {
+        if (activeDrones != null)
+        {
+            DateTime nowUtc = DateTime.UtcNow;
+            ActiveDrone arrived = activeDrones.Find(d => d != null && (d.isCompleted || nowUtc >= d.returnTime));
+            if (arrived != null)
+            {
+                OpenDroneResultForSlot(arrived.slotIndex);
+                return;
+            }
+        }
+
         if (NotificationManager.Instance != null)
         {
             NotificationManager.Instance.DismissAllNotificationsByCategory(NotificationCategory.ProbeArrival);
-        }
-
-        bool alreadyInMap = (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen)
-                         || (PlanetOrbitCamera.Instance != null && PlanetOrbitCamera.Instance.IsInHoloMapMode);
-
-        if (alreadyInMap)
-        {
-            if (HolographicMap3DController.Instance != null)
-            {
-                HolographicMap3DController.Instance.SetProbeDockExpanded(true);
-            }
-            return;
-        }
-
-        if (PlanetOrbitCamera.Instance != null)
-        {
-            PlanetOrbitCamera.Instance.StartTransitionToHoloMap();
-            return;
-        }
-
-        if (HolographicMap3DController.Instance != null)
-        {
-            HolographicMap3DController.Instance.EnterFullscreenMapMode(fadeHUD: true, prepareForEntryZoom: false);
-            HolographicMap3DController.Instance.SetProbeDockExpanded(true);
         }
     }
 
@@ -1707,6 +1750,11 @@ public class DroneManager : MonoBehaviour
         {
             startPos = pad.position;
             startDir = SpaceshipLanding.GetAxisDirection(pad, dockAxis, invertLaunch);
+
+            if (OrbitalDockManager.Instance != null)
+            {
+                OrbitalDockManager.Instance.NotifyPadLaunch(pad, 2.4f);
+            }
         }
         else
         {
@@ -1736,18 +1784,22 @@ public class DroneManager : MonoBehaviour
             pad = spaceport != null ? spaceport.GetRandomPad() : null;
         }
 
+        bool invertLanding = (directionMode == DockDirectionMode.Bidirezionale_Casuale)
+            ? (UnityEngine.Random.value > 0.5f)
+            : ((directionMode == DockDirectionMode.Solo_Down_Y) || invertDirection);
+
         var visualDrone = Instantiate(droneLandingPrefab);
         visualDrone.transform.localScale = Vector3.one * droneScale;
         visualDrone.dockAxis = dockAxis;
         visualDrone.directionMode = directionMode;
-
-        bool invertLanding = (directionMode == DockDirectionMode.Bidirezionale_Casuale)
-            ? (UnityEngine.Random.value > 0.5f)
-            : ((directionMode == DockDirectionMode.Solo_Down_Y) || invertDirection);
         visualDrone.invertDirection = invertLanding;
 
         if (pad != null)
         {
+            if (OrbitalDockManager.Instance != null)
+            {
+                OrbitalDockManager.Instance.NotifyPadLanding(pad, Mathf.Max(1.0f, visualDrone.duration));
+            }
             visualDrone.BeginLanding(pad, (pos) => { onLandedCallback?.Invoke(); });
         }
         else

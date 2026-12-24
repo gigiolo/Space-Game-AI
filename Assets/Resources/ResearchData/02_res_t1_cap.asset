@@ -24,8 +24,8 @@ MonoBehaviour:
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
-    mantissa: 4
+    mantissa: 1.2
     exponent: -1
-  costFactor: 1.29
+  costFactor: 1.26
   maxLevel: 30
   manualCosts: []

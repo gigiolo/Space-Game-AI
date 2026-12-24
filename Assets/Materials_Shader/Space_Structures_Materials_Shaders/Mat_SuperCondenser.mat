@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Mat_SuperCondenser
-  m_Shader: {fileID: 4800000, guid: a4d83e2154c94b7fa12809de172e8cb3, type: 3}
+  m_Shader: {fileID: 4800000, guid: 141b82fc7c224ea9ac8b5243aa0363b5, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -22,25 +22,34 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs:
-    - _BaseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _EmissionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
+    m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _AbsorptionPulse: 0
+    - _BodyContrast: 0.85
+    - _CoreHotStrength: 1.05
+    - _CorePower: 2.6
+    - _EfficiencyFactor: 1
+    - _EnergyLevel: 0.35
     - _FadeAlpha: 1
     - _FadeGlowIntensity: 0
+    - _FlowWavePhase: 0
     - _HologramBlend: 0
+    - _PlanetBounceIntensity: 0.42
+    - _PlasmaScale: 3.8
+    - _PlasmaSpeed: 0.65
     - _PowerProgress: 0.5
+    - _RimPower: 3.2
+    - _RimStrength: 0.58
+    - _SpecularPower: 44
+    - _SpecularStrength: 0.55
     m_Colors:
-    - _BaseColor: {r: 0.2, g: 0.26, b: 0.34, a: 1}
-    - _EmissionColor: {r: 0.35, g: 1.19, b: 1.4, a: 1.4}
+    - _BaseColor: {r: 0.08, g: 0.14, b: 0.22, a: 1}
+    - _CoreHotColor: {r: 1.65, g: 2.25, b: 2.6, a: 1}
+    - _EmissionColor: {r: 0.35, g: 1.19, b: 1.4, a: 1}
     - _FadeGlowColor: {r: 0, g: 0.85, b: 1, a: 1}
     - _HologramColor: {r: 0, g: 0.85, b: 1, a: 1}
+    - _PlanetBounceColor: {r: 0.28, g: 0.52, b: 0.72, a: 1}
+    - _PlanetDirection: {r: 0, g: -1, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

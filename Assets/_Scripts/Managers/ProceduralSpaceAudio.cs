@@ -17,6 +17,7 @@ public static class ProceduralSpaceAudio
     private static AudioClip _cachedWindChime;
     private static AudioClip _cachedResearchTintinnio;
     private static AudioClip _cachedSoftClick;
+    private static AudioClip _cachedWormholeDrone;
 
     public static void ResetCache()
     {
@@ -27,6 +28,7 @@ public static class ProceduralSpaceAudio
         _cachedWindChime = null;
         _cachedResearchTintinnio = null;
         _cachedSoftClick = null;
+        _cachedWormholeDrone = null;
     }
 
     /// <summary>
@@ -340,5 +342,72 @@ public static class ProceduralSpaceAudio
         _cachedResearchTintinnio = AudioClip.Create("Procedural_UI_Tintinnio_E5", totalSamples, 1, sampleRate, false);
         _cachedResearchTintinnio.SetData(data, 0);
         return _cachedResearchTintinnio;
+    }
+
+    /// <summary>
+    /// Genera un loop continuo di drone relativistico per la traversata del Wormhole (~10s).
+    /// Unisce un letto di rumore cosmico filtrato (udibile anche su altoparlanti smartphone)
+    /// a una risonanza calda A1-E2-A2-E3 con lieve battimento gravitazionale.
+    /// </summary>
+    public static AudioClip GetWormholeDroneClip()
+    {
+        if (_cachedWormholeDrone != null) return _cachedWormholeDrone;
+
+        int sampleRate = 44100;
+        float duration = 10.0f;
+        int N = Mathf.RoundToInt(sampleRate * duration);
+        int fadeLen = Mathf.RoundToInt(sampleRate * 1.8f);
+        int totalToGenerate = N + fadeLen;
+
+        float[] raw = new float[totalToGenerate];
+        System.Random rng = new System.Random(137);
+
+        float b1 = 0f;
+        float b2 = 0f;
+        float lp1 = 0f;
+        float lp2 = 0f;
+        float cutoff = 280f;
+        float alpha = 2f * Mathf.PI * cutoff / sampleRate;
+
+        float[] freqs = new float[] { 55.0f, 82.41f, 110.0f, 164.81f, 220.0f };
+        float[] weights = new float[] { 0.30f, 0.24f, 0.28f, 0.20f, 0.10f };
+
+        for (int i = 0; i < totalToGenerate; i++)
+        {
+            float t = (float)i / sampleRate;
+
+            // Letto cosmico filtrato (morbido, zero sibili)
+            float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+            b1 = (b1 + 0.022f * white) / 1.022f;
+            b2 = (b2 + 0.022f * b1) / 1.022f;
+            lp1 += alpha * (b2 - lp1);
+            lp2 += alpha * (lp1 - lp2);
+
+            float swirl = 0.82f + 0.18f * Mathf.Sin(2f * Mathf.PI * 0.10f * t);
+            float harmonicSum = 0f;
+            for (int k = 0; k < freqs.Length; k++)
+            {
+                float detune = 1f + 0.0028f * Mathf.Sin(2f * Mathf.PI * (0.15f + k * 0.07f) * t);
+                harmonicSum += Mathf.Sin(2f * Mathf.PI * freqs[k] * detune * t) * weights[k];
+            }
+
+            // Seconda voce leggermente sfasata per apertura stereo-percepita e respiro gravitazionale
+            float pulse = 0.90f + 0.10f * Mathf.Sin(2f * Mathf.PI * 0.25f * t + 0.9f);
+            float sample = (lp2 * 10.5f + harmonicSum * 0.72f) * swirl * pulse;
+            raw[i] = (float)System.Math.Tanh(sample * 1.15f) * 0.75f;
+        }
+
+        float[] data = new float[N];
+        for (int i = 0; i < N; i++) data[i] = raw[i];
+        for (int i = 0; i < fadeLen; i++)
+        {
+            float weight = (float)i / fadeLen;
+            float s = 0.5f * (1f - Mathf.Cos(Mathf.PI * weight));
+            data[i] = raw[N + i] * (1f - s) + raw[i] * s;
+        }
+
+        _cachedWormholeDrone = AudioClip.Create("Procedural_Wormhole_Drone", N, 1, sampleRate, false);
+        _cachedWormholeDrone.SetData(data, 0);
+        return _cachedWormholeDrone;
     }
 }

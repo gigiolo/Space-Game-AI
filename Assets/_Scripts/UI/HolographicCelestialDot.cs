@@ -1723,8 +1723,8 @@ public class HolographicCelestialDot : MonoBehaviour
 
         if (verticalStemLine != null && verticalStemLine.enabled)
         {
-            verticalStemLine.startWidth = stemWidth;
-            verticalStemLine.endWidth = stemWidth * 2f;
+            verticalStemLine.startWidth = stemWidth * iconScaleFactor;
+            verticalStemLine.endWidth = stemWidth * 2f * iconScaleFactor;
             verticalStemLine.SetPosition(0, basePos);
             verticalStemLine.SetPosition(1, topPos);
         }
@@ -1848,8 +1848,8 @@ public class HolographicCelestialDot : MonoBehaviour
                 orbitCircleRing.enabled = true;
                 float pulse = 1.0f + 0.08f * Mathf.Sin(Time.unscaledTime * 5.5f);
                 orbitCircleRing.transform.localScale = Vector3.one * (iconScaleFactor * pulse);
-                orbitCircleRing.startWidth = ringWidth * 1.2f;
-                orbitCircleRing.endWidth = ringWidth * 1.2f;
+                orbitCircleRing.startWidth = ringWidth * 1.2f * iconScaleFactor;
+                orbitCircleRing.endWidth = ringWidth * 1.2f * iconScaleFactor;
             }
             else if (!hasActiveFlightIncoming || _ringBaseImage != null || _ringProgressImage != null)
             {

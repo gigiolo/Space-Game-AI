@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Tap_Efficiency_03
   theoryName: Risonanza Manuale Rivoluzionaria
-  discoveryLog: Iniezione di flusso coerente ad altissimo rendimento e quasi nullo stress termico.
+  discoveryLog: Iniezione di flusso coerente ad altissimo rendimento e quasi nullo
+    stress termico.
   icon: {fileID: 21300000, guid: 62e9c11c1714a8148bda5b9fb8fc1833, type: 3}
   rarity: 2
   dropWeight: 100
   baseDataRequired: 8
-  baseIridiumCost: 40
+  baseIridiumCost: 120
   bonusType: 14
   baseBonusValue: 9
   bonusPerLevel: 10

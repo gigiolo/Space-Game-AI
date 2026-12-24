@@ -390,18 +390,24 @@ public class StationPieceSlotUI : MonoBehaviour
                 if (_myData.currentLevel > 0 && StationBonuses.Instance != null)
                 {
                     double mult = StationBonuses.Instance.GetOrbitalRingMultiplier();
-                    double pct = System.Math.Round((mult - 1.0) * 100.0, 1);
-                    return $"Produzione di energia +{pct:0.#}%";
+                    if (mult < 10.0)
+                    {
+                        double pct = System.Math.Round((mult - 1.0) * 100.0, 1);
+                        return $"Produzione & Logistica +{pct:0.#}%";
+                    }
+                    return $"Produzione & Logistica x{ResearchSlotUI.FormatNumber(mult)}";
                 }
-                return "Produzione di energia +15%";
+                double seg1 = StationBonuses.GetRingTierSegmentMultiplier(0);
+                double pct1 = System.Math.Round((seg1 - 1.0) * 100.0, 1);
+                return $"Produzione & Logistica +{pct1:0.#}%";
             }
             case StationPieceCategory.ProbeDock:
-                return $"Durata voli sonde -{effectiveLevel * 5}%";
+                return $"Sonde {effectiveLevel}/3 | Durata voli -{effectiveLevel * 5}%";
             case StationPieceCategory.StationModule:
                 switch (_myData.id)
                 {
                     case "mod_vault":
-                        return $"Resa Iridio +{effectiveLevel * 20}%";
+                        return $"Resa Iridio +{effectiveLevel * 25}%";
                     case "mod_logistics":
                         return $"Durata voli sonde -{effectiveLevel * 5}%";
                     case "mod_comm":
@@ -411,9 +417,9 @@ public class StationPieceSlotUI : MonoBehaviour
                     case "mod_solar":
                         return $"Raffreddamento +{effectiveLevel * 15}%";
                     case "mod_condenser":
-                        return $"Capacità offline +{effectiveLevel * 20}%";
+                        return $"Capacità offline +{effectiveLevel * 25}% | Raffreddamento +{effectiveLevel * 0.0005f:0.0000}/s";
                     case "mod_astrolabe":
-                        return "Sblocca Sfera 3D Dati Fisici";
+                        return $"Slot Teorie Fisiche: {effectiveLevel}/5";
                 }
                 break;
         }

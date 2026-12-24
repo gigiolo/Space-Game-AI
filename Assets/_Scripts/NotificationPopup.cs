@@ -16,6 +16,15 @@ public class NotificationPopup : MonoBehaviour
     private NotificationData _currentData;
     public NotificationData CurrentData => _currentData;
     public bool IsOpen => panel != null && panel.activeSelf;
+    public bool IsClosing
+    {
+        get
+        {
+            if (panel == null) return false;
+            UIPopupEffect effect = panel.GetComponent<UIPopupEffect>();
+            return effect != null && effect.IsClosing;
+        }
+    }
 
     private void Awake()
     {
@@ -101,6 +110,24 @@ public class NotificationPopup : MonoBehaviour
             if (effect != null && effect.isActiveAndEnabled && !effect.IsClosing)
             {
                 effect.Close();
+            }
+            else if (effect == null || !effect.isActiveAndEnabled)
+            {
+                if (effect != null) effect.CloseImmediate();
+                else panel.SetActive(false);
+            }
+        }
+    }
+
+    public void CloseImmediate()
+    {
+        _currentData = null;
+        if (panel != null)
+        {
+            UIPopupEffect effect = panel.GetComponent<UIPopupEffect>();
+            if (effect != null)
+            {
+                effect.CloseImmediate();
             }
             else
             {

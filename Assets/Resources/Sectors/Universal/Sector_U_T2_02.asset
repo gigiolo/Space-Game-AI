@@ -14,8 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SectorTargetSO
   id: Sector_U_T2_02
   targetName: Fronte di Radiazione di Proxima
-  description: Fascio energetico emesso da una stella nana vicina. La mappatura completa stabilizza le rotte per i convogli interstellari.
+  description: Fascio energetico emesso da una stella nana vicina. La mappatura completa
+    stabilizza le rotte per i convogli interstellari.
   icon: {fileID: 21300000, guid: 3e0fccc476658a14f8cfecdbbcf05dac, type: 3}
+  detailPhoto: {fileID: 0}
+  mapVisualStyle: 0
+  model3DFallbackKind: 0
+  custom3DModelPrefab: {fileID: 0}
+  model3DScale: 1
+  emissiveGlowIntensity: 1.6
   celestialType: 0
   kinematicType: 3
   heliocentricOrbitRelation: 0
@@ -25,7 +32,9 @@ MonoBehaviour:
   associatedPlanetIndex: -1
   tierDistanceLevel: 2
   distanceLightYears: 3
+  mapDistanceMultiplier: 1
   orbitAngleDegrees: 150
+  mapHeightOffset: 0
   hasEllipticalOrbit: 0
   overrideSemiMajorAxis: 0
   overrideEccentricity: -1

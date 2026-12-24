@@ -11,8 +11,6 @@ public class AsteroidEvent : MonoBehaviour
     
     [Header("Rewards")]
     [SerializeField] private float rewardMultiplier = 15f;
-    [Tooltip("Se vero, questo asteroide darà premi doppi!")]
-    [SerializeField] private bool isGolden = false;
 
     private Vector3 _p0; 
     private Vector3 _p1; 
@@ -53,7 +51,7 @@ public class AsteroidEvent : MonoBehaviour
         RealisticAsteroidVisuals visuals = GetComponent<RealisticAsteroidVisuals>();
         if (visuals != null)
         {
-            visuals.SetupVisuals(isGolden);
+            visuals.SetupVisuals();
         }
 
         if (_fresnelShockwave == null)
@@ -138,11 +136,6 @@ public class AsteroidEvent : MonoBehaviour
         BigDouble energyReward = GameManager.Instance.EffectiveIncomePerSec * rewardMultiplier;
         if (energyReward <= 0) energyReward = 10;
 
-        if (isGolden)
-        {
-            energyReward *= 5;
-        }
-
         GameManager.Instance.AddEnergy(energyReward);
 
         // I frammenti di iridio vengono prodotti solo dopo l'acquisto e il completamento del Magazzino Iridio
@@ -158,11 +151,6 @@ public class AsteroidEvent : MonoBehaviour
             ? GameManager.Instance.globalIridiumYieldMultiplier
             : 1f;
         int iridiumReward = Mathf.RoundToInt(baseIridium * (1f + iridiumBonus) * vaultMult * globalIri);
-
-        if (isGolden)
-        {
-            iridiumReward *= 2;
-        }
 
         // Calcolo della direzione di movimento istantanea dell'asteroide
         Vector3 asteroidDirection = _currentVelocityDir != Vector3.zero

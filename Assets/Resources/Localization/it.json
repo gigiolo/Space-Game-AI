@@ -1,0 +1,48 @@
+{
+  "entries": [
+    {
+      "key": "ui.common.cancel",
+      "value": "Annulla"
+    },
+    {
+      "key": "ui.common.close",
+      "value": "Chiudi"
+    },
+    {
+      "key": "ui.common.confirm",
+      "value": "Conferma"
+    },
+    {
+      "key": "ui.settings.language",
+      "value": "Lingua"
+    },
+    {
+      "key": "ui.settings.language_name",
+      "value": "Italiano"
+    },
+    {
+      "key": "ui.settings.low_quality",
+      "value": "Qualità Bassa"
+    },
+    {
+      "key": "ui.settings.music",
+      "value": "Musica"
+    },
+    {
+      "key": "ui.settings.notifications",
+      "value": "Notifiche"
+    },
+    {
+      "key": "ui.settings.reset_tutorial",
+      "value": "Ripristina Guide"
+    },
+    {
+      "key": "ui.settings.sfx",
+      "value": "Effetti Audio"
+    },
+    {
+      "key": "ui.settings.tutorial_hints",
+      "value": "Suggerimenti Guida"
+    }
+  ]
+}

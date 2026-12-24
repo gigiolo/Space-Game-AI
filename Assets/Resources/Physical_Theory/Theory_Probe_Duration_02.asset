@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Probe_Duration_02
   theoryName: Telemetria FTL Avanzata
-  discoveryLog: Correzioni relativistiche pre-lancio per ridurre drasticamente i tempi di volo.
+  discoveryLog: Correzioni relativistiche pre-lancio per ridurre drasticamente i
+    tempi di volo.
   icon: {fileID: 21300000, guid: 326c457f5e53f254caa60b15d3934c15, type: 3}
   rarity: 1
   dropWeight: 100
   baseDataRequired: 5
-  baseIridiumCost: 15
+  baseIridiumCost: 20
   bonusType: 12
   baseBonusValue: 0.5
   bonusPerLevel: 0.25

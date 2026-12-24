@@ -81,7 +81,7 @@ public class MacroAsteroidController : MonoBehaviour
         RealisticAsteroidVisuals visuals = GetComponent<RealisticAsteroidVisuals>();
         if (visuals != null)
         {
-            visuals.SetupVisuals(false);
+            visuals.SetupVisuals();
         }
 
         if (visualMesh != null) visualMesh.SetActive(true);

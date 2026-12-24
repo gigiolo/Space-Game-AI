@@ -8,14 +8,13 @@ using SpaceGame.Procedural;
 /// - Assegna casualmente una delle 5 morfologie 3D realistiche tondeggianti (NO noccioline).
 /// - Cache statica di geometrie procedurali per zero GC e garanzia assoluta di resa (mai mesh nulle).
 /// - Varia leggermente le proporzioni e l'asse di rotazione 3D naturale.
-/// - Gestisce la modalita' visiva dorata ('isGolden') tramite MaterialPropertyBlock a zero allocazioni GC.
 /// </summary>
 public class RealisticAsteroidVisuals : MonoBehaviour
 {
     [Header("--- CONTROLLO DIMENSIONI ---")]
-    [Tooltip("Moltiplicatore globale delle dimensioni dell'asteroide. (Consigliato: 0.08f per dimensione contenuta ma nitidamente visibile; scendere a 0.025f per micro-asteroide).")]
+    [Tooltip("Moltiplicatore globale delle dimensioni dell'asteroide. (Consigliato: 0.05f per dimensione contenuta ma nitidamente visibile; scendere a 0.025f per micro-asteroide).")]
     [Range(0.01f, 0.35f)]
-    public float sizeMultiplier = 0.08f;
+    public float sizeMultiplier = 0.05f;
 
     [Tooltip("Raggio dell'area di collisione touch/click per facilitare l'esplosione al tocco o click.")]
     [Range(0.2f, 2.0f)]
@@ -38,10 +37,6 @@ public class RealisticAsteroidVisuals : MonoBehaviour
 
     [Tooltip("Se true, applica una leggera asimmetria non-uniforme di scala (+/- 6%) per naturalezza.")]
     [SerializeField] private bool randomizeScaleProportions = true;
-
-    // Cache MaterialPropertyBlock per zero GC
-    private static MaterialPropertyBlock _propBlock;
-    private static readonly int PropIsGolden = Shader.PropertyToID("_IsGolden");
 
     // Cache statica delle 5 morfologie tondeggianti generate proceduralmente
     // Garantisce che nessun asteroide rimanga mai senza mesh o invisibile a runtime
@@ -90,11 +85,6 @@ public class RealisticAsteroidVisuals : MonoBehaviour
             if (targetMeshRenderer == null) targetMeshRenderer = GetComponentInChildren<MeshRenderer>(true);
         }
 
-        if (_propBlock == null)
-        {
-            _propBlock = new MaterialPropertyBlock();
-        }
-
         _initialized = true;
     }
 
@@ -125,14 +115,13 @@ public class RealisticAsteroidVisuals : MonoBehaviour
     }
 
     /// <summary>
-    /// Configura lo stato dell'asteroide (dorato o standard) e la variazione visiva.
+    /// Configura la variazione visiva dell'asteroide.
     /// </summary>
-    public void SetupVisuals(bool isGolden)
+    public void SetupVisuals()
     {
         InitializeComponents();
 
         ApplyRandomVisualVariation();
-        SetGoldenState(isGolden);
     }
 
     /// <summary>
@@ -219,20 +208,6 @@ public class RealisticAsteroidVisuals : MonoBehaviour
 
         // 4. Applica scala e collider proporzionati
         ApplyScaleOnly();
-    }
-
-    /// <summary>
-    /// Imposta lo shader in modalita' dorata (oro/iridio emissivo) o roccia standard.
-    /// </summary>
-    public void SetGoldenState(bool isGolden)
-    {
-        if (targetMeshRenderer == null) return;
-
-        if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
-
-        targetMeshRenderer.GetPropertyBlock(_propBlock);
-        _propBlock.SetFloat(PropIsGolden, isGolden ? 1.0f : 0.0f);
-        targetMeshRenderer.SetPropertyBlock(_propBlock);
     }
 
     /// <summary>

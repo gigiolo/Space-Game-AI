@@ -161,13 +161,13 @@ public class StationModuleConfig : MonoBehaviour
                 iconName = "quantum-computing";
                 break;
             case StationModuleType.IridiumVault:
-                moduleTitle = "Deposito Vault Iridio Orbitale";
-                description = "Serbatoi di stoccaggio minerario pressurizzato in orbita. Massimizza l'efficienza di accumulo e conservazione dell'Iridio Puro.";
-                currency = StationPieceCurrency.PureIridium;
-                baseCost = "75";
+                moduleTitle = "Magazzino Iridio Orbitale";
+                description = "Serbatoi di stoccaggio minerario pressurizzato in orbita. Aumenta la resa dell'Iridio Puro (+25% per livello).";
+                currency = StationPieceCurrency.Energy;
+                baseCost = "250";
                 costMultiplier = 3.0f;
                 maxLevel = 5;
-                baseConstructionTime = 25f;
+                baseConstructionTime = 10f;
                 timeMultiplier = 1.0f;
                 iconName = "iridium";
                 break;
@@ -178,20 +178,31 @@ public class StationModuleConfig : MonoBehaviour
                 baseCost = "2e11";
                 costMultiplier = 5.0f;
                 maxLevel = 5;
-                baseConstructionTime = 25f;
+                baseConstructionTime = 10f;
                 timeMultiplier = 1.0f;
                 iconName = "satellite";
                 break;
             case StationModuleType.SuperCondenser:
                 moduleTitle = "Super Condensatore Orbitante";
-                description = "Collettore energetico orbitale che convoglia il flusso degli emettitori aumentando la capacità di accumulo offline (+20% per livello).";
+                description = "Collettore energetico orbitale che aumenta la capacità di accumulo offline (+25% per livello) e il raffreddamento passivo (+0.0005/s per livello).";
                 currency = StationPieceCurrency.Energy;
-                baseCost = "0.10";
-                costMultiplier = 100.0f;
+                baseCost = "1000";
+                costMultiplier = 3.0f;
                 maxLevel = 5;
-                baseConstructionTime = 25f;
+                baseConstructionTime = 10f;
                 timeMultiplier = 1.0f;
                 iconName = "flash";
+                break;
+            case StationModuleType.TheoryAstrolabe:
+                moduleTitle = "Sfera Dati Fisici";
+                description = "Sfera Astrolabio 3D per l'elaborazione delle Teorie Fisiche (+1 slot attivo per livello, fino a 5 slot).";
+                currency = StationPieceCurrency.Energy;
+                baseCost = "750";
+                costMultiplier = 2.8f;
+                maxLevel = 5;
+                baseConstructionTime = 10f;
+                timeMultiplier = 1.0f;
+                iconName = "atomic";
                 break;
         }
     }

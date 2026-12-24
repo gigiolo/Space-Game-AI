@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Emitter_Growth_01
   theoryName: Auto-Replicazione di Base
-  discoveryLog: 'Accelera l''assemblaggio automatico di nuovi emettitori planetari.'
+  discoveryLog: Accelera l'assemblaggio automatico di nuovi emettitori planetari.
   icon: {fileID: 21300000, guid: e33e0a7a64f70954380d737db5dd4977, type: 3}
   rarity: 0
   dropWeight: 100

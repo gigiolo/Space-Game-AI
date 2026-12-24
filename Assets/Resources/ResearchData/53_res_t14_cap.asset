@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 53_res_t14_cap
   title: Orizzonte degli Eventi
-  description: Aumenta il limite di Emitter di +250 per livello.
+  description: Aumenta il limite di Emitter di +75 per livello.
   icon: {fileID: 21300000, guid: 5c679a4ac739b1990721e830bba8ad6e, type: 3}
   costType: 0
   tier: 14
   type: 0
   target: 2
-  bonusValue: 250
+  bonusValue: 75
   isExponentialBonus: 0
   costCurve: 1
   baseCost:

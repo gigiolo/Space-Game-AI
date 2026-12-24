@@ -566,15 +566,19 @@ public class ObjectiveHUDWidget : MonoBehaviour
             }
         }
 
+        Transform searchRoot = expandedContainer != null && expandedContainer.transform.parent != null
+            ? expandedContainer.transform.parent
+            : (collapsedContainer != null && collapsedContainer.transform.parent != null
+                ? collapsedContainer.transform.parent
+                : transform.parent);
+
         if (leftNotificationContainer == null)
         {
-            Transform searchRoot = expandedContainer != null && expandedContainer.transform.parent != null
-                ? expandedContainer.transform.parent
-                : transform.parent;
             if (searchRoot != null)
             {
-                Transform foundLeft = searchRoot.Find("LeftNotificationContainer");
-                if (foundLeft == null && transform.parent != null && transform.parent.name == "LeftNotificationContainer")
+                Transform foundLeft = searchRoot.Find("UpLeftNotificationContainer") ?? searchRoot.Find("LeftNotificationContainer");
+                if (foundLeft == null && transform.parent != null &&
+                    (transform.parent.name == "UpLeftNotificationContainer" || transform.parent.name == "LeftNotificationContainer"))
                 {
                     foundLeft = transform.parent;
                 }
@@ -585,12 +589,22 @@ public class ObjectiveHUDWidget : MonoBehaviour
             }
         }
 
-        if (rightNotificationContainer == null && leftNotificationContainer != null && leftNotificationContainer.parent != null)
+        if (rightNotificationContainer == null)
         {
-            Transform foundRight = leftNotificationContainer.parent.Find("RightNotificationContainer");
-            if (foundRight != null)
+            Transform rightSearchRoot = (leftNotificationContainer != null && leftNotificationContainer.parent != null)
+                ? leftNotificationContainer.parent
+                : searchRoot;
+            if (rightSearchRoot != null)
             {
-                rightNotificationContainer = foundRight as RectTransform;
+                Transform foundRight = rightSearchRoot.Find("RightNotificationContainer");
+                if (foundRight == null && searchRoot != null && searchRoot != rightSearchRoot)
+                {
+                    foundRight = searchRoot.Find("RightNotificationContainer");
+                }
+                if (foundRight != null)
+                {
+                    rightNotificationContainer = foundRight as RectTransform;
+                }
             }
         }
 

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 31_res_t8_cool
   title: Condensatori Sub-Zero
   description: Estrae calore in eccesso tramite condensazione quantistica (+0.00125/s
-    per livello). per livello). per livello).
+    per livello).
   icon: {fileID: 21300000, guid: 5988de86915d79f4db6df06ff07772b1, type: 3}
   costType: 0
   tier: 8

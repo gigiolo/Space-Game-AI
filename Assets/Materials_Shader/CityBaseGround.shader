@@ -131,7 +131,8 @@ Shader "Aetheris/CityBaseGround"
 
                 // 6. Terminatore Giorno/Notte rispetto al Sole
                 float3 normalDir = normalize(i.worldPos - _PlanetPosition);
-                float NdotL = dot(normalDir, _SunDirection);
+                float3 sunDir = normalize(_SunDirection);
+                float NdotL = dot(normalDir, sunDir);
                 float dayMask = smoothstep(_TerminatorBias - _TerminatorSoftness, _TerminatorBias + _TerminatorSoftness, NdotL);
 
                 // 7. Notte: tracce energetiche IA con spazi vuoti trasparenti (nessuna chiazza nera)

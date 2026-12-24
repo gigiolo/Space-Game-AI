@@ -852,5 +852,167 @@ public class WormholeTunnelVerificationTest
             Object.DestroyImmediate(targetGo);
         }
     }
+
+    [Test]
+    public void Test19_Phase4WormholeCollapse_ShrinksSmoothlyToZeroBeforeCleanup()
+    {
+        float prevL = 0f;
+        float prevScale = 1.0f;
+        bool cleanupTriggered = false;
+
+        for (int i = 0; i <= 100; i++)
+        {
+            float u = i / 100f;
+            InterplanetaryTransitManager.ComputePhase4WormholeOpticalState(
+                u, 14.0f, out float lCam, out float collapseScale, out bool shouldCleanup);
+
+            Assert.GreaterOrEqual(lCam, prevL - 1e-5f, $"A u={u:F2} lCam non deve tornare indietro.");
+            Assert.LessOrEqual(collapseScale, prevScale + 1e-5f, $"A u={u:F2} la scala di chiusura deve ridursi monotonicamente.");
+            Assert.GreaterOrEqual(collapseScale, 0f);
+            Assert.LessOrEqual(collapseScale, 1f);
+
+            if (u < InterplanetaryTransitManager.Phase4CollapseEndU)
+            {
+                Assert.IsFalse(shouldCleanup, $"A u={u:F2} il varco non ha ancora finito di ridursi a 0 e non deve essere distrutto.");
+            }
+            if (shouldCleanup)
+            {
+                cleanupTriggered = true;
+                Assert.AreEqual(0f, collapseScale, 0.0001f, "Il cleanup deve avvenire solo dopo che la scala del varco è scesa a 0.");
+            }
+
+            prevL = lCam;
+            prevScale = collapseScale;
+        }
+
+        Assert.IsTrue(cleanupTriggered, "La cupola geodetica deve chiudersi al termine della riduzione.");
+        Assert.AreEqual(0f, prevScale, 0.0001f);
+
+        GameObject go = new GameObject("TestGeodesicCollapseProp");
+        Cubemap dummyA = new Cubemap(16, TextureFormat.RGBA32, false);
+        Cubemap dummyB = new Cubemap(16, TextureFormat.RGBA32, false);
+        try
+        {
+            var ctrl = go.AddComponent<WormholeGeodesicController>();
+            ctrl.Initialize(dummyA, dummyB);
+            Assert.AreEqual(1.0f, ctrl.SkyMaterialInstance.GetFloat("_PortalCollapseScale"), 0.001f);
+
+            ctrl.UpdateOpticalState(24f, Vector3.forward, Vector3.zero, portalCollapseScale: 0.35f);
+            Assert.AreEqual(0.35f, ctrl.SkyMaterialInstance.GetFloat("_PortalCollapseScale"), 0.001f);
+        }
+        finally
+        {
+            Object.DestroyImmediate(go);
+            Object.DestroyImmediate(dummyA);
+            Object.DestroyImmediate(dummyB);
+        }
+    }
+
+    [Test]
+    public void Test20_Phase4ForcedForwardCamera_TurnsSmoothlyToNewPlanetByShortestArc()
+    {
+        // Prima della soglia di ritorno forzato il controllo rimane libero
+        bool forcedEarly = InterplanetaryTransitManager.ComputePhase4ForcedForwardCameraOffsets(
+            0.25f, 180f, 35f, 0.7f, out float y0, out float p0, out float z0);
+        Assert.IsFalse(forcedEarly);
+        Assert.AreEqual(180f, y0, 0.001f);
+        Assert.AreEqual(35f, p0, 0.001f);
+        Assert.AreEqual(0.7f, z0, 0.001f);
+
+        // Quando scatta il ritorno forzato da 180° indietro (o anche > 360°), ruota tramite arco più corto fino a 0°
+        float prevAbsYaw = 180f;
+        for (int i = 50; i <= 100; i++)
+        {
+            float u = i / 100f;
+            bool forced = InterplanetaryTransitManager.ComputePhase4ForcedForwardCameraOffsets(
+                u, 540f, -40f, 1.8f, out float yaw, out float pitch, out float zoom);
+            Assert.IsTrue(forced);
+            Assert.LessOrEqual(Mathf.Abs(yaw), prevAbsYaw + 1e-4f, $"A u={u:F2} yaw deve convergere monotonicamente verso 0.");
+            prevAbsYaw = Mathf.Abs(yaw);
+
+            if (u >= InterplanetaryTransitManager.Phase4ForceForwardEndU)
+            {
+                Assert.AreEqual(0f, yaw, 0.0001f);
+                Assert.AreEqual(0f, pitch, 0.0001f);
+                Assert.AreEqual(1f, zoom, 0.0001f);
+            }
+        }
+
+        // Arco più corto per 350° -> deve passare da -10° a 0°, non tornare indietro di 350°
+        InterplanetaryTransitManager.ComputePhase4ForcedForwardCameraOffsets(
+            0.71f, 350f, 0f, 1f, out float shortArcYaw, out _, out _);
+        Assert.Less(shortArcYaw, 0f);
+        Assert.Greater(shortArcYaw, -10f);
+    }
+
+    [Test]
+    public void Test21_SuperCondenser_PreservesPositionBetweenIridiumAndAstrolabeDuringCruise()
+    {
+        GameObject planetGo = new GameObject("TestPlanetCenter");
+        GameObject stationGo = new GameObject("TestStationRoot");
+        GameObject iridiumGo = new GameObject("Iridium_Container");
+        GameObject astrolabeGo = new GameObject("TheoryAstrolabe");
+        GameObject condenserGo = new GameObject("Super_Condenser");
+
+        try
+        {
+            planetGo.transform.position = Vector3.zero;
+            stationGo.transform.position = Vector3.zero;
+            stationGo.transform.rotation = Quaternion.Euler(45f, -45f, -90f);
+
+            var station = stationGo.AddComponent<OrbitalStructure>();
+            station.planetTarget = planetGo.transform;
+
+            iridiumGo.transform.SetParent(stationGo.transform, false);
+            iridiumGo.transform.localPosition = new Vector3(-1.4029613f, 0f, -0.8099999f);
+
+            astrolabeGo.transform.SetParent(stationGo.transform, false);
+            astrolabeGo.transform.localPosition = new Vector3(-0.80999994f, 0f, -1.4029611f);
+
+            condenserGo.transform.SetParent(stationGo.transform, false);
+            var condenser = condenserGo.AddComponent<SuperCondenserController>();
+
+            // 1. Posa orbitale iniziale (stazione ferma sul pianeta)
+            condenser.SyncAdaptiveTransformImmediate();
+            Vector3 orbitOffsetFromStation = condenserGo.transform.position - stationGo.transform.position;
+            Vector3 orbitOffsetFromIridium = condenserGo.transform.position - iridiumGo.transform.position;
+            Vector3 orbitOffsetFromAstrolabe = condenserGo.transform.position - astrolabeGo.transform.position;
+
+            // Equidistante tra sfera dell'Iridio e sfera dei Dati (Astrolabio)
+            Assert.AreEqual(
+                Vector3.Distance(condenserGo.transform.position, iridiumGo.transform.position),
+                Vector3.Distance(condenserGo.transform.position, astrolabeGo.transform.position),
+                0.01f);
+
+            // 2. Avvio crociera e spostamento lungo il varco spazio-temporale
+            station.StartTransitCruise();
+            stationGo.transform.position = new Vector3(4.2f, -1.5f, 18.5f);
+            condenser.SyncAdaptiveTransformImmediate();
+
+            Vector3 cruiseOffsetFromStation = condenserGo.transform.position - stationGo.transform.position;
+            Vector3 cruiseOffsetFromIridium = condenserGo.transform.position - iridiumGo.transform.position;
+            Vector3 cruiseOffsetFromAstrolabe = condenserGo.transform.position - astrolabeGo.transform.position;
+
+            Assert.AreEqual(0f, Vector3.Distance(orbitOffsetFromStation, cruiseOffsetFromStation), 0.0001f,
+                "Durante la crociera il SuperCondensatore deve mantenere la stessa posizione relativa alla stazione.");
+            Assert.AreEqual(0f, Vector3.Distance(orbitOffsetFromIridium, cruiseOffsetFromIridium), 0.0001f,
+                "Durante la crociera il SuperCondensatore deve restare alla stessa distanza relativa dalla sfera dell'Iridio.");
+            Assert.AreEqual(0f, Vector3.Distance(orbitOffsetFromAstrolabe, cruiseOffsetFromAstrolabe), 0.0001f,
+                "Durante la crociera il SuperCondensatore deve restare alla stessa distanza relativa dall'Astrolabio.");
+
+            // 3. Attracco al nuovo pianeta (stessa posizione senza scatti)
+            station.DockAfterTransit(planetGo.transform, Vector3.zero, stationGo.transform.rotation);
+            condenser.SyncAdaptiveTransformImmediate();
+            Assert.AreEqual(0f, Vector3.Distance(orbitOffsetFromStation, condenserGo.transform.position - stationGo.transform.position), 0.0001f);
+        }
+        finally
+        {
+            Object.DestroyImmediate(condenserGo);
+            Object.DestroyImmediate(astrolabeGo);
+            Object.DestroyImmediate(iridiumGo);
+            Object.DestroyImmediate(stationGo);
+            Object.DestroyImmediate(planetGo);
+        }
+    }
 }
 #endif

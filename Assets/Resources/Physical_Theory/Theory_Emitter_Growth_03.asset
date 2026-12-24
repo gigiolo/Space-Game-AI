@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Emitter_Growth_03
   theoryName: Auto-Replicazione Rivoluzionaria
-  discoveryLog: Sintesi molecolare parallela ad altissima velocità di deposizione.
+  discoveryLog: "Sintesi molecolare parallela ad altissima velocit\xE0 di deposizione."
   icon: {fileID: 21300000, guid: e33e0a7a64f70954380d737db5dd4977, type: 3}
   rarity: 2
   dropWeight: 100
   baseDataRequired: 8
-  baseIridiumCost: 40
+  baseIridiumCost: 120
   bonusType: 1
   baseBonusValue: 5
   bonusPerLevel: 5

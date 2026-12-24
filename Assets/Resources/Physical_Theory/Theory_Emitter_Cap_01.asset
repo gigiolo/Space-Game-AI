@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Emitter_Cap_01
   theoryName: Reticoli Orbitali di Base
-  discoveryLog: Espande la densità di posizionamento degli emettitori sulla crosta.
+  discoveryLog: "Espande la densit\xE0 di posizionamento degli emettitori sulla crosta."
   icon: {fileID: 21300000, guid: 708681df0950c294e890b75870736471, type: 3}
   rarity: 0
   dropWeight: 100
   baseDataRequired: 3
   baseIridiumCost: 5
   bonusType: 15
-  baseBonusValue: 0.5
-  bonusPerLevel: 0.5
+  baseBonusValue: 1
+  bonusPerLevel: 1

@@ -15,11 +15,6 @@ Shader "Aetheris/RealisticAsteroid"
         _SunIntensity ("Sun Light Intensity", Range(0.5, 4.0)) = 2.4
         _NightAmbient ("Deep Space Starlight Fill", Range(0.01, 0.20)) = 0.04
         _RegolithScatter ("Regolith Backscatter (Lunar Law)", Range(0.0, 1.0)) = 0.70
-
-        [Header(Golden Asteroid Bonus Mode)]
-        _IsGolden ("Is Golden Asteroid (0=No 1=Yes)", Float) = 0.0
-        _GoldColor ("Gold Vein Color", Color) = (1.0, 0.78, 0.18, 1.0)
-        _GoldGlow ("Gold Emissive Glow", Range(0.0, 5.0)) = 2.8
     }
 
     SubShader
@@ -86,9 +81,6 @@ Shader "Aetheris/RealisticAsteroid"
                 float _SunIntensity;
                 float _NightAmbient;
                 float _RegolithScatter;
-                float _IsGolden;
-                float4 _GoldColor;
-                float _GoldGlow;
             CBUFFER_END
 
             Varyings vert(Attributes input)
@@ -178,16 +170,7 @@ Shader "Aetheris/RealisticAsteroid"
                 float backLightFactor = saturate(dot(-lightDir, viewDirWS));
                 float regolithRim = pow(1.0 - NdotV, 3.0) * backLightFactor * _RegolithScatter * 0.8;
 
-                // 4. Modalita' Asteroide Dorato (bonus game loop)
-                float3 emissive = float3(0.0, 0.0, 0.0);
-                if (_IsGolden > 0.5)
-                {
-                    float vein = saturate(occTex.g * 1.6);
-                    albedo = lerp(albedo, _GoldColor.rgb * 1.25, 0.82);
-                    emissive = _GoldColor.rgb * (_GoldGlow * (0.35 + 0.65 * vein));
-                }
-
-                // 5. Composizione Chiaroscuro ad Alto Contrasto (> 50:1)
+                // 4. Composizione Chiaroscuro ad Alto Contrasto (> 50:1)
                 // - Parte in luce: luce solare minerale opaca ad alta intensità con ombre di cavità nei crateri
                 float3 litPart = albedo * lightColor * (directSun + regolithRim + rockGlint) * (0.35 + 0.65 * cavityOcclusion);
 
@@ -196,7 +179,7 @@ Shader "Aetheris/RealisticAsteroid"
                 float3 starlightColor = float3(0.035, 0.040, 0.055) * (_NightAmbient * 22.0);
                 float3 shadowPart = albedo * starlightColor * cavityOcclusion;
 
-                float3 finalColor = litPart + shadowPart + emissive;
+                float3 finalColor = litPart + shadowPart;
                 return half4(finalColor, 1.0);
             }
             ENDHLSL

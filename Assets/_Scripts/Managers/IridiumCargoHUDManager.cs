@@ -67,7 +67,7 @@ public class IridiumCargoHUDManager : MonoBehaviour
 
         if (container == null)
         {
-            GameObject leftObj = GameObject.Find("LeftNotificationContainer");
+            GameObject leftObj = GameObject.Find("UpLeftNotificationContainer") ?? GameObject.Find("LeftNotificationContainer");
             if (leftObj != null) container = leftObj.transform;
         }
 
@@ -131,7 +131,7 @@ public class IridiumCargoHUDManager : MonoBehaviour
 
             if (container == null)
             {
-                GameObject leftObj = GameObject.Find("LeftNotificationContainer");
+                GameObject leftObj = GameObject.Find("UpLeftNotificationContainer") ?? GameObject.Find("LeftNotificationContainer");
                 if (leftObj != null)
                 {
                     container = leftObj.transform;
@@ -153,7 +153,7 @@ public class IridiumCargoHUDManager : MonoBehaviour
 
                 if (parentHUD != null)
                 {
-                    Transform existingLeft = parentHUD.Find("LeftNotificationContainer");
+                    Transform existingLeft = parentHUD.Find("UpLeftNotificationContainer") ?? parentHUD.Find("LeftNotificationContainer");
                     if (existingLeft != null)
                     {
                         container = existingLeft;

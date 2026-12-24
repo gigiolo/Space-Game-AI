@@ -291,7 +291,14 @@ public class UniversalSectorsTestSuite
         var allTheories = Resources.LoadAll<PhysicalTheorySO>("Physical_Theory");
         foreach (var th in allTheories)
         {
-            Assert.IsTrue(coveredTheories.Contains(th.id), $"Teoria fisica mancante nei settori universali: {th.id}");
+            if (th.bonusType == TheoryBonusType.ScientificNodesGain)
+            {
+                Assert.IsFalse(coveredTheories.Contains(th.id), $"Teoria post-endgame {th.id} non deve comparire nei pool T1..T5.");
+            }
+            else
+            {
+                Assert.IsTrue(coveredTheories.Contains(th.id), $"Teoria fisica mancante nei settori universali: {th.id}");
+            }
         }
 
         var allChapters = Resources.LoadAll<StoryChapterSO>("Story_chapters");

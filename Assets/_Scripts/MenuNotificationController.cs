@@ -20,6 +20,16 @@ public class MenuNotificationController : MonoBehaviour
     [Tooltip("Trascina qui l'oggetto con lo script AttentionPulseEffect del bottone Hangar.")]
     public AttentionPulseEffect hangarButtonEffect; // <--- NUOVO
 
+    [Header("Notification Dots (Alternativa al Pulse)")]
+    [Tooltip("Se assegnato, il bottone Ricerca usa il pallino di notifica e disattiva il vecchio pulse.")]
+    public NotificationDotEffect researchNotificationDot;
+
+    [Tooltip("Se assegnato, il bottone Artefatti / Teorie usa il pallino di notifica e disattiva il vecchio pulse.")]
+    public NotificationDotEffect artifactsNotificationDot;
+
+    [Tooltip("Se assegnato, il bottone Hangar / Mappa 3D usa il pallino di notifica e disattiva il vecchio pulse.")]
+    public NotificationDotEffect hangarNotificationDot;
+
     [Header("Riferimenti UI per Stop")]
     [Tooltip("Trascina qui il pannello del PlanetStatusPopup. Se è aperto, smettiamo di pulsare.")]
     public GameObject planetPopupPanel; 
@@ -51,14 +61,32 @@ public class MenuNotificationController : MonoBehaviour
         }
     }
 
+    private void SetButtonNotification(NotificationDotEffect dot, AttentionPulseEffect pulse, bool active)
+    {
+        if (dot != null)
+        {
+            dot.SetActive(active);
+            if (pulse != null)
+            {
+                pulse.SetActive(false);
+            }
+            return;
+        }
+
+        if (pulse != null)
+        {
+            pulse.SetActive(active);
+        }
+    }
+
     // --- LOGICA RICERCA ---
     private void CheckResearchAvailability()
     {
-        if (researchButtonEffect == null || ResearchManager.Instance == null || GameManager.Instance == null) return;
+        if ((researchNotificationDot == null && researchButtonEffect == null) || ResearchManager.Instance == null || GameManager.Instance == null) return;
 
         if (ResearchManager.Instance.menuPanel != null && ResearchManager.Instance.menuPanel.activeSelf)
         {
-            researchButtonEffect.SetActive(false);
+            SetButtonNotification(researchNotificationDot, researchButtonEffect, false);
             return;
         }
 
@@ -74,17 +102,17 @@ public class MenuNotificationController : MonoBehaviour
             }
         }
 
-        researchButtonEffect.SetActive(canAffordAny);
+        SetButtonNotification(researchNotificationDot, researchButtonEffect, canAffordAny);
     }
 
     // --- LOGICA ARTEFATTI / TEORIE ---
     private void CheckArtifactsAvailability()
     {
-        if (artifactsButtonEffect == null || DroneManager.Instance == null || GameManager.Instance == null) return;
+        if ((artifactsNotificationDot == null && artifactsButtonEffect == null) || DroneManager.Instance == null || GameManager.Instance == null) return;
 
         if (ArtifactsMenuUI.Instance != null && ArtifactsMenuUI.Instance.IsMenuOpen)
         {
-            artifactsButtonEffect.SetActive(false);
+            SetButtonNotification(artifactsNotificationDot, artifactsButtonEffect, false);
             return;
         }
 
@@ -130,7 +158,7 @@ public class MenuNotificationController : MonoBehaviour
             }
         }
 
-        artifactsButtonEffect.SetActive(hasArtifactsAction);
+        SetButtonNotification(artifactsNotificationDot, artifactsButtonEffect, hasArtifactsAction);
     }
 
     // --- LOGICA PIANETA ---
@@ -172,7 +200,7 @@ public class MenuNotificationController : MonoBehaviour
     private void CheckHangarAvailability()
     {
         // Se manca il riferimento o il manager, usciamo
-        if (hangarButtonEffect == null || DroneManager.Instance == null) return;
+        if ((hangarNotificationDot == null && hangarButtonEffect == null) || DroneManager.Instance == null) return;
 
         // Se la Mappa 3D (o l'eventuale pannello legacy) è già aperta, spegni l'effetto
         bool isMapOpen = (HolographicMap3DController.Instance != null && HolographicMap3DController.Instance.IsFullscreen)
@@ -181,7 +209,7 @@ public class MenuNotificationController : MonoBehaviour
 
         if (isMapOpen)
         {
-            hangarButtonEffect.SetActive(false);
+            SetButtonNotification(hangarNotificationDot, hangarButtonEffect, false);
             return;
         }
 
@@ -198,6 +226,6 @@ public class MenuNotificationController : MonoBehaviour
         }
 
         // Accende o spegne l'effetto in base al risultato
-        hangarButtonEffect.SetActive(hasCompletedDrones);
+        SetButtonNotification(hangarNotificationDot, hangarButtonEffect, hasCompletedDrones);
     }
 }

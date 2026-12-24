@@ -59,7 +59,7 @@ public class CampaignBalanceVerificationTests
         {
             GameManager gm = prefabRoot.GetComponentInChildren<GameManager>(true);
             Assert.IsNotNull(gm, "GameManager mancante in Core_Systems.prefab");
-            Assert.AreEqual(4.0, gm.initialLogisticsCap.ToDouble(), 0.001, "initialLogisticsCap deve essere 4 in Core_Systems.prefab");
+            Assert.AreEqual(0.07, gm.initialLogisticsCap.ToDouble(), 0.001, "initialLogisticsCap deve essere 0.07 in Core_Systems.prefab");
             Assert.AreEqual(0.5, gm.BaseAutoGrowthSpeed, 0.0001, "BaseAutoGrowthSpeed deve essere 0.5 in Core_Systems.prefab");
             Assert.AreEqual(6.0f, gm.mainLoopTimeExpectedHours, 0.001f, "mainLoopTimeExpectedHours deve essere 6.0f");
             Assert.AreEqual(0.5, gm.offlineProductionRatio, 0.0001, "offlineProductionRatio non deve essere alterato (0.5)");
@@ -101,7 +101,7 @@ public class CampaignBalanceVerificationTests
             .ThenBy(r => r.name, StringComparer.Ordinal)
             .ToList();
 
-        Assert.AreEqual(64, researches.Count);
+        Assert.AreEqual(52, researches.Count);
 
         List<string> failures = GameSimulationTool.CheckTierMonotonicity(researches);
         Assert.IsEmpty(failures, "Violazioni di monotonia nella curva costi:\n" + string.Join("\n", failures));
@@ -305,7 +305,7 @@ public class CampaignBalanceVerificationTests
     {
         // 1. Allineamento 1:1 tra MasterBalanceApplierTool presets e ResearchData su disco
         var resPresets = MasterBalanceApplierTool.GetResearchPresets();
-        Assert.AreEqual(51, resPresets.Length);
+        Assert.AreEqual(52, resPresets.Length);
         ResearchDefinition[] loadedRes = Resources.LoadAll<ResearchDefinition>("ResearchData");
         foreach (var p in resPresets)
         {
@@ -527,17 +527,34 @@ public class CampaignBalanceVerificationTests
 
             osm.InitializeDatabase();
 
-            // 1. Regola Valute & Costi Normalizzati
+            // 1. Regola Valute & Costi Normalizzati + Monotonia Stretta Stadi 2..40
             var ring = osm.GetPiece("orbital_ring");
             Assert.IsNotNull(ring);
             Assert.AreEqual(40, ring.maxLevel);
             Assert.AreEqual(40, ring.stageConfigs.Count);
             Assert.AreEqual(StationPieceCurrency.Energy, ring.stageConfigs[0].currency, "Anello stadio 1 deve costare Energia.");
             Assert.GreaterOrEqual(ring.stageConfigs[0].cost.ToDouble(), 500.0);
+            double prevRingIridiumCost = 0.0;
             for (int i = 1; i < ring.stageConfigs.Count; i++)
             {
                 Assert.AreEqual(StationPieceCurrency.PureIridium, ring.stageConfigs[i].currency, $"Anello stadio {i + 1} deve costare PureIridium.");
-                Assert.Greater(ring.stageConfigs[i].cost.ToDouble(), 0.0);
+                double curCost = ring.stageConfigs[i].cost.ToDouble();
+                Assert.Greater(curCost, prevRingIridiumCost, $"Anello stadio {i + 1} ({curCost}) deve crescere strettamente rispetto allo stadio {i} ({prevRingIridiumCost}).");
+                prevRingIridiumCost = curCost;
+            }
+
+            // 1b. Coerenza tra AAA_Orbital_Structures.prefab (stadi 1..8) e OrbitalMegastructureManager
+            GameObject ringPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs_UI/Space_Structures_Prefabs/AAA_Orbital_Structures.prefab");
+            Assert.IsNotNull(ringPrefab, "AAA_Orbital_Structures.prefab non trovato.");
+            var prefabMega = ringPrefab.GetComponent<OrbitalMegastructureManager>();
+            Assert.IsNotNull(prefabMega, "OrbitalMegastructureManager mancante su AAA_Orbital_Structures.prefab.");
+            Assert.GreaterOrEqual(prefabMega.constructionStages.Count, 8);
+            for (int i = 0; i < 8; i++)
+            {
+                var st = prefabMega.constructionStages[i];
+                Assert.AreEqual(OrbitalMegastructureManager.GetDefaultStageCurrency(i), st.currency, $"Prefab stage {i + 1} currency mismatch.");
+                Assert.IsTrue(OrbitalMegastructureManager.TryGetBalancedRingStageCost(i, out BigDouble expectedCost));
+                Assert.AreEqual(expectedCost.ToDouble(), st.GetParsedCost(i).ToDouble(), 1e-4, $"Prefab stage {i + 1} cost mismatch.");
             }
 
             var dock = osm.GetPiece("probe_dock");
@@ -563,13 +580,25 @@ public class CampaignBalanceVerificationTests
             for (int i = 1; i < condenser.stageConfigs.Count; i++)
                 Assert.AreEqual(StationPieceCurrency.PureIridium, condenser.stageConfigs[i].currency);
 
-            // 2. Curva Moltiplicatore Anello (Run 1 Tier 3 @ 24 ~ 1e10, Tier 5 @ 40 limitato)
+            var astrolabe = osm.GetPiece("mod_astrolabe");
+            Assert.IsNotNull(astrolabe);
+            Assert.AreEqual(5, astrolabe.maxLevel);
+            Assert.AreEqual(StationPieceCurrency.Energy, astrolabe.stageConfigs[0].currency);
+            for (int i = 1; i < astrolabe.stageConfigs.Count; i++)
+                Assert.AreEqual(StationPieceCurrency.PureIridium, astrolabe.stageConfigs[i].currency);
+
+            // 2. Curva Moltiplicatore Anello (40 stadi calibrati su P1..P6 6-8h: Mk I..V crescenti fino a ~3.70e11 a stadio 40 = 30% della progressione P6)
+            double mult8 = StationBonuses.CalculateOrbitalRingMultiplierForStages(8);
+            double mult16 = StationBonuses.CalculateOrbitalRingMultiplierForStages(16);
             double mult24 = StationBonuses.CalculateOrbitalRingMultiplierForStages(24);
+            double mult32 = StationBonuses.CalculateOrbitalRingMultiplierForStages(32);
             double mult40 = StationBonuses.CalculateOrbitalRingMultiplierForStages(40);
-            Assert.GreaterOrEqual(mult24, 5e9, "Anello Tier 1-3 (24/40) deve contribuire ~1e10.");
-            Assert.LessOrEqual(mult24, 2e10, "Anello Tier 1-3 (24/40) non deve esplodere oltre 2e10.");
-            Assert.Greater(mult40, mult24);
-            Assert.Less(mult40, 1e25);
+            Assert.Greater(mult8, 8.0);
+            Assert.Greater(mult16, mult8);
+            Assert.Greater(mult24, mult16);
+            Assert.Greater(mult32, mult24);
+            Assert.GreaterOrEqual(mult40, 2e11, "Anello completo (40/40 a P6) deve contribuire ~3.68e11 (~11.57 log10 = 30%).");
+            Assert.LessOrEqual(mult40, 6e11, "Anello completo (40/40 a P6) non deve esplodere oltre 6e11.");
 
             // 3. Accoppiamento Produzione & Logistica sull'Anello Orbitale + Supporto Termico Condensatore
             ring.currentLevel = 8; // Fine Tier 1
@@ -846,7 +875,15 @@ public class CampaignBalanceVerificationTests
         Assert.AreEqual(57, allTheories.Length);
         foreach (var th in allTheories)
         {
-            Assert.IsTrue(coveredTheoryIds.Contains(th.id), $"Teoria {th.id} mancante nei 15 settori universali.");
+            if (th.bonusType == TheoryBonusType.ScientificNodesGain)
+            {
+                Assert.IsFalse(coveredTheoryIds.Contains(th.id),
+                    $"Teoria post-endgame {th.id} non deve diluire i pool T1..T5 della prima campagna.");
+            }
+            else
+            {
+                Assert.IsTrue(coveredTheoryIds.Contains(th.id), $"Teoria {th.id} mancante nei 15 settori universali.");
+            }
         }
     }
 
@@ -957,6 +994,156 @@ public class CampaignBalanceVerificationTests
             UnityEngine.Object.DestroyImmediate(goPm);
             UnityEngine.Object.DestroyImmediate(goDm);
         }
+    }
+
+    [Test]
+    public void Test12_OnboardingFirst60sEaseOutTier2AndSectorFocus()
+    {
+        // 1. Verifica ordine crescente stretto dei costi base Tier 1 (Prod -> Cap -> Log -> Click -> Cool)
+        var t1 = Resources.LoadAll<ResearchDefinition>("ResearchData")
+            .Where(r => r != null && r.tier == 1)
+            .ToDictionary(r => r.id, r => r);
+
+        Assert.IsTrue(t1.ContainsKey("01_res_t1_prod"));
+        Assert.IsTrue(t1.ContainsKey("02_res_t1_cap"));
+        Assert.IsTrue(t1.ContainsKey("03c_res_t1_log"));
+        Assert.IsTrue(t1.ContainsKey("03_res_t1_click"));
+        Assert.IsTrue(t1.ContainsKey("03b_res_t1_cool"));
+
+        Assert.That(t1["01_res_t1_prod"].baseCost.ToDouble(), Is.InRange(0.025, 0.055), "01_res_t1_prod deve partire in 0.03-0.05 J.");
+        Assert.Less(t1["01_res_t1_prod"].baseCost, t1["02_res_t1_cap"].baseCost);
+        Assert.Less(t1["02_res_t1_cap"].baseCost, t1["03c_res_t1_log"].baseCost);
+        Assert.Less(t1["03c_res_t1_log"].baseCost, t1["03_res_t1_click"].baseCost);
+        Assert.Less(t1["03_res_t1_click"].baseCost, t1["03b_res_t1_cool"].baseCost);
+
+        // 2. Verifica soglia sblocco Tier 2 a 42 upgrade e tenuta FTUE a 3.0s
+        var tierReqs = ResearchManager.GetDefaultTierRequirements();
+        var t2Req = tierReqs.FirstOrDefault(r => r.tierLevel == 2);
+        Assert.IsNotNull(t2Req);
+        Assert.AreEqual(42, t2Req.requiredTotalUpgrades, "Tier 2 deve sbloccarsi a 42 upgrade totali.");
+
+        FieldInfo holdConst = typeof(TutorialManager).GetField("FTUE_HOLD_REQUIRED_SECONDS", BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.IsNotNull(holdConst, "Costante FTUE_HOLD_REQUIRED_SECONDS mancante su TutorialManager.");
+        Assert.AreEqual(3.0f, (float)holdConst.GetValue(null), 0.001f, "Step 5 FTUE deve richiedere 3.0s continui reali.");
+
+        // 3. Verifica concentrazione drop dati su Sector_U_T1_01 e copertura 15/15 Base su T1_01..T1_03
+        var sectors = Resources.LoadAll<SectorTargetSO>("Sectors/Universal")
+            .Where(s => s != null)
+            .ToDictionary(s => s.id, s => s);
+
+        var t101 = sectors["Sector_U_T1_01"];
+        Assert.AreEqual(3, t101.minDataDrops);
+        Assert.AreEqual(4, t101.maxDataDrops);
+        Assert.AreEqual(3, t101.theoryPool.Count);
+        int totalW = t101.theoryPool.Sum(p => p.dropWeight);
+        var starterEntry = t101.theoryPool.FirstOrDefault(p => p.theory != null && p.theory.id == "Theory_Emitter_Growth_01");
+        Assert.IsNotNull(starterEntry);
+        Assert.GreaterOrEqual((float)starterEntry.dropWeight / totalW, 0.65f, "Theory_Emitter_Growth_01 deve avere peso dominante su Sector_U_T1_01.");
+
+        // 4. Verifica curva ease-out dell'Energy Button (nessun burst su tap singolo, salita percettibile a 1.5s e 3.0s)
+        GameManager prevGm = GameManager.Instance;
+        GameObject goGm = new GameObject("Test12_GM");
+        try
+        {
+            var gm = goGm.AddComponent<GameManager>();
+            SetStaticInstance(typeof(GameManager), gm);
+            gm.initialLogisticsCap = new BigDouble(7, -2);
+            gm.RecalculateCaps();
+
+            // Verifica ingresso collo di bottiglia a 5 emettitori gia' con Prod Lv.1 (1.45x)
+            gm.ResearchMultiplier = 1.45;
+            gm.OverrideEmitterCount(5);
+            Assert.Greater(gm.RawPassiveProduction, gm.LogisticsCap, "5 emettitori con Prod Lv.1 devono superare initialLogisticsCap=0.07 J/s.");
+
+            // Verifica risoluzione del collo di bottiglia con 03c_res_t1_log Lv.1 (+0.50 -> 0.57 J/s)
+            gm.LogisticsResearchBonus = t1["03c_res_t1_log"].bonusValue;
+            gm.RecalculateCaps();
+            Assert.Less(gm.RawPassiveProduction, gm.LogisticsCap, "03c_res_t1_log Lv.1 deve risolvere il collo di bottiglia iniziale a 5 emettitori.");
+
+            // Verifica dinamica SafeZone ease-out tramite passo esplicito deterministico (senza dipendere da Time.deltaTime in EditMode)
+            MethodInfo updateBtn = typeof(GameManager).GetMethod(
+                "UpdateEnergyButtonState",
+                BindingFlags.NonPublic | BindingFlags.Instance,
+                null,
+                new[] { typeof(float) },
+                null);
+            Assert.IsNotNull(updateBtn, "Overload UpdateEnergyButtonState(float) mancante su GameManager.");
+
+            gm.OnEnergyButtonPress();
+            // Tap singolo brevissimo (0.05s) -> quasi nessun boost (< 1.05x)
+            updateBtn.Invoke(gm, new object[] { 0.05f });
+            Assert.Less(gm.CurrentEnergyMultiplier, 1.05f, "Tap singolo brevissimo non deve dare burst.");
+
+            // Tenuta cumulativa 1.50s -> salita percettibile (> 1.60x con ease-out vs 1.43x lineare)
+            updateBtn.Invoke(gm, new object[] { 1.45f });
+            Assert.Greater(gm.CurrentEnergyMultiplier, 1.60f, "A 1.5s la curva ease-out deve mostrare una salita ben percettibile.");
+            Assert.AreEqual(0f, gm.CurrentButtonHeatRate, 0.0001f);
+
+            // Tenuta cumulativa 3.00s -> ~2.35x (vs ~1.86x lineare)
+            updateBtn.Invoke(gm, new object[] { 1.50f });
+            Assert.That(gm.CurrentEnergyMultiplier, Is.InRange(2.25f, 2.45f), "A 3.0s la curva ease-out deve raggiungere ~2.35x.");
+            Assert.AreEqual(0f, gm.CurrentButtonHeatRate, 0.0001f);
+        }
+        finally
+        {
+            SetStaticInstance(typeof(GameManager), prevGm);
+            UnityEngine.Object.DestroyImmediate(goGm);
+        }
+    }
+
+    [Test]
+    public void Test13_ThreePillarProgressionSplit40_30_30()
+    {
+        var planets = Resources.LoadAll<PlanetData>("Planets")
+            .Where(p => p != null)
+            .OrderBy(p => p.requiredPlanetValue)
+            .ToArray();
+        Assert.AreEqual(6, planets.Length);
+
+        double[] expectedProdMults = { 1.0, 4.0, 12.0, 40.0, 150.0, 550.0 };
+        for (int i = 0; i < 6; i++)
+        {
+            Assert.AreEqual(expectedProdMults[i], planets[i].productionMultiplier.ToDouble(), 1e-6, $"P{i + 1} productionMultiplier invariato.");
+        }
+        Assert.AreEqual(1e3, planets[0].requiredPlanetValue.ToDouble(), 1.0, "P1 (Endiora) target deve restare 1e3.");
+        Assert.AreEqual(1e40, planets[5].requiredPlanetValue.ToDouble(), 1e36, "P6 (Vespera-X2C) target deve restare 1e40.");
+
+        var avg6 = GameSimulationTool.RunCampaignSimulation(GameSimulationTool.CampaignPlayerProfile.AveragePlayer, 6.0f);
+        Assert.IsTrue(avg6.allPlanetsCompleted, avg6.reportText);
+        Assert.AreEqual(6, avg6.planets.Count);
+
+        var p6 = avg6.planets[5];
+        Assert.GreaterOrEqual(p6.finalSaturationPercent, 80.0, "P6 deve completarsi in equilibrio dinamico (>=80% saturazione).");
+        Assert.GreaterOrEqual(p6.totalPillarLog10 + p6.baseLog10, 40.0 - 0.05, "La somma dei 3 pilastri + base deve raggiungere 1e40 (40 log10).");
+
+        // Coerenza matematica esatta su tutti i 6 pianeti (sia ramo LOG sia ramo RAW):
+        // baseLog10 + totalPillarLog10 == log10(PlanetValue * (1 + travelDiscount))
+        foreach (var pr in avg6.planets)
+        {
+            double actualWithDiscountLog10 = BigDouble.Log10(pr.finalPlanetValue / pr.requiredPlanetValue * planets[pr.planetIndex - 1].requiredPlanetValue);
+            Assert.AreEqual(actualWithDiscountLog10, pr.totalPillarLog10 + pr.baseLog10, 0.05,
+                $"Decomposizione log10 incoerente su P{pr.planetIndex} (AveragePlayer).");
+        }
+
+        // Ripartizione target 40% Ricerche / 30% Stazione Spaziale / 30% Artefatti (Teorie Fisiche)
+        Assert.That(avg6.p6ResearchSharePercent, Is.InRange(38.0, 42.0),
+            $"Peso Ricerche su P6 fuori target 40% +/-2%: {avg6.p6ResearchSharePercent:F2}%\n{avg6.reportText}");
+        Assert.That(avg6.p6StationSharePercent, Is.InRange(28.0, 32.0),
+            $"Peso Stazione su P6 fuori target 30% +/-2%: {avg6.p6StationSharePercent:F2}%\n{avg6.reportText}");
+        Assert.That(avg6.p6TheoriesSharePercent, Is.InRange(28.0, 32.0),
+            $"Peso Teorie su P6 fuori target 30% +/-2%: {avg6.p6TheoriesSharePercent:F2}%\n{avg6.reportText}");
+
+        var opt6 = GameSimulationTool.RunCampaignSimulation(GameSimulationTool.CampaignPlayerProfile.OptimisticStation, 6.0f);
+        Assert.IsTrue(opt6.allPlanetsCompleted, opt6.reportText);
+        foreach (var pr in opt6.planets)
+        {
+            double actualWithDiscountLog10 = BigDouble.Log10(pr.finalPlanetValue / pr.requiredPlanetValue * planets[pr.planetIndex - 1].requiredPlanetValue);
+            Assert.AreEqual(actualWithDiscountLog10, pr.totalPillarLog10 + pr.baseLog10, 0.05,
+                $"Decomposizione log10 incoerente su P{pr.planetIndex} (OptimisticStation).");
+        }
+        Assert.That(opt6.p6ResearchSharePercent, Is.InRange(38.0, 42.0), $"Opt Ricerche su P6: {opt6.p6ResearchSharePercent:F2}%");
+        Assert.That(opt6.p6StationSharePercent, Is.InRange(28.0, 32.0), $"Opt Stazione su P6: {opt6.p6StationSharePercent:F2}%");
+        Assert.That(opt6.p6TheoriesSharePercent, Is.InRange(28.0, 32.0), $"Opt Teorie su P6: {opt6.p6TheoriesSharePercent:F2}%");
     }
 
     private static void AssertNoMojibake(string value, string label)

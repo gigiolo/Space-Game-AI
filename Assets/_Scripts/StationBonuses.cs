@@ -181,26 +181,26 @@ public class StationBonuses : MonoBehaviour
         return 3;
     }
 
-    private static readonly double[] RingTierSegmentMultipliers = { 1.30, 2.00, 3.00, 3.50, 4.00 };
-    private static readonly double[] RingTierClosureMultipliers = { 5.0, 10.0, 15.0, 20.0, 25.0 };
+    private static readonly double[] RingTierSegmentMultipliers = { 1.15, 1.52, 1.65, 1.74, 1.83 };
+    private static readonly double[] RingTierClosureMultipliers = { 3.0, 4.5, 5.5, 7.0, 14.0 };
 
     public static double GetRingTierSegmentMultiplier(int tier)
     {
         if (tier >= 0 && tier < RingTierSegmentMultipliers.Length)
             return RingTierSegmentMultipliers[tier];
-        return 4.00;
+        return 1.83;
     }
 
     public static double GetRingTierClosureMultiplier(int tier)
     {
         if (tier >= 0 && tier < RingTierClosureMultipliers.Length)
             return RingTierClosureMultipliers[tier];
-        return 25.0;
+        return 14.0;
     }
 
     /// <summary>
     /// Calcola il moltiplicatore globale cumulativo generato dall'Anello Orbitale costruito attorno al pianeta:
-    /// cresce in modo moltiplicativo segmento dopo segmento (~1.0e10 entro la chiusura del Tier 3 al segmento 24)
+    /// cresce in modo moltiplicativo segmento dopo segmento su 40 stadi (5 Tier x 8) fino a ~3.68e11 (~11.57 log10 = 30% della progressione) alla chiusura di Mk V
     /// e scala su Produzione Energia e Logistica insieme.
     /// </summary>
     public double GetOrbitalRingMultiplier()

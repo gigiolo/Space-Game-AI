@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicalTheorySO
   id: Theory_Research_cost_discount_01
   theoryName: Euristica epistemologica di base
-  discoveryLog: 'Metodi di inferenza rapida per ridurre l''energia richiesta dalle ricerche.'
+  discoveryLog: Metodi di inferenza rapida per ridurre l'energia richiesta dalle
+    ricerche.
   icon: {fileID: 21300000, guid: 3f33a9c6d32790e4d94d0a4645275067, type: 3}
   rarity: 0
   dropWeight: 100

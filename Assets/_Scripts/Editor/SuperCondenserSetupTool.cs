@@ -78,14 +78,22 @@ public static class SuperCondenserSetupTool
             Debug.LogWarning("[SuperCondenserSetupTool] Shader 'Aetheris/ProbeGlowParticle' non trovato!");
         }
 
-        // 2. Materiale sfera interna Super Condensatore (compatibile con ologramma di costruzione)
-        Shader emissiveShader = Shader.Find("Aetheris/SpaceStationEmissive");
-        Material condenserMat = null;
-        if (emissiveShader != null)
+        // 2. Materiale sfera interna Super Condensatore (shader volumetrico con plasma, Fresnel, specular, planetshine e compatibilità ologramma)
+        Shader coreShader = Shader.Find("Aetheris/SuperCondenserCore");
+        if (coreShader == null)
         {
-            condenserMat = GetOrCreateMaterial(PATH_CONDENSER_MAT, emissiveShader, out _);
-            condenserMat.SetColor("_BaseColor", new Color(0.20f, 0.26f, 0.34f, 1.0f));
-            condenserMat.SetColor("_EmissionColor", new Color(0.25f, 0.85f, 1.0f, 1.0f) * 1.4f);
+            coreShader = Shader.Find("Aetheris/SpaceStationEmissive");
+        }
+        Material condenserMat = null;
+        if (coreShader != null)
+        {
+            condenserMat = GetOrCreateMaterial(PATH_CONDENSER_MAT, coreShader, out _);
+            condenserMat.SetColor("_BaseColor", new Color(0.08f, 0.14f, 0.22f, 1f));
+            condenserMat.SetColor("_EmissionColor", new Color(0.35f, 1.19f, 1.40f, 1f));
+            if (condenserMat.HasProperty("_CoreHotColor"))
+            {
+                condenserMat.SetColor("_CoreHotColor", new Color(1.65f, 2.25f, 2.60f, 1f));
+            }
             condenserMat.SetFloat("_PowerProgress", 0.5f);
             EditorUtility.SetDirty(condenserMat);
         }
@@ -99,20 +107,27 @@ public static class SuperCondenserSetupTool
             hexShellMat.SetColor("_HoloColor", new Color(1.0f, 0.40f, 0.04f, 1.0f));
             hexShellMat.SetColor("_EdgeColor", new Color(2.85f, 0.98f, 0.14f, 1.0f));
             hexShellMat.SetColor("_RimColor", new Color(1.85f, 0.60f, 0.08f, 1.0f));
-            hexShellMat.SetFloat("_EdgeWidth", 0.0042f);
-            hexShellMat.SetFloat("_EdgeSoftness", 1.2f);
-            hexShellMat.SetFloat("_EdgeAlpha", 0.92f);
-            hexShellMat.SetFloat("_FaceAlpha", 0.12f);
-            hexShellMat.SetFloat("_FresnelAlpha", 0.28f);
+            hexShellMat.SetFloat("_EdgeWidth", 0.0048f);
+            hexShellMat.SetFloat("_EdgeSoftness", 1.12f);
+            hexShellMat.SetFloat("_EdgeAlpha", 0.907f);
+            hexShellMat.SetFloat("_FaceAlpha", 0.05f);
+            hexShellMat.SetFloat("_FresnelAlpha", 0.24f);
             hexShellMat.SetFloat("_FresnelPower", 2.6f);
             hexShellMat.SetFloat("_BackFaceDim", 0.42f);
-            hexShellMat.SetFloat("_ScanlineFreq", 42.0f);
+            hexShellMat.SetFloat("_FacetLightStrength", 0.45f);
+            hexShellMat.SetFloat("_FacetSpecStrength", 0.55f);
+            hexShellMat.SetFloat("_FacetSpecPower", 28.0f);
+            hexShellMat.SetColor("_CoreBounceColor", new Color(0.25f, 0.85f, 1.0f, 1.0f));
+            hexShellMat.SetFloat("_CoreBounceStrength", 0.34f);
+            hexShellMat.SetFloat("_InnerBounceStrength", 0.42f);
+            hexShellMat.SetFloat("_PlanetBounceIntensity", 0.26f);
+            hexShellMat.SetFloat("_ScanlineFreq", 36.7f);
             hexShellMat.SetFloat("_ScanlineSpeed", 2.4f);
             hexShellMat.SetFloat("_ScanlineStrength", 0.22f);
-            hexShellMat.SetFloat("_PulseSpeed", 1.8f);
+            hexShellMat.SetFloat("_PulseSpeed", 2.0f);
             hexShellMat.SetFloat("_PulseAmp", 0.14f);
-            hexShellMat.SetFloat("_HoloIntensity", 1.0f);
-            hexShellMat.SetFloat("_PentagonAccent", 0.12f);
+            hexShellMat.SetFloat("_HoloIntensity", 0.92f);
+            hexShellMat.SetFloat("_PentagonAccent", 0.141f);
             EditorUtility.SetDirty(hexShellMat);
         }
         else
@@ -366,9 +381,32 @@ public static class SuperCondenserSetupTool
             "CondenserCoronaVFX",
             coronaMat);
 
+        // Luce puntiforme leggera del nucleo (no ombre, spenta su Low Quality in runtime)
+        Transform coreLightTf = condenserTf.Find("Condenser_CoreLight");
+        if (coreLightTf == null)
+        {
+            GameObject lightGo = new GameObject("Condenser_CoreLight");
+            lightGo.transform.SetParent(condenserTf, false);
+            coreLightTf = lightGo.transform;
+        }
+        coreLightTf.localPosition = Vector3.zero;
+        Light coreLight = coreLightTf.GetComponent<Light>();
+        if (coreLight == null)
+        {
+            coreLight = coreLightTf.gameObject.AddComponent<Light>();
+        }
+        coreLight.type = LightType.Point;
+        coreLight.shadows = LightShadows.None;
+        coreLight.renderMode = LightRenderMode.ForcePixel;
+        coreLight.range = 3.2f;
+        coreLight.intensity = 1.2f;
+        coreLight.color = new Color(0.25f, 0.85f, 1.0f, 1.0f);
+        coreLight.enabled = false;
+
         // Collega i campi serializzati su SuperCondenserController
         SerializedObject so = new SerializedObject(ctrl);
         so.FindProperty("visualRoot").objectReferenceValue = visualRootTf.gameObject;
+        so.FindProperty("condenserLight").objectReferenceValue = coreLight;
         so.FindProperty("enableHexHoloShell").boolValue = true;
         so.FindProperty("geodesicFrequency").intValue = 5;
         so.FindProperty("hexShellRadius").floatValue = 0.5f;
@@ -382,6 +420,7 @@ public static class SuperCondenserSetupTool
         so.FindProperty("ribbonMaterialAsset").objectReferenceValue = ribbonMat;
         so.FindProperty("condenserCoronaRenderer").objectReferenceValue = coronaMr;
         so.FindProperty("coronaMaterialAsset").objectReferenceValue = coronaMat;
+        so.FindProperty("coronaEarlyScale").floatValue = 0.72f;
 
         SerializedProperty renderersProp = so.FindProperty("condenserRenderers");
         renderersProp.ClearArray();

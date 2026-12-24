@@ -92,7 +92,9 @@ public static class TopHudFixedLayoutTool
             }
         }
 
-        // 2. Place EnergyMultiplierConteiner and LogisticCapContainer side-by-side inside Text_Container/Row3_Indicators
+        // 2. Keep EnergyMultiplierConteiner in Text_Container/Row3_Indicators (bottom-left)
+        //    and place LogisticCapContainer as the 3rd row of Right_Column (bottom-right, [%] [icon]).
+        Transform rightColumn = FindTransformByName(mainHud, "Right_Column");
         if (textContainer != null)
         {
             Transform row3 = textContainer.Find("Row3_Indicators");
@@ -154,28 +156,35 @@ public static class TopHudFixedLayoutTool
                 }
             }
 
-            if (logisticsContainer != null)
+        }
+
+        if (logisticsContainer != null && rightColumn != null)
+        {
+            if (logisticsContainer.parent != rightColumn)
             {
-                if (logisticsContainer.parent != row3)
-                {
-                    Undo.SetTransformParent(logisticsContainer, row3, "Move LogisticCapContainer to Row3_Indicators");
-                }
-                logisticsContainer.SetAsLastSibling();
+                Undo.SetTransformParent(logisticsContainer, rightColumn, "Move LogisticCapContainer to Right_Column");
+            }
+            logisticsContainer.SetAsLastSibling();
 
-                if (logisticsContainer is RectTransform logRt)
-                {
-                    Undo.RecordObject(logRt, "Align LogisticCapContainer pivot");
-                    logRt.pivot = new Vector2(0f, 0.5f);
-                }
+            if (logisticsContainer is RectTransform logRt)
+            {
+                Undo.RecordObject(logRt, "Align LogisticCapContainer pivot");
+                logRt.pivot = Vector2.zero;
+            }
 
-                HorizontalLayoutGroup hlg = logisticsContainer.GetComponent<HorizontalLayoutGroup>();
-                if (hlg != null)
-                {
-                    Undo.RecordObject(hlg, "Align LogisticCapContainer alignment");
-                    hlg.padding.left = 8;
-                    hlg.spacing = 14f;
-                    hlg.childAlignment = TextAnchor.MiddleLeft;
-                }
+            Transform logText = logisticsContainer.Find("LogisticCapText");
+            Transform logIcon = logisticsContainer.Find("LogisticCapIcon");
+            if (logText != null) logText.SetSiblingIndex(0);
+            if (logIcon != null) logIcon.SetSiblingIndex(1);
+
+            HorizontalLayoutGroup hlg = logisticsContainer.GetComponent<HorizontalLayoutGroup>();
+            if (hlg != null)
+            {
+                Undo.RecordObject(hlg, "Align LogisticCapContainer alignment");
+                hlg.padding.left = 4;
+                hlg.padding.right = 0;
+                hlg.spacing = 14f;
+                hlg.childAlignment = TextAnchor.MiddleCenter;
             }
         }
 
@@ -250,7 +259,7 @@ public static class TopHudFixedLayoutTool
         }
 
         // 4. Symmetric Top-Stretch ExpandedContainer + dynamic Left/RightNotificationContainer below it
-        Transform expanded = FindTransformByName(mainHud, "ExpandedContainer");
+        Transform expanded = FindTransformByName(mainHud, "ExpandedObjectiveContainer") ?? FindTransformByName(mainHud, "ExpandedContainer");
         if (expanded is RectTransform expRt)
         {
             Undo.RecordObject(expRt, "Set ExpandedContainer to symmetric Top-Stretch");
@@ -263,7 +272,7 @@ public static class TopHudFixedLayoutTool
             expRt.sizeDelta = new Vector2(-40f, restingH);
         }
 
-        Transform leftNotif = FindTransformByName(mainHud, "LeftNotificationContainer");
+        Transform leftNotif = FindTransformByName(mainHud, "UpLeftNotificationContainer") ?? FindTransformByName(mainHud, "LeftNotificationContainer");
         if (leftNotif is RectTransform leftRt)
         {
             Undo.RecordObject(leftRt, "Position LeftNotificationContainer below CollapsedContainer");

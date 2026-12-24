@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
   id: 14_res_t4_log
   title: "Logistica a Singolarit\xE0"
-  description: "Aumenta la capacit\xE0 logistica del +350% per livello."
+  description: "Aumenta la capacit\xE0 logistica del +260% per livello."
   icon: {fileID: 21300000, guid: 55e9189fdec60699cd8cf45cb9d5f53d, type: 3}
   costType: 0
   tier: 4
   type: 1
   target: 3
-  bonusValue: 3.5
+  bonusValue: 2.6
   isExponentialBonus: 0
   costCurve: 1
   baseCost:
